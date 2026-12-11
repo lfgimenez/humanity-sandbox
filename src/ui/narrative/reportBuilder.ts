@@ -1,0 +1,663 @@
+import { computeLivingCostIndex } from '../../engine/config';
+import { CITY_ENVIRONMENTS } from '../../engine/environments';
+import { computeScenarioScore, computeSmoothedInfantMortalityRate } from '../../engine/scoring';
+import type {
+  ActiveChallengeState,
+  CityState,
+  LineageReport,
+  OpinionLeaderSummary,
+  PersonStaticMeta,
+  PersonYearSnapshot,
+  Religion,
+  ResidentialDistrictId,
+  ScenarioConfig,
+  ScenarioScoreResult,
+  SimulationEvent,
+  ValuesAxes,
+  YearMetrics,
+} from '../../engine/types';
+import { DISTRICT_LABELS, formatNum, formatUsd } from '../utils/format';
+
+export function pluralPt(count: number, singular: string, plural: string): string {
+  return Math.abs(count) === 1 ? singular : plural;
+}
+
+export interface ReportMetricRow {
+  label: string;
+  startValue: string;
+  endValue: string;
+  deltaText: string;
+  deltaTone: 'positive' | 'negative' | 'neutral';
+}
+
+export interface ReligionShareRow {
+  religion: Religion;
+  label: string;
+  startPct: number;
+  endPct: number;
+  startCount: number;
+  endCount: number;
+}
+
+export interface ValueAxisRow {
+  axis: keyof ValuesAxes;
+  label: string;
+  startVal: number;
+  endVal: number;
+}
+
+export interface DistrictSummaryRow {
+  id: ResidentialDistrictId;
+  label: string;
+  residents: number;
+  households: number;
+  capacity: number;
+  avgHappiness: number | null;
+}
+
+export interface ScenarioFullReport {
+  scenarioNamePt: string;
+  environmentNamePt: string;
+  seed: number;
+  startYear: number;
+  endYear: number;
+  durationYears: number;
+  civilizationEnded: boolean;
+  governmentStartPt: string;
+  governmentEndPt: string;
+  economyStartPt: string;
+  economyEndPt: string;
+  religiousPolicyPt: string;
+  governmentAlignmentPt: string;
+  polarizationPct: number;
+  finalRulerLabelPt: string;
+  score: ScenarioScoreResult;
+  popStart: number;
+  popEnd: number;
+  popPeak: number;
+  popPeakYear: number;
+  popMin: number;
+  popMinYear: number;
+  totalBirths: number;
+  totalDeaths: number;
+  totalInfantDeaths: number;
+  electionsCount: number;
+  regimeChangesCount: number;
+  decreesCount: number;
+  globalEventsCount: number;
+  demographyRows: ReportMetricRow[];
+  economyRows: ReportMetricRow[];
+  societyRows: ReportMetricRow[];
+  incomeBracketsEnd: Array<{ label: string; count: number; pct: number }>;
+  religions: ReligionShareRow[];
+  values: ValueAxisRow[];
+  districts: DistrictSummaryRow[];
+  survivingLineagesCount: number | null;
+  extinctLineagesCount: number | null;
+  topLineages: Array<{
+    founderName: string;
+    country: string;
+    descendants: number;
+    wealth: number;
+  }>;
+  opinionLeaders: OpinionLeaderSummary[];
+  challengesSummary: ActiveChallengeState[];
+  timelineMilestones: Array<{ year: number; categoryPt: string; descriptionPt: string }>;
+}
+
+const RELIGION_LABELS: Record<Religion, string> = {
+  cristianismo: 'Cristianismo',
+  islamismo: 'Islamismo',
+  'hinduísmo': 'Hinduísmo',
+  budismo: 'Budismo',
+  'sem religião': 'Sem religião',
+  outras: 'Outras',
+};
+
+const AXIS_LABELS: Array<{ key: keyof ValuesAxes; label: string }> = [
+  { key: 'authority', label: 'Autoridade (pró-Estado / hierarquia)' },
+  { key: 'tradition', label: 'Tradição (conservadorismo moral)' },
+  { key: 'collectivism', label: 'Coletivismo (redistribuição / solidariedade)' },
+  { key: 'nationalism', label: 'Nacionalismo (identidade local)' },
+  { key: 'pragmatism', label: 'Pragmatismo (foco prático)' },
+];
+
+function makeRow(
+  label: string,
+  startNum: number,
+  endNum: number,
+  formatter: (v: number) => string,
+  opts: { higherIsBetter?: 'positive' | 'negative' | 'neutral'; decimalsForDelta?: number; suffix?: string } = {}
+): ReportMetricRow {
+  const diff = endNum - startNum;
+  const eps = 0.005;
+  const suffix = opts.suffix ?? '';
+  const dec = opts.decimalsForDelta ?? 1;
+  let deltaText = '0';
+  if (Math.abs(diff) >= eps) {
+    const sign = diff > 0 ? '+' : '−';
+    deltaText = `${sign}${formatNum(Math.abs(diff), dec)}${suffix}`;
+  }
+
+  let deltaTone: ReportMetricRow['deltaTone'] = 'neutral';
+  if (Math.abs(diff) >= eps && opts.higherIsBetter && opts.higherIsBetter !== 'neutral') {
+    if (opts.higherIsBetter === 'positive') {
+      deltaTone = diff > 0 ? 'positive' : 'negative';
+    } else {
+      deltaTone = diff < 0 ? 'positive' : 'negative';
+    }
+  }
+
+  return {
+    label,
+    startValue: formatter(startNum),
+    endValue: formatter(endNum),
+    deltaText,
+    deltaTone,
+  };
+}
+
+function makeUsdRow(
+  label: string,
+  startNum: number,
+  endNum: number,
+  higherIsBetter: 'positive' | 'negative' | 'neutral' = 'positive'
+): ReportMetricRow {
+  const diff = Math.round(endNum) - Math.round(startNum);
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
+  const deltaText =
+    diff === 0 ? 'US$ 0' : `${sign}US$ ${Math.abs(diff).toLocaleString('pt-BR')}`;
+  let deltaTone: ReportMetricRow['deltaTone'] = 'neutral';
+  if (diff !== 0 && higherIsBetter !== 'neutral') {
+    deltaTone =
+      (higherIsBetter === 'positive' && diff > 0) || (higherIsBetter === 'negative' && diff < 0)
+        ? 'positive'
+        : 'negative';
+  }
+  return {
+    label,
+    startValue: formatUsd(startNum),
+    endValue: formatUsd(endNum),
+    deltaText,
+    deltaTone,
+  };
+}
+
+export function buildScenarioFullReport(params: {
+  scenario: ScenarioConfig;
+  activeGovernmentNamePt: string;
+  activeEconomyNamePt: string;
+  metrics: YearMetrics[];
+  events: SimulationEvent[];
+  civilizationEnded: boolean;
+  lineageReport: LineageReport | null;
+  decreesAppliedCount: number;
+  city?: CityState | null;
+  currentSnapshots?: PersonYearSnapshot[];
+  personsMetaMap?: Map<number, PersonStaticMeta>;
+}): ScenarioFullReport | null {
+  const {
+    scenario,
+    activeGovernmentNamePt,
+    activeEconomyNamePt,
+    metrics,
+    events,
+    civilizationEnded,
+    lineageReport,
+    decreesAppliedCount,
+    city,
+  } = params;
+
+  if (metrics.length === 0) return null;
+  const first = metrics[0]!;
+  const last = metrics[metrics.length - 1]!;
+
+  let popPeak = first.population;
+  let popPeakYear = first.year;
+  let popMin = first.population;
+  let popMinYear = first.year;
+  let totalBirths = 0;
+  let totalDeaths = 0;
+  let totalInfantDeaths = 0;
+
+  for (const m of metrics) {
+    if (m.population > popPeak) {
+      popPeak = m.population;
+      popPeakYear = m.year;
+    }
+    if (m.population < popMin) {
+      popMin = m.population;
+      popMinYear = m.year;
+    }
+    if (m.year > 0) {
+      totalBirths += m.births;
+      totalDeaths += m.deaths;
+      totalInfantDeaths += m.infantDeaths;
+    }
+  }
+
+  const electionsCount = events.filter((e) => e.type === 'election' && e.year <= last.year).length;
+  const regimeChangesCount = events.filter(
+    (e) => e.type === 'regime_change' && e.year <= last.year
+  ).length;
+  const globalEventsCount = events.filter(
+    (e) => e.type === 'global_event' && e.year <= last.year
+  ).length;
+
+  const demographyRows: ReportMetricRow[] = [
+    makeRow('População total', first.population, last.population, (v) => `${Math.round(v)} hab`, {
+      decimalsForDelta: 0,
+      suffix: ' hab',
+      higherIsBetter: 'neutral',
+    }),
+    makeRow('Domicílios', first.householdsCount, last.householdsCount, (v) => `${Math.round(v)}`, {
+      decimalsForDelta: 0,
+      higherIsBetter: 'neutral',
+    }),
+    makeRow(
+      'Expectativa de vida (e0)',
+      first.lifeExpectancy,
+      last.lifeExpectancy,
+      (v) => `${formatNum(v, 1)} anos`,
+      { decimalsForDelta: 1, suffix: 'a', higherIsBetter: 'positive' }
+    ),
+    makeRow(
+      'Fertilidade total (TFR)',
+      first.totalFertilityRate,
+      last.totalFertilityRate,
+      (v) => `${formatNum(v, 2)}`,
+      { decimalsForDelta: 2, higherIsBetter: 'neutral' }
+    ),
+    makeRow(
+      'Mortalidade infantil',
+      first.infantMortalityRate,
+      metrics.length >= 5
+        ? computeSmoothedInfantMortalityRate(metrics, metrics.length - 1, 10)
+        : last.infantMortalityRate,
+      (v) => `${formatNum(v, 1)}‰`,
+      { decimalsForDelta: 1, suffix: '‰', higherIsBetter: 'negative' }
+    ),
+  ];
+
+  const economyRows: ReportMetricRow[] = [
+    makeUsdRow('PIB total anual', first.gdp, last.gdp, 'positive'),
+    makeUsdRow('PIB per capita', first.gdpPerCapita, last.gdpPerCapita, 'positive'),
+    makeRow('Índice de Gini (Renda)', first.incomeGini, last.incomeGini, (v) => formatNum(v, 2), {
+      decimalsForDelta: 2,
+      higherIsBetter: 'negative',
+    }),
+    makeRow(
+      'Índice de Gini (Patrimônio)',
+      first.wealthGini,
+      last.wealthGini,
+      (v) => formatNum(v, 2),
+      { decimalsForDelta: 2, higherIsBetter: 'negative' }
+    ),
+    makeRow(
+      'Desemprego',
+      first.unemploymentRate * 100,
+      last.unemploymentRate * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'negative' }
+    ),
+    makeRow(
+      'Setor informal',
+      first.informalShare * 100,
+      last.informalShare * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'neutral' }
+    ),
+    makeRow('Índice de preços', first.priceIndex, last.priceIndex, (v) => formatNum(v, 2), {
+      decimalsForDelta: 2,
+      higherIsBetter: 'neutral',
+    }),
+    makeRow('Tecnologia', first.technology, last.technology, (v) => `${formatNum(v, 2)}×`, {
+      decimalsForDelta: 2,
+      suffix: '×',
+      higherIsBetter: 'positive',
+    }),
+    makeRow(
+      'Saúde ambiental',
+      first.environmentHealth,
+      last.environmentHealth,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'positive' }
+    ),
+    makeRow(
+      'Fertilidade do solo',
+      first.soilFertility * 100,
+      last.soilFertility * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'positive' }
+    ),
+  ];
+
+  const societyRows: ReportMetricRow[] = [
+    makeRow('Felicidade média', first.avgHappiness, last.avgHappiness, (v) => `${formatNum(v, 1)} pts`, {
+      decimalsForDelta: 1,
+      suffix: ' pts',
+      higherIsBetter: 'positive',
+    }),
+    makeRow('Saúde média', first.avgHealth, last.avgHealth, (v) => `${formatNum(v, 1)} pts`, {
+      decimalsForDelta: 1,
+      suffix: ' pts',
+      higherIsBetter: 'positive',
+    }),
+    makeRow(
+      'Escolaridade média (0–5)',
+      first.avgEducation,
+      last.avgEducation,
+      (v) => formatNum(v, 2),
+      { decimalsForDelta: 2, higherIsBetter: 'positive' }
+    ),
+    makeRow('Estresse médio', first.avgStress, last.avgStress, (v) => `${formatNum(v, 1)} pts`, {
+      decimalsForDelta: 1,
+      suffix: ' pts',
+      higherIsBetter: 'negative',
+    }),
+    makeRow(
+      'Fome média',
+      first.avgHunger * 100,
+      last.avgHunger * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'negative' }
+    ),
+    makeRow('Sem-teto', first.homelessCount, last.homelessCount, (v) => `${Math.round(v)}`, {
+      decimalsForDelta: 0,
+      higherIsBetter: 'negative',
+    }),
+    makeRow(
+      'Legitimidade política',
+      first.legitimacy * 100,
+      last.legitimacy * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'positive' }
+    ),
+    makeRow(
+      'Religiosidade média',
+      first.meanReligiosity * 100,
+      last.meanReligiosity * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'neutral' }
+    ),
+  ];
+
+  const bracketTotal = Math.max(
+    1,
+    last.povertyCounts.extreme +
+      last.povertyCounts.moderate +
+      last.povertyCounts.middle +
+      last.povertyCounts.high
+  );
+  const endCostIdx = computeLivingCostIndex(last.technology, last.priceIndex);
+  const extMax = formatUsd(Math.round(785 * endCostIdx));
+  const modMax = formatUsd(Math.round(2500 * endCostIdx));
+  const midMax = formatUsd(Math.round(25000 * endCostIdx));
+  const incomeBracketsEnd = [
+    {
+      label: `Pobreza extrema (< máx. ${extMax} / 25% mediana ou privação)`,
+      count: last.povertyCounts.extreme,
+      pct: Number(((last.povertyCounts.extreme / bracketTotal) * 100).toFixed(1)),
+    },
+    {
+      label: `Pobreza moderada (até máx. ${modMax} / 50% mediana)`,
+      count: last.povertyCounts.moderate,
+      pct: Number(((last.povertyCounts.moderate / bracketTotal) * 100).toFixed(1)),
+    },
+    {
+      label: `Renda média (até máx. ${midMax} / 180% mediana)`,
+      count: last.povertyCounts.middle,
+      pct: Number(((last.povertyCounts.middle / bracketTotal) * 100).toFixed(1)),
+    },
+    {
+      label: `Renda alta (> limiar de renda média)`,
+      count: last.povertyCounts.high,
+      pct: Number(((last.povertyCounts.high / bracketTotal) * 100).toFixed(1)),
+    },
+  ];
+
+  const pop0 = Math.max(1, first.population);
+  const popN = Math.max(1, last.population);
+  const religions: ReligionShareRow[] = (Object.keys(RELIGION_LABELS) as Religion[])
+    .map((rel) => {
+      const c0 = first.religionCounts[rel] ?? 0;
+      const cN = last.religionCounts[rel] ?? 0;
+      return {
+        religion: rel,
+        label: RELIGION_LABELS[rel],
+        startCount: c0,
+        endCount: cN,
+        startPct: Number(((c0 / pop0) * 100).toFixed(1)),
+        endPct: Number(((cN / popN) * 100).toFixed(1)),
+      };
+    })
+    .sort((a, b) => b.endPct - a.endPct);
+
+  const values: ValueAxisRow[] = AXIS_LABELS.map((ax) => ({
+    axis: ax.key,
+    label: ax.label,
+    startVal: Number(first.meanValues[ax.key].toFixed(2)),
+    endVal: Number(last.meanValues[ax.key].toFixed(2)),
+  }));
+
+  const residentialIds: ResidentialDistrictId[] = [
+    'upscale',
+    'center',
+    'popular',
+    'industrial',
+    'agricultural',
+  ];
+  const districts: DistrictSummaryRow[] = residentialIds.map((d) => {
+    const dState = city?.districts[d];
+    const hap = last.groupHappiness.byDistrict[d];
+    return {
+      id: d,
+      label: DISTRICT_LABELS[d],
+      residents: dState?.residentsCount ?? 0,
+      households: dState?.householdsCount ?? 0,
+      capacity: dState?.housingCapacity ?? 0,
+      avgHappiness: hap > 0 ? Number(hap.toFixed(1)) : null,
+    };
+  });
+
+  const topLineages = lineageReport
+    ? [...lineageReport.entries]
+        .filter((e) => e.livingDescendantsCount > 0)
+        .sort((a, b) => b.livingDescendantsCount - a.livingDescendantsCount)
+        .slice(0, 5)
+        .map((e) => ({
+          founderName: e.founderName,
+          country: e.founderCountry,
+          descendants: e.livingDescendantsCount,
+          wealth: e.totalLivingWealth,
+        }))
+    : [];
+
+  const timelineMilestones = events
+    .filter(
+      (e) =>
+        e.year <= last.year &&
+        (e.type === 'global_event' ||
+          e.type === 'regime_change' ||
+          e.type === 'decree' ||
+          e.type === 'civilization_end')
+    )
+    .map((e) => {
+      const isSuccession =
+        e.type === 'decree' &&
+        (e.metadata?.subtype === 'succession' ||
+          e.metadata?.fromRulerId !== undefined ||
+          e.descriptionPt.startsWith('Sucessão'));
+      const isChallengeMilestone =
+        e.type === 'global_event' &&
+        (e.metadata?.subtype === 'challenge_warning' ||
+          e.metadata?.subtype === 'challenge_impact' ||
+          e.metadata?.subtype === 'challenge_resolved');
+      return {
+        year: e.year,
+        categoryPt:
+          e.type === 'regime_change'
+            ? 'Regime'
+            : e.type === 'decree'
+              ? isSuccession
+                ? 'Sucessão'
+                : 'Decreto'
+              : e.type === 'civilization_end'
+                ? 'Colapso'
+                : isChallengeMilestone
+                  ? 'Desafio'
+                  : 'Evento Global',
+        descriptionPt: e.descriptionPt,
+      };
+    });
+
+  return {
+    scenarioNamePt: scenario.namePt,
+    environmentNamePt: CITY_ENVIRONMENTS[scenario.environmentId ?? 'balanced'].namePt,
+    seed: scenario.seed,
+    startYear: first.year,
+    endYear: last.year,
+    durationYears: scenario.durationYears,
+    civilizationEnded,
+    governmentStartPt: scenario.government.namePt,
+    governmentEndPt: activeGovernmentNamePt,
+    economyStartPt: scenario.economy.namePt,
+    economyEndPt: activeEconomyNamePt,
+    religiousPolicyPt: scenario.religiousPolicy.namePt,
+    governmentAlignmentPt: last.politicalSpectrum.governmentAlignmentPt,
+    polarizationPct: Math.round(last.politicalSpectrum.polarizationIndex * 100),
+    finalRulerLabelPt: civilizationEnded
+      ? 'Nenhum (população extinta)'
+      : last.activeRuler
+        ? `${last.activeRuler.titlePt} ${last.activeRuler.name} (${last.activeRuler.styleLabelPt})`
+        : 'Autogestão sem chefe central',
+    score: computeScenarioScore(metrics, events),
+    popStart: first.population,
+    popEnd: last.population,
+    popPeak,
+    popPeakYear,
+    popMin,
+    popMinYear,
+    totalBirths,
+    totalDeaths,
+    totalInfantDeaths,
+    electionsCount,
+    regimeChangesCount,
+    decreesCount: decreesAppliedCount,
+    globalEventsCount,
+    demographyRows,
+    economyRows,
+    societyRows,
+    incomeBracketsEnd,
+    religions,
+    values,
+    districts,
+    survivingLineagesCount: lineageReport ? lineageReport.survivingLineagesCount : null,
+    extinctLineagesCount: lineageReport ? lineageReport.extinctLineagesCount : null,
+    topLineages,
+    opinionLeaders: last.opinionLeaders,
+    challengesSummary: (last.activeChallenges ?? []).map((c) => ({
+      ...c,
+      stanceCounts: { ...c.stanceCounts },
+    })),
+    timelineMilestones,
+  };
+}
+
+export function formatReportAsMarkdown(
+  report: ScenarioFullReport,
+  narrativeText: string
+): string {
+  const lines: string[] = [];
+  lines.push(`# Relatório da Simulação — ${report.scenarioNamePt}`);
+  lines.push(
+    `- **Período:** Ano ${report.startYear} → Ano ${report.endYear} (horizonte configurado: ${report.durationYears} anos) · **Semente:** ${report.seed} · **Ambiente:** ${report.environmentNamePt}`
+  );
+  lines.push(
+    `- **Instituições:** Governo ${report.governmentEndPt} (${report.governmentAlignmentPt}, polarização ${report.polarizationPct}%) · Economia ${report.economyEndPt} · Política Religiosa ${report.religiousPolicyPt}`
+  );
+  lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
+  lines.push(
+    `- **Score Geral (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
+  );
+  lines.push('');
+  lines.push('## Síntese Narrativa');
+  lines.push(narrativeText);
+  lines.push('');
+  lines.push('## Decomposição do Score Geral por Pilares');
+  lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
+  lines.push('|---|---:|---:|---|');
+  for (const p of report.score.pillars) {
+    lines.push(
+      `| ${p.labelPt} | ${Math.round(p.weight * 100)}% | ${formatNum(p.score, 2)} | ${p.descriptionPt} |`
+    );
+  }
+  lines.push('');
+
+  const appendTable = (title: string, rows: ReportMetricRow[]) => {
+    lines.push(`## ${title}`);
+    lines.push(`| Indicador | Ano ${report.startYear} | Ano ${report.endYear} | Variação |`);
+    lines.push('|---|---:|---:|---:|');
+    for (const r of rows) {
+      lines.push(`| ${r.label} | ${r.startValue} | ${r.endValue} | ${r.deltaText} |`);
+    }
+    lines.push('');
+  };
+
+  appendTable('Demografia', report.demographyRows);
+  lines.push(
+    `Acumulado no período: ${report.totalBirths} nascimentos, ${report.totalDeaths} óbitos (${report.totalInfantDeaths} infantis). Pico populacional: ${report.popPeak} habitantes no Ano ${report.popPeakYear}.`
+  );
+  lines.push('');
+  appendTable('Economia & Meio Ambiente', report.economyRows);
+  appendTable('Sociedade, Cultura & Política', report.societyRows);
+
+  lines.push(`## Composição Religiosa (Ano ${report.startYear} → Ano ${report.endYear})`);
+  for (const r of report.religions) {
+    lines.push(
+      `- **${r.label}:** ${formatNum(r.startPct, 1)}% (${r.startCount}) → ${formatNum(r.endPct, 1)}% (${r.endCount})`
+    );
+  }
+  lines.push('');
+
+  lines.push('## 5 Eixos de Valores Médios (−1 a +1)');
+  for (const v of report.values) {
+    lines.push(`- **${v.label}:** ${formatNum(v.startVal, 2)} → ${formatNum(v.endVal, 2)}`);
+  }
+  lines.push('');
+
+  if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
+    lines.push(
+      `## Linhagens (${report.survivingLineagesCount} vivas / ${report.extinctLineagesCount ?? 0} extintas)`
+    );
+    for (const l of report.topLineages) {
+      lines.push(
+        `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsd(l.wealth)}`
+      );
+    }
+    lines.push('');
+  }
+
+  if (report.challengesSummary.length > 0) {
+    lines.push(`## Desafios da Sociedade (${report.challengesSummary.length})`);
+    for (const c of report.challengesSummary) {
+      const totalSt = Object.values(c.stanceCounts).reduce((a, b) => a + b, 0);
+      const mobPct = totalSt > 0 ? Math.round((c.stanceCounts.mobilize / totalSt) * 100) : 0;
+      const hoardPct = totalSt > 0 ? Math.round((c.stanceCounts.hoard / totalSt) * 100) : 0;
+      const protPct = totalSt > 0 ? Math.round((c.stanceCounts.protest / totalSt) * 100) : 0;
+      lines.push(
+        `- **${c.namePt}** (Aviso Ano ${c.announceYear} · Alvo Ano ${c.targetYear}): preparo coletivo **${formatNum(c.collectiveProgress, 1)}%**, ${c.privatePreparedCount} abrigos privados · reação: ${mobPct}% mobilizados, ${hoardPct}% abrigo privado, ${protPct}% protesto · estratégia: ${c.regimeStrategyPt}${c.outcomeSummaryPt ? ` · **Desfecho:** ${c.outcomeSummaryPt}` : ''}`
+      );
+    }
+    lines.push('');
+  }
+
+  if (report.timelineMilestones.length > 0) {
+    lines.push('## Marcos Históricos');
+    for (const m of report.timelineMilestones) {
+      lines.push(`- **Ano ${m.year} (${m.categoryPt}):** ${m.descriptionPt}`);
+    }
+  }
+
+  return lines.join('\n');
+}

@@ -1,0 +1,1046 @@
+import { loadInitialCohort } from '../data/loader';
+import type { RawHumanityData } from '../data/rawTypes';
+import {
+  runCultureAndBeliefsStep,
+  runHappinessStep,
+  runMigrationStep,
+} from './culture';
+import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
+import {
+  runEducationStep,
+  runFamiliesStep,
+  runHealthStep,
+  runInheritanceStep,
+  runMortalityStep,
+  runReproductionStep,
+  updateHousingAndHomelessStatus,
+} from './demography';
+import {
+  calibrateEconomyBaseline,
+  runLaborMarketStep,
+  runPricesAndConsumptionStep,
+  runProductionStep,
+  runTaxationAndInvestmentStep,
+} from './economy';
+import { getCityEnvironment } from './environments';
+import { processChallengesStep } from './challenges';
+import { aggregateEventEffects, processGlobalEvents } from './events';
+import {
+  cloneEconomy,
+  cloneGovernment,
+  cloneReligiousPolicy,
+  computeLegitimacyWithBreakdown,
+  computePoliticalSpectrum,
+  evaluatePoliticalStability,
+  identifyOpinionLeaders,
+  initializeActiveRuler,
+  maintainActiveRuler,
+  runPeriodicElection,
+} from './institutions';
+import {
+  captureYearSnapshots,
+  computeGini,
+  computeLineageReport,
+  computeYearMetrics,
+  toPersonStaticMeta,
+} from './metrics';
+import { SeededPRNG } from './prng';
+import {
+  SCORE_PILLAR_META,
+  computeScenarioScore,
+  computeSnapshotScore,
+  gradeLabelForScore,
+} from './scoring';
+import type {
+  HappinessBreakdown,
+  LineageReport,
+  MonteCarloBandPoint,
+  MonteCarloExtendedSummary,
+  MonteCarloMetricSummary,
+  MonteCarloResult,
+  PersonStaticMeta,
+  ScenarioConfig,
+  ScheduledChallenge,
+  ScheduledEvent,
+  ScorePillarKey,
+  SimulationEvent,
+  SimulationState,
+  SimulationSummary,
+  WorkerInitPayload,
+  YearMetrics,
+} from './types';
+
+function computeAdultIncomeGini(year: number, statePersons: SimulationState['persons']): number {
+  const incomes = statePersons
+    .filter((p) => p.alive && year - p.birthYear >= 18)
+    .map((p) => p.annualIncome);
+  if (incomes.length <= 1) {
+    return computeGini(statePersons.filter((p) => p.alive).map((p) => p.annualIncome));
+  }
+  return computeGini(incomes);
+}
+
+const INITIAL_HAPPINESS_BREAKDOWN: HappinessBreakdown = {
+  healthContrib: 16.5,
+  incomeContrib: 10.0,
+  securityContrib: 9.8,
+  freedomContrib: 12.0,
+  tiesContrib: 4.5,
+  employmentContrib: 7.0,
+  religiousFitContrib: 4.3,
+  fairnessContrib: 3.5,
+  penaltyDrag: 2.0,
+};
+
+/**
+ * Creates a fresh deterministic SimulationState at Year 0 from humanidade_100.json + ScenarioConfig.
+ */
+export function createSimulation(
+  rawData: RawHumanityData,
+  scenario: ScenarioConfig
+): SimulationState {
+  const prng = new SeededPRNG(scenario.seed);
+  const loaded = loadInitialCohort(rawData, prng);
+
+  const envPreset = getCityEnvironment(scenario.environmentId);
+  loaded.city.environmentId = envPreset.id;
+  if (envPreset.id !== 'balanced') {
+    loaded.city.environmentHealth = envPreset.initialEnvironmentHealth;
+    loaded.city.soilFertility = envPreset.initialSoilFertility;
+    loaded.city.technology = envPreset.initialTechnology;
+    loaded.city.capital = Math.max(
+      100000,
+      Math.round(loaded.city.capital * envPreset.initialCapitalMultiplier)
+    );
+    loaded.city.initialCapital = loaded.city.capital;
+    loaded.city.security = Math.max(
+      0.1,
+      Math.min(0.98, Number((loaded.city.security + envPreset.initialSecurityDelta).toFixed(3)))
+    );
+
+    for (const d of Object.values(loaded.city.districts)) {
+      if (!d.residential) continue;
+      const slack = Math.max(0, d.housingCapacity - d.householdsCount);
+      d.housingCapacity = Math.max(
+        2,
+        Math.round(d.householdsCount + slack * envPreset.initialHousingSlackMultiplier)
+      );
+    }
+
+    for (const p of loaded.persons) {
+      if (envPreset.initialStressDelta !== 0) {
+        p.stress = Math.max(0, Math.min(100, p.stress + envPreset.initialStressDelta));
+      }
+      if (envPreset.initialHealthDelta !== 0) {
+        p.health = Math.max(15, Math.min(100, p.health + envPreset.initialHealthDelta));
+      }
+      if (envPreset.initialEducationDelta !== 0 && -p.birthYear >= 18) {
+        p.education = Math.max(
+          0,
+          Math.min(5, Number((p.education + envPreset.initialEducationDelta).toFixed(2)))
+        );
+      }
+    }
+  }
+
+  calibrateEconomyBaseline(loaded.persons, loaded.city);
+  updateHousingAndHomelessStatus(loaded.households, loaded.persons, loaded.city);
+
+  const gov = cloneGovernment(scenario.government);
+  const econ = cloneEconomy(scenario.economy);
+  const relPolicy = cloneReligiousPolicy(scenario.religiousPolicy);
+
+  const initialGdp = loaded.persons.reduce((s, p) => s + p.annualIncome, 0);
+  const initialIncomeGini = computeAdultIncomeGini(0, loaded.persons);
+  const initialLeaders = identifyOpinionLeaders(0, loaded.persons);
+  const initialRuler = initializeActiveRuler(0, loaded.persons, initialLeaders, gov, econ);
+  const initialSpectrum = computePoliticalSpectrum(loaded.persons, gov, econ);
+  const { legitimacy: initialLegitimacy, breakdown: initialLegBreakdown } =
+    computeLegitimacyWithBreakdown(
+      loaded.persons,
+      initialIncomeGini,
+      loaded.city.security,
+      gov,
+      relPolicy
+    );
+
+  const initialMetrics = computeYearMetrics({
+    year: 0,
+    persons: loaded.persons,
+    households: loaded.households,
+    city: loaded.city,
+    gov,
+    econId: econ.id,
+    gdp: initialGdp,
+    births: 0,
+    deaths: 0,
+    infantDeaths: 0,
+    legitimacy: initialLegitimacy,
+    legitimacyBreakdown: initialLegBreakdown,
+    happinessBreakdown: INITIAL_HAPPINESS_BREAKDOWN,
+    incomeGini: initialIncomeGini,
+    eventEffects: {
+      foodMultiplier: 1,
+      mortalityMultiplier: 1,
+      productionMultiplier: 1,
+      unemploymentShock: 0,
+      stressAdd: 0,
+    },
+    activeEventTypes: [],
+    opinionLeaders: initialLeaders,
+    activeRuler: initialRuler,
+    politicalSpectrum: initialSpectrum,
+    activeChallenges: [],
+  });
+
+  const initialSnapshots = captureYearSnapshots(0, loaded.persons, loaded.households);
+
+  const clonedScheduled = scenario.scheduledEvents.map((e) => ({ ...e }));
+  const clonedChallenges = (scenario.challenges ?? []).map((c) => ({ ...c }));
+
+  return {
+    year: 0,
+    persons: loaded.persons,
+    households: loaded.households,
+    city: loaded.city,
+    scenario: {
+      ...scenario,
+      environmentId: envPreset.id,
+      scheduledEvents: clonedScheduled.map((e) => ({ ...e })),
+      challenges: clonedChallenges.map((c) => ({ ...c })),
+      eventProbabilities: { ...scenario.eventProbabilities },
+    },
+    activeGovernment: gov,
+    activeEconomy: econ,
+    activeReligionPolicy: relPolicy,
+    activeRuler: initialRuler,
+    activeEvents: [],
+    scheduledEvents: clonedScheduled,
+    scheduledChallenges: clonedChallenges,
+    activeChallenges: [],
+    appliedDecrees: [],
+    appliedPolicyPatches: [],
+    lowLegitimacyYears: 0,
+    lastElectionYear: 0,
+    nextPersonId: loaded.nextPersonId,
+    nextHouseholdId: loaded.nextHouseholdId,
+    civilizationEnded: loaded.persons.length === 0,
+    endYear: loaded.persons.length === 0 ? 0 : null,
+    snapshotsByYear: { 0: initialSnapshots },
+    events: [],
+    metrics: [initialMetrics],
+    prngState: prng.getState(),
+    lastYearBirthsByAgeGroup: {},
+  };
+}
+
+/**
+ * Advances the simulation by exactly 1 year following the fixed 16-step sequence of Section 4.
+ */
+export function stepYear(state: SimulationState): SimulationState {
+  if (state.civilizationEnded) {
+    return state;
+  }
+
+  const nextYear = state.year + 1;
+  const prng = SeededPRNG.fromState(state.prngState);
+  const yearLogs: SimulationEvent[] = [];
+
+  const livingBefore = state.persons.filter((p) => p.alive);
+  if (livingBefore.length === 0) {
+    state.civilizationEnded = true;
+    state.endYear = state.year;
+    return state;
+  }
+
+  const prevMetrics = state.metrics[state.metrics.length - 1];
+  const lastLegitimacy = prevMetrics ? prevMetrics.legitimacy : 0.6;
+
+  // 1. Global events (Section 8) & institution updates
+  state.activeEvents = processGlobalEvents(
+    nextYear,
+    state.scenario.eventProbabilities,
+    state.scheduledEvents,
+    state.activeEvents,
+    state.city,
+    state.persons,
+    state.activeGovernment,
+    lastLegitimacy,
+    yearLogs,
+    prng
+  );
+  const rawEffects = aggregateEventEffects(state.activeEvents);
+  const challengeResult = processChallengesStep({
+    year: nextYear,
+    scheduledChallenges: state.scheduledChallenges,
+    previousActive: state.activeChallenges,
+    city: state.city,
+    persons: state.persons,
+    gov: state.activeGovernment,
+    legitimacy: lastLegitimacy,
+    logs: yearLogs,
+  });
+  state.activeChallenges = challengeResult.activeChallenges;
+  const eventEffects = {
+    foodMultiplier: rawEffects.foodMultiplier * challengeResult.effects.foodMultiplier,
+    mortalityMultiplier:
+      rawEffects.mortalityMultiplier * challengeResult.effects.mortalityMultiplier,
+    productionMultiplier:
+      rawEffects.productionMultiplier * challengeResult.effects.productionMultiplier,
+    unemploymentShock: rawEffects.unemploymentShock + challengeResult.effects.unemploymentShock,
+    stressAdd: rawEffects.stressAdd + challengeResult.effects.stressAdd,
+  };
+
+  // 2. Production
+  const { gdp } = runProductionStep(
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    eventEffects
+  );
+
+  // 3. Taxation, redistribution, budget, capital & technology
+  const { healthBudgetPerCapita } = runTaxationAndInvestmentStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    gdp,
+    eventEffects
+  );
+
+  // 4. Prices & consumption (by household)
+  runPricesAndConsumptionStep(
+    nextYear,
+    state.persons,
+    state.households,
+    state.city,
+    state.activeEconomy
+  );
+
+  // 5. Labor market
+  runLaborMarketStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeEconomy,
+    eventEffects,
+    yearLogs,
+    prng
+  );
+
+  // 6. Education
+  runEducationStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    prng
+  );
+
+  // 7. Health (sync household housing first)
+  updateHousingAndHomelessStatus(state.households, state.persons, state.city);
+  runHealthStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    healthBudgetPerCapita,
+    eventEffects
+  );
+
+  // 8. Mortality
+  const { deaths, infantDeaths: adultChildInfantDeaths, newlyDeceased } = runMortalityStep(
+    nextYear,
+    state.persons,
+    state.households,
+    state.city,
+    eventEffects,
+    yearLogs,
+    prng
+  );
+
+  // 9. Families (marriages & divorces)
+  const nextHhIdRef = { value: state.nextHouseholdId };
+  runFamiliesStep(
+    nextYear,
+    state.persons,
+    state.households,
+    state.activeGovernment,
+    state.activeReligionPolicy,
+    nextHhIdRef,
+    yearLogs,
+    prng
+  );
+
+  // 10. Reproduction
+  const nextIdRef = { value: state.nextPersonId };
+  const {
+    births,
+    infantDeaths: neonatalDeaths,
+    maternalDeaths,
+    maternalDeceased,
+    birthsByAgeBracket,
+  } = runReproductionStep(
+    nextYear,
+    state.persons,
+    state.households,
+    state.city,
+    state.activeGovernment,
+    nextIdRef,
+    yearLogs,
+    prng
+  );
+  state.nextPersonId = nextIdRef.value;
+  state.lastYearBirthsByAgeGroup = birthsByAgeBracket;
+
+  // 11. Inheritance
+  runInheritanceStep(
+    [...newlyDeceased, ...maternalDeceased],
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy
+  );
+
+  // 12. Culture, beliefs & living social network
+  const extraPolarization =
+    state.activeRuler?.style === 'populist_left' || state.activeRuler?.style === 'populist_right'
+      ? 0.012
+      : state.activeGovernment.id === 'military_dictatorship' ||
+          state.activeGovernment.id === 'totalitarian_dictatorship'
+        ? 0.005
+        : 0;
+  runCultureAndBeliefsStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeReligionPolicy,
+    yearLogs,
+    prng,
+    extraPolarization
+  );
+
+  // 13. Happiness & causal breakdown
+  const currentIncomeGini = computeAdultIncomeGini(nextYear, state.persons);
+  const happinessBreakdown = runHappinessStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    state.activeReligionPolicy,
+    currentIncomeGini
+  );
+
+  // 14. Internal migration (by household) & young adult emancipation
+  if (!challengeResult.effects.mobilityBlocked) {
+    runMigrationStep(
+      nextYear,
+      state.persons,
+      state.households,
+      state.city,
+      nextHhIdRef,
+      yearLogs,
+      prng
+    );
+  }
+  state.nextHouseholdId = nextHhIdRef.value;
+  // Prune empty households cleanly
+  state.households = state.households.filter((h) => h.memberIds.length > 0);
+  updateHousingAndHomelessStatus(state.households, state.persons, state.city);
+
+  // 15. Institutions, emergent leaders, active ruler, periodic elections & political stability
+  const livingAfter = state.persons.filter((p) => p.alive);
+  const opinionLeaders = identifyOpinionLeaders(nextYear, livingAfter);
+
+  const rulerUpdate = maintainActiveRuler(
+    nextYear,
+    state.persons,
+    livingAfter,
+    opinionLeaders,
+    state.activeRuler,
+    state.activeGovernment,
+    state.activeEconomy
+  );
+  state.activeRuler = rulerUpdate.ruler;
+  if (rulerUpdate.event) yearLogs.push(rulerUpdate.event);
+
+  const electionResult = runPeriodicElection(
+    nextYear,
+    livingAfter,
+    opinionLeaders,
+    state.activeGovernment,
+    state.activeEconomy,
+    state.activeReligionPolicy,
+    state.lastElectionYear,
+    currentIncomeGini,
+    state.activeRuler,
+    prng
+  );
+  if (electionResult.happened) {
+    state.lastElectionYear = nextYear;
+    if (electionResult.electedRuler !== undefined) {
+      state.activeRuler = electionResult.electedRuler;
+    }
+    if (electionResult.event) yearLogs.push(electionResult.event);
+  }
+
+  const { legitimacy: rawLegitimacy, breakdown: legBreakdown } = computeLegitimacyWithBreakdown(
+    livingAfter,
+    currentIncomeGini,
+    state.city.security,
+    state.activeGovernment,
+    state.activeReligionPolicy,
+    rulerUpdate.legitimacyBonus
+  );
+  const legitimacy = Math.max(
+    0,
+    Math.min(1, Number((rawLegitimacy + challengeResult.effects.legitimacyDelta).toFixed(4)))
+  );
+
+  const stabilityResult = evaluatePoliticalStability(
+    nextYear,
+    legitimacy,
+    state.lowLegitimacyYears,
+    state.activeGovernment,
+    state.activeEconomy,
+    state.activeReligionPolicy,
+    livingAfter,
+    currentIncomeGini,
+    opinionLeaders,
+    prng
+  );
+  state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
+  if (stabilityResult.changed) {
+    state.activeGovernment = stabilityResult.newGovernment;
+    state.activeEconomy = stabilityResult.newEconomy;
+    state.activeReligionPolicy = stabilityResult.newReligiousPolicy;
+    state.activeRuler = stabilityResult.newRuler ?? null;
+    if (stabilityResult.event) yearLogs.push(stabilityResult.event);
+  }
+
+  const politicalSpectrum = computePoliticalSpectrum(
+    livingAfter,
+    state.activeGovernment,
+    state.activeEconomy
+  );
+
+  // 16. Record snapshots, events, and year metrics
+  state.year = nextYear;
+  state.prngState = prng.getState();
+
+  const totalInfantDeaths = adultChildInfantDeaths + neonatalDeaths;
+  if (livingAfter.length === 0) {
+    state.civilizationEnded = true;
+    state.endYear = nextYear;
+    yearLogs.push({
+      year: nextYear,
+      type: 'civilization_end',
+      descriptionPt: `Fim da civilização no ano ${nextYear}: a população chegou a 0 habitantes.`,
+    });
+  }
+
+  const metrics = computeYearMetrics({
+    year: nextYear,
+    persons: state.persons,
+    households: state.households,
+    city: state.city,
+    gov: state.activeGovernment,
+    econId: state.activeEconomy.id,
+    gdp,
+    births,
+    deaths: deaths + neonatalDeaths + maternalDeaths,
+    infantDeaths: totalInfantDeaths,
+    legitimacy,
+    legitimacyBreakdown: legBreakdown,
+    happinessBreakdown,
+    incomeGini: currentIncomeGini,
+    eventEffects,
+    activeEventTypes: state.activeEvents.map((e) => e.type),
+    opinionLeaders,
+    activeRuler: state.activeRuler,
+    politicalSpectrum,
+    activeChallenges: state.activeChallenges,
+    prevSnapshots: state.snapshotsByYear[nextYear - 1],
+  });
+
+  state.metrics.push(metrics);
+  state.snapshotsByYear[nextYear] = captureYearSnapshots(
+    nextYear,
+    state.persons,
+    state.households,
+    challengeResult.personStances
+  );
+  for (const ev of yearLogs) {
+    state.events.push(ev);
+  }
+
+  return state;
+}
+
+export function runSimulation(
+  rawData: RawHumanityData,
+  scenario: ScenarioConfig,
+  years?: number
+): SimulationState {
+  const state = createSimulation(rawData, scenario);
+  const targetYears = years ?? scenario.durationYears;
+  for (let i = 0; i < targetYears; i++) {
+    if (state.civilizationEnded) break;
+    stepYear(state);
+  }
+  return state;
+}
+
+/**
+ * Forks history deterministically at `forkYear`, replaying the exact timeline up to `forkYear`
+ * (including any decrees/patches applied <= forkYear) and then applying `scenarioOverrides`.
+ */
+export function forkSimulationAtYear(
+  rawData: RawHumanityData,
+  sourceState: SimulationState,
+  forkYear: number,
+  scenarioOverrides: Partial<ScenarioConfig> = {}
+): SimulationState {
+  const clampedForkYear = Math.max(0, Math.min(Math.floor(forkYear), sourceState.year));
+  const sourceEvents = sourceState.scheduledEvents.map((e) => ({ ...e }));
+  const historicalEvents = sourceEvents.filter((e) => e.year <= clampedForkYear);
+  const replayScenario: ScenarioConfig = {
+    ...sourceState.scenario,
+    scheduledEvents: historicalEvents.map((e) => ({ ...e })),
+    challenges: sourceState.scheduledChallenges.map((c) => ({ ...c })),
+    eventProbabilities: { ...sourceState.scenario.eventProbabilities },
+  };
+  const baseState = createSimulation(rawData, replayScenario);
+
+  // Replay decrees/patches at Year 0 if any
+  const replayActionsForYear = (y: number) => {
+    for (const d of sourceState.appliedDecrees) {
+      if (d.year === y) applyDecreeToState(baseState, d.decreeId);
+    }
+    for (const p of sourceState.appliedPolicyPatches) {
+      if (p.year === y) applyPolicyPatchToState(baseState, p.patch);
+    }
+  };
+
+  replayActionsForYear(0);
+  for (let y = 1; y <= clampedForkYear; y++) {
+    if (baseState.civilizationEnded) break;
+    stepYear(baseState);
+    replayActionsForYear(y);
+  }
+
+  // Apply fork overrides from forkYear onward
+  if (scenarioOverrides.government) {
+    baseState.activeGovernment = cloneGovernment(scenarioOverrides.government);
+    baseState.scenario.government = cloneGovernment(scenarioOverrides.government);
+  }
+  if (scenarioOverrides.economy) {
+    baseState.activeEconomy = cloneEconomy(scenarioOverrides.economy);
+    baseState.scenario.economy = cloneEconomy(scenarioOverrides.economy);
+  }
+  if (scenarioOverrides.religiousPolicy) {
+    baseState.activeReligionPolicy = cloneReligiousPolicy(scenarioOverrides.religiousPolicy);
+    baseState.scenario.religiousPolicy = cloneReligiousPolicy(scenarioOverrides.religiousPolicy);
+  }
+  if (scenarioOverrides.government || scenarioOverrides.economy) {
+    const living = baseState.persons.filter((p) => p.alive);
+    const leaders = identifyOpinionLeaders(clampedForkYear, living);
+    baseState.activeRuler = initializeActiveRuler(
+      clampedForkYear,
+      living,
+      leaders,
+      baseState.activeGovernment,
+      baseState.activeEconomy
+    );
+  }
+  if (scenarioOverrides.eventProbabilities) {
+    baseState.scenario.eventProbabilities = { ...scenarioOverrides.eventProbabilities };
+  }
+  if (scenarioOverrides.durationYears !== undefined) {
+    baseState.scenario.durationYears = Math.max(
+      clampedForkYear,
+      Math.floor(scenarioOverrides.durationYears)
+    );
+  }
+
+  const futureEvents =
+    scenarioOverrides.scheduledEvents !== undefined
+      ? scenarioOverrides.scheduledEvents
+          .filter((ev) => ev.year > clampedForkYear)
+          .map((ev) => ({ ...ev }))
+      : sourceEvents.filter((ev) => ev.year > clampedForkYear).map((ev) => ({ ...ev }));
+  const combinedAgenda = [
+    ...historicalEvents.map((ev) => ({ ...ev })),
+    ...futureEvents,
+  ];
+  baseState.scheduledEvents = combinedAgenda;
+  baseState.scenario.scheduledEvents = combinedAgenda.map((ev) => ({ ...ev }));
+  if (scenarioOverrides.challenges !== undefined) {
+    const nextChallenges = scenarioOverrides.challenges.map((c) => ({ ...c }));
+    baseState.scheduledChallenges = nextChallenges;
+    baseState.scenario.challenges = nextChallenges.map((c) => ({ ...c }));
+  }
+
+  if (scenarioOverrides.namePt) {
+    baseState.scenario.namePt = scenarioOverrides.namePt;
+  }
+  if (scenarioOverrides.id) {
+    baseState.scenario.id = scenarioOverrides.id;
+  }
+
+  baseState.events.push({
+    year: clampedForkYear,
+    type: 'decree',
+    descriptionPt: `Linha do tempo bifurcada no ano ${clampedForkYear} (${baseState.activeGovernment.namePt} + ${baseState.activeEconomy.namePt}).`,
+    metadata: { forkYear: clampedForkYear },
+  });
+
+  return baseState;
+}
+
+function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  const frac = pos - lo;
+  return Number((sorted[lo]! * (1 - frac) + sorted[hi]! * frac).toFixed(3));
+}
+
+function aggregateBand(
+  runsMetrics: YearMetrics[][],
+  maxLen: number,
+  extractor: (m: YearMetrics) => number
+): MonteCarloBandPoint[] {
+  const points: MonteCarloBandPoint[] = [];
+  for (let y = 0; y < maxLen; y++) {
+    const vals: number[] = [];
+    for (const run of runsMetrics) {
+      const m = run[y] ?? run[run.length - 1];
+      if (m) vals.push(extractor(m));
+    }
+    vals.sort((a, b) => a - b);
+    const mean = vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
+    points.push({
+      year: y,
+      p10: quantile(vals, 0.1),
+      p50: quantile(vals, 0.5),
+      mean: Number(mean.toFixed(3)),
+      p90: quantile(vals, 0.9),
+    });
+  }
+  return points;
+}
+
+function summarizeNumbers(values: readonly number[], decimals = 3): MonteCarloMetricSummary {
+  if (values.length === 0) {
+    return { min: 0, p10: 0, p50: 0, mean: 0, p90: 0, max: 0, stdDev: 0 };
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const mean = sorted.reduce((s, v) => s + v, 0) / sorted.length;
+  const variance = sorted.reduce((s, v) => s + (v - mean) ** 2, 0) / sorted.length;
+  const r = (v: number) => Number(v.toFixed(decimals));
+  return {
+    min: r(sorted[0]!),
+    p10: r(quantile(sorted, 0.1)),
+    p50: r(quantile(sorted, 0.5)),
+    mean: r(mean),
+    p90: r(quantile(sorted, 0.9)),
+    max: r(sorted[sorted.length - 1]!),
+    stdDev: r(Math.sqrt(variance)),
+  };
+}
+
+/**
+ * Runs N independent seeded simulations and computes p10 / p50 / mean / p90 confidence bands
+ * alongside full final-year distributions and composite 0-10 overall scores.
+ */
+export function runMonteCarlo(
+  rawData: RawHumanityData,
+  scenario: ScenarioConfig,
+  runs = 10,
+  years?: number
+): MonteCarloResult {
+  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
+  const targetYears = years ?? scenario.durationYears;
+  const seeds: number[] = [];
+  const allMetrics: YearMetrics[][] = [];
+  const allEvents: SimulationEvent[][] = [];
+
+  for (let i = 0; i < safeRuns; i++) {
+    const seed = (scenario.seed + i * 7919) >>> 0;
+    seeds.push(seed);
+    const sim = runSimulation(rawData, { ...scenario, seed }, targetYears);
+    allMetrics.push(sim.metrics);
+    allEvents.push(sim.events);
+  }
+
+  const maxLen = Math.max(...allMetrics.map((m) => m.length));
+  const finalMetrics = allMetrics.map((m) => m[m.length - 1]!);
+  const runScores = allMetrics.map((m, idx) => computeScenarioScore(m, allEvents[idx]!));
+
+  const overallSummary = summarizeNumbers(
+    runScores.map((s) => s.overall),
+    2
+  );
+
+  const pillarKeys = Object.keys(SCORE_PILLAR_META) as ScorePillarKey[];
+  const pillarsSummary = {} as MonteCarloExtendedSummary['pillars'];
+  for (const key of pillarKeys) {
+    const stats = summarizeNumbers(
+      runScores.map((s) => s.pillars.find((p) => p.key === key)?.score ?? 0),
+      2
+    );
+    pillarsSummary[key] = {
+      labelPt: SCORE_PILLAR_META[key].labelPt,
+      weight: SCORE_PILLAR_META[key].weight,
+      mean: stats.mean,
+      p10: stats.p10,
+      p90: stats.p90,
+    };
+  }
+
+  let survivingRuns = 0;
+  let stableRegimeRuns = 0;
+  let totalRegimeChanges = 0;
+  let totalElections = 0;
+  let totalGlobalEvents = 0;
+
+  for (let i = 0; i < safeRuns; i++) {
+    const last = finalMetrics[i]!;
+    if (last.population > 0) survivingRuns++;
+    const evs = allEvents[i]!;
+    const regChanges = evs.filter((e) => e.type === 'regime_change').length;
+    if (regChanges === 0) stableRegimeRuns++;
+    totalRegimeChanges += regChanges;
+    totalElections += evs.filter((e) => e.type === 'election').length;
+    totalGlobalEvents += evs.filter((e) => e.type === 'global_event').length;
+  }
+
+  const envPreset = getCityEnvironment(scenario.environmentId);
+
+  return {
+    scenarioId: scenario.id,
+    scenarioNamePt: scenario.namePt,
+    environmentNamePt: envPreset.namePt,
+    runs: safeRuns,
+    years: targetYears,
+    seeds,
+    series: {
+      population: aggregateBand(allMetrics, maxLen, (m) => m.population),
+      gdpPerCapita: aggregateBand(allMetrics, maxLen, (m) => m.gdpPerCapita),
+      incomeGini: aggregateBand(allMetrics, maxLen, (m) => m.incomeGini),
+      avgHappiness: aggregateBand(allMetrics, maxLen, (m) => m.avgHappiness),
+      lifeExpectancy: aggregateBand(allMetrics, maxLen, (m) => m.lifeExpectancy),
+      totalFertilityRate: aggregateBand(allMetrics, maxLen, (m) => m.totalFertilityRate),
+      legitimacy: aggregateBand(allMetrics, maxLen, (m) => m.legitimacy),
+      environmentHealth: aggregateBand(allMetrics, maxLen, (m) => m.environmentHealth),
+      overallScore: aggregateBand(allMetrics, maxLen, (m) => computeSnapshotScore(m).overall),
+    },
+    summary: {
+      overallScore: overallSummary,
+      gradeLabelPt: gradeLabelForScore(overallSummary.mean),
+      pillars: pillarsSummary,
+      survivalRate: Number((survivingRuns / safeRuns).toFixed(3)),
+      regimeStabilityRate: Number((stableRegimeRuns / safeRuns).toFixed(3)),
+      avgRegimeChanges: Number((totalRegimeChanges / safeRuns).toFixed(2)),
+      avgElections: Number((totalElections / safeRuns).toFixed(2)),
+      avgGlobalEvents: Number((totalGlobalEvents / safeRuns).toFixed(2)),
+      finalStats: {
+        population: summarizeNumbers(finalMetrics.map((m) => m.population), 1),
+        gdpPerCapita: summarizeNumbers(finalMetrics.map((m) => m.gdpPerCapita), 0),
+        incomeGini: summarizeNumbers(finalMetrics.map((m) => m.incomeGini), 3),
+        wealthGini: summarizeNumbers(finalMetrics.map((m) => m.wealthGini), 3),
+        avgHappiness: summarizeNumbers(finalMetrics.map((m) => m.avgHappiness), 1),
+        avgHealth: summarizeNumbers(finalMetrics.map((m) => m.avgHealth), 1),
+        lifeExpectancy: summarizeNumbers(finalMetrics.map((m) => m.lifeExpectancy), 1),
+        totalFertilityRate: summarizeNumbers(finalMetrics.map((m) => m.totalFertilityRate), 2),
+        legitimacy: summarizeNumbers(finalMetrics.map((m) => m.legitimacy * 100), 1),
+        environmentHealth: summarizeNumbers(finalMetrics.map((m) => m.environmentHealth), 1),
+        polarization: summarizeNumbers(
+          finalMetrics.map((m) => m.politicalSpectrum.polarizationIndex * 100),
+          1
+        ),
+        overallScore: overallSummary,
+      },
+    },
+  };
+}
+
+export function buildWorkerInitPayload(state: SimulationState): WorkerInitPayload {
+  const personsMeta: PersonStaticMeta[] = state.persons.map(toPersonStaticMeta);
+  return {
+    year: state.year,
+    civilizationEnded: state.civilizationEnded,
+    endYear: state.endYear,
+    city: state.city,
+    households: state.households,
+    activeGovernment: state.activeGovernment,
+    activeEconomy: state.activeEconomy,
+    activeReligionPolicy: state.activeReligionPolicy,
+    activeRuler: state.activeRuler,
+    metrics: state.metrics,
+    latestSnapshot: state.snapshotsByYear[state.year] ?? [],
+    events: state.events,
+    personsMeta,
+    scheduledEvents: state.scheduledEvents.map((e) => ({ ...e })),
+    scheduledChallenges: state.scheduledChallenges.map((c) => ({ ...c })),
+    activeChallenges: state.activeChallenges.map((c) => ({
+      ...c,
+      stanceCounts: { ...c.stanceCounts },
+    })),
+    appliedDecrees: state.appliedDecrees.map((d) => ({ ...d })),
+  };
+}
+
+export function addScheduledChallenge(
+  state: SimulationState,
+  challenge: ScheduledChallenge
+): void {
+  const cleanTarget = Math.max(Math.max(1, state.year + 1), Math.floor(challenge.targetYear));
+  const cleanAnnounce = Math.max(
+    Math.max(1, state.year + 1),
+    Math.min(cleanTarget, Math.floor(challenge.announceYear))
+  );
+  const cleanDuration = Math.max(1, Math.floor(challenge.durationYears));
+  const clean: ScheduledChallenge = {
+    ...challenge,
+    announceYear: cleanAnnounce,
+    targetYear: cleanTarget,
+    durationYears: cleanDuration,
+    severity: Number(Math.max(0.4, Math.min(2.0, challenge.severity)).toFixed(2)),
+  };
+  const endYear = clean.targetYear + clean.durationYears - 1;
+  if (endYear > state.scenario.durationYears) {
+    state.scenario.durationYears = Math.min(2000, endYear);
+  }
+  state.scheduledChallenges.push(clean);
+  state.scenario.challenges = state.scheduledChallenges.map((c) => ({ ...c }));
+}
+
+export function removeScheduledChallenge(
+  state: SimulationState,
+  challengeId: string
+): void {
+  state.scheduledChallenges = state.scheduledChallenges.filter((c) => c.id !== challengeId);
+  state.activeChallenges = state.activeChallenges.filter(
+    (c) => c.id !== challengeId || c.phase === 'active' || c.phase === 'resolved'
+  );
+  state.scenario.challenges = state.scheduledChallenges.map((c) => ({ ...c }));
+}
+
+export function getLineages(state: SimulationState): LineageReport {
+  return computeLineageReport(state.persons, state.year);
+}
+
+export function scheduleEvent(state: SimulationState, event: ScheduledEvent): void {
+  if (
+    !Number.isInteger(event.year) ||
+    event.year <= state.year ||
+    event.year > state.scenario.durationYears
+  ) {
+    throw new Error(
+      `Ano do evento (${event.year}) deve estar entre ${state.year + 1} e ${state.scenario.durationYears}.`
+    );
+  }
+  state.scheduledEvents.push({ ...event });
+  state.scenario.scheduledEvents.push({ ...event });
+}
+
+export function getSimulationSummary(state: SimulationState): SimulationSummary {
+  const latestMetrics =
+    state.metrics.length > 0 ? state.metrics[state.metrics.length - 1]! : null;
+  return {
+    year: state.year,
+    civilizationEnded: state.civilizationEnded,
+    endYear: state.endYear,
+    latestMetrics,
+    metricsCount: state.metrics.length,
+    eventsCount: state.events.length,
+  };
+}
+
+export function exportSimulationJSON(state: SimulationState): string {
+  return JSON.stringify(
+    {
+      schemaVersion: 2,
+      exportedAtYear: state.year,
+      scenario: {
+        ...state.scenario,
+        scheduledEvents: state.scheduledEvents.map((e) => ({ ...e })),
+      },
+      year: state.year,
+      civilizationEnded: state.civilizationEnded,
+      endYear: state.endYear,
+      metrics: state.metrics,
+      events: state.events,
+      appliedDecrees: state.appliedDecrees,
+      appliedPolicyPatches: state.appliedPolicyPatches,
+    },
+    null,
+    2
+  );
+}
+
+export function exportMetricsCSV(metrics: YearMetrics[]): string {
+  const headers = [
+    'year',
+    'population',
+    'householdsCount',
+    'births',
+    'deaths',
+    'infantMortalityRate',
+    'lifeExpectancy',
+    'totalFertilityRate',
+    'gdp',
+    'gdpPerCapita',
+    'incomeGini',
+    'wealthGini',
+    'unemploymentRate',
+    'priceIndex',
+    'avgHunger',
+    'avgHealth',
+    'avgHappiness',
+    'avgEducation',
+    'technology',
+    'environmentHealth',
+    'legitimacy',
+    'governmentId',
+    'economyId',
+  ];
+  const rows = metrics.map((m) =>
+    [
+      m.year,
+      m.population,
+      m.householdsCount,
+      m.births,
+      m.deaths,
+      m.infantMortalityRate,
+      m.lifeExpectancy,
+      m.totalFertilityRate,
+      m.gdp,
+      m.gdpPerCapita,
+      m.incomeGini,
+      m.wealthGini,
+      m.unemploymentRate,
+      m.priceIndex,
+      m.avgHunger,
+      m.avgHealth,
+      m.avgHappiness,
+      m.avgEducation,
+      m.technology,
+      m.environmentHealth,
+      m.legitimacy,
+      m.governmentId,
+      m.economyId,
+    ].join(',')
+  );
+  return [headers.join(','), ...rows].join('\n');
+}

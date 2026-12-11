@@ -1,0 +1,634 @@
+import { CITY_ENVIRONMENTS } from '../../engine/environments';
+import {
+  SCORE_PILLAR_META,
+  computeScenarioScore,
+  computeSnapshotScore,
+} from '../../engine/scoring';
+import type {
+  MonteCarloMetricSummary,
+  MonteCarloResult,
+  ScenarioConfig,
+  ScenarioScoreResult,
+  ScorePillarKey,
+  SimulationEvent,
+  YearMetrics,
+} from '../../engine/types';
+import { formatNum, formatUsd } from '../utils/format';
+import { pluralPt } from './reportBuilder';
+
+export interface ComparatorPillarRow {
+  key: ScorePillarKey;
+  labelPt: string;
+  weightPct: number;
+  scoreA: number;
+  scoreB: number;
+  delta: number;
+}
+
+export interface ComparatorMetricRow {
+  label: string;
+  finalA: string;
+  finalB: string;
+  deltaText: string;
+  deltaTone: 'positive' | 'negative' | 'neutral';
+  meanA: string;
+  meanB: string;
+  peakA: string;
+  peakB: string;
+  minA: string;
+  minB: string;
+}
+
+export interface ComparatorSideSummary {
+  label: string;
+  finalYear: number;
+  governmentPt: string;
+  economyPt: string;
+  religionPolicyPt: string;
+  environmentPt: string;
+  alignmentPt: string;
+  polarizationPct: number;
+  electionsCount: number;
+  regimeChangesCount: number;
+  globalEventsCount: number;
+  score: ScenarioScoreResult;
+}
+
+export interface ComparatorFullReport {
+  seed: number;
+  syncYear: number;
+  sideA: ComparatorSideSummary;
+  sideB: ComparatorSideSummary;
+  scoreDelta: number;
+  winnerLabelPt: string;
+  pillarComparisons: ComparatorPillarRow[];
+  metricComparisons: ComparatorMetricRow[];
+}
+
+function seriesStats(
+  metrics: YearMetrics[],
+  extractor: (m: YearMetrics) => number
+): { final: number; mean: number; peak: number; min: number } {
+  if (metrics.length === 0) return { final: 0, mean: 0, peak: 0, min: 0 };
+  const vals = metrics.map(extractor);
+  const sum = vals.reduce((s, v) => s + v, 0);
+  return {
+    final: vals[vals.length - 1]!,
+    mean: sum / vals.length,
+    peak: Math.max(...vals),
+    min: Math.min(...vals),
+  };
+}
+
+function makeCompRow(
+  label: string,
+  mA: YearMetrics[],
+  mB: YearMetrics[],
+  extractor: (m: YearMetrics) => number,
+  fmt: (v: number) => string,
+  opts: { higherIsBetter?: 'positive' | 'negative' | 'neutral'; decimalsForDelta?: number; suffix?: string } = {}
+): ComparatorMetricRow {
+  const sA = seriesStats(mA, extractor);
+  const sB = seriesStats(mB, extractor);
+  const diff = sB.final - sA.final;
+  const dec = opts.decimalsForDelta ?? 1;
+  const roundedDiff = Number(diff.toFixed(dec));
+  const sign = roundedDiff > 0 ? '+' : roundedDiff < 0 ? '−' : '';
+  const suffix = opts.suffix ?? '';
+  const deltaText =
+    roundedDiff === 0
+      ? '0'
+      : `${sign}${formatNum(Math.abs(roundedDiff), dec)}${suffix}`;
+
+  let deltaTone: ComparatorMetricRow['deltaTone'] = 'neutral';
+  if (roundedDiff !== 0 && opts.higherIsBetter && opts.higherIsBetter !== 'neutral') {
+    deltaTone =
+      (opts.higherIsBetter === 'positive' && roundedDiff > 0) ||
+      (opts.higherIsBetter === 'negative' && roundedDiff < 0)
+        ? 'positive'
+        : 'negative';
+  }
+
+  return {
+    label,
+    finalA: fmt(sA.final),
+    finalB: fmt(sB.final),
+    deltaText,
+    deltaTone,
+    meanA: fmt(sA.mean),
+    meanB: fmt(sB.mean),
+    peakA: fmt(sA.peak),
+    peakB: fmt(sB.peak),
+    minA: fmt(sA.min),
+    minB: fmt(sB.min),
+  };
+}
+
+export function buildComparatorReport(params: {
+  labelA: string;
+  labelB: string;
+  scenarioA: ScenarioConfig;
+  scenarioB: ScenarioConfig;
+  metricsA: YearMetrics[];
+  metricsB: YearMetrics[];
+  eventsA: SimulationEvent[];
+  eventsB: SimulationEvent[];
+  syncYear: number;
+  sharedSeed: number;
+}): ComparatorFullReport | null {
+  const {
+    labelA,
+    labelB,
+    scenarioA,
+    scenarioB,
+    metricsA,
+    metricsB,
+    eventsA,
+    eventsB,
+    syncYear,
+    sharedSeed,
+  } = params;
+
+  if (metricsA.length === 0 || metricsB.length === 0) return null;
+
+  const lastA = metricsA[metricsA.length - 1]!;
+  const lastB = metricsB[metricsB.length - 1]!;
+  const scoreA = computeScenarioScore(metricsA, eventsA);
+  const scoreB = computeScenarioScore(metricsB, eventsB);
+  const scoreDelta = Number((scoreB.overall - scoreA.overall).toFixed(2));
+
+  const winnerLabelPt =
+    Math.abs(scoreDelta) < 0.05
+      ? 'Empate técnico no Score Geral'
+      : scoreDelta > 0
+        ? `Cenário B lidera (+${formatNum(scoreDelta, 2)} pts)`
+        : `Cenário A lidera (+${formatNum(Math.abs(scoreDelta), 2)} pts)`;
+
+  const pillarComparisons: ComparatorPillarRow[] = (
+    Object.keys(SCORE_PILLAR_META) as ScorePillarKey[]
+  ).map((key) => {
+    const pA = scoreA.pillars.find((p) => p.key === key)!;
+    const pB = scoreB.pillars.find((p) => p.key === key)!;
+    return {
+      key,
+      labelPt: pA.labelPt,
+      weightPct: Math.round(pA.weight * 100),
+      scoreA: pA.score,
+      scoreB: pB.score,
+      delta: Number((pB.score - pA.score).toFixed(2)),
+    };
+  });
+
+  const metricComparisons: ComparatorMetricRow[] = [
+    makeCompRow(
+      'Score Geral (0–10)',
+      metricsA,
+      metricsB,
+      (m) => computeSnapshotScore(m).overall,
+      (v) => formatNum(v, 2),
+      { higherIsBetter: 'positive', decimalsForDelta: 2 }
+    ),
+    makeCompRow('População', metricsA, metricsB, (m) => m.population, (v) => `${Math.round(v)}`, {
+      higherIsBetter: 'neutral',
+      decimalsForDelta: 0,
+    }),
+    makeCompRow(
+      'PIB per capita',
+      metricsA,
+      metricsB,
+      (m) => m.gdpPerCapita,
+      (v) => formatUsd(v),
+      { higherIsBetter: 'positive', decimalsForDelta: 0 }
+    ),
+    makeCompRow(
+      'Gini de Renda',
+      metricsA,
+      metricsB,
+      (m) => m.incomeGini,
+      (v) => formatNum(v, 3),
+      { higherIsBetter: 'negative', decimalsForDelta: 3 }
+    ),
+    makeCompRow(
+      'Gini Patrimonial',
+      metricsA,
+      metricsB,
+      (m) => m.wealthGini,
+      (v) => formatNum(v, 3),
+      { higherIsBetter: 'negative', decimalsForDelta: 3 }
+    ),
+    makeCompRow(
+      'Felicidade Média',
+      metricsA,
+      metricsB,
+      (m) => m.avgHappiness,
+      (v) => `${formatNum(v, 1)} pts`,
+      { higherIsBetter: 'positive', decimalsForDelta: 1, suffix: ' pts' }
+    ),
+    makeCompRow(
+      'Saúde Média',
+      metricsA,
+      metricsB,
+      (m) => m.avgHealth,
+      (v) => `${formatNum(v, 1)} pts`,
+      { higherIsBetter: 'positive', decimalsForDelta: 1, suffix: ' pts' }
+    ),
+    makeCompRow(
+      'Expectativa de Vida (e0)',
+      metricsA,
+      metricsB,
+      (m) => m.lifeExpectancy,
+      (v) => `${formatNum(v, 1)}a`,
+      { higherIsBetter: 'positive', decimalsForDelta: 1, suffix: 'a' }
+    ),
+    makeCompRow(
+      'Fertilidade (TFR)',
+      metricsA,
+      metricsB,
+      (m) => m.totalFertilityRate,
+      (v) => formatNum(v, 2),
+      { higherIsBetter: 'neutral', decimalsForDelta: 2 }
+    ),
+    makeCompRow(
+      'Legitimidade',
+      metricsA,
+      metricsB,
+      (m) => m.legitimacy * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { higherIsBetter: 'positive', decimalsForDelta: 1, suffix: ' pp' }
+    ),
+    makeCompRow(
+      'Saúde Ambiental',
+      metricsA,
+      metricsB,
+      (m) => m.environmentHealth,
+      (v) => `${formatNum(v, 1)}%`,
+      { higherIsBetter: 'positive', decimalsForDelta: 1, suffix: ' pp' }
+    ),
+    makeCompRow(
+      'Polarização Política',
+      metricsA,
+      metricsB,
+      (m) => m.politicalSpectrum.polarizationIndex * 100,
+      (v) => `${formatNum(v, 1)}%`,
+      { higherIsBetter: 'negative', decimalsForDelta: 1, suffix: ' pp' }
+    ),
+  ];
+
+  const summarizeEvents = (evs: SimulationEvent[]) => ({
+    electionsCount: evs.filter((e) => e.type === 'election').length,
+    regimeChangesCount: evs.filter((e) => e.type === 'regime_change').length,
+    globalEventsCount: evs.filter((e) => e.type === 'global_event').length,
+  });
+
+  const evA = summarizeEvents(eventsA);
+  const evB = summarizeEvents(eventsB);
+
+  return {
+    seed: sharedSeed,
+    syncYear,
+    sideA: {
+      label: labelA,
+      finalYear: lastA.year,
+      governmentPt: scenarioA.government.namePt,
+      economyPt: scenarioA.economy.namePt,
+      religionPolicyPt: scenarioA.religiousPolicy.namePt,
+      environmentPt: CITY_ENVIRONMENTS[scenarioA.environmentId ?? 'balanced'].namePt,
+      alignmentPt: lastA.politicalSpectrum.governmentAlignmentPt,
+      polarizationPct: Math.round(lastA.politicalSpectrum.polarizationIndex * 100),
+      ...evA,
+      score: scoreA,
+    },
+    sideB: {
+      label: labelB,
+      finalYear: lastB.year,
+      governmentPt: scenarioB.government.namePt,
+      economyPt: scenarioB.economy.namePt,
+      religionPolicyPt: scenarioB.religiousPolicy.namePt,
+      environmentPt: CITY_ENVIRONMENTS[scenarioB.environmentId ?? 'balanced'].namePt,
+      alignmentPt: lastB.politicalSpectrum.governmentAlignmentPt,
+      polarizationPct: Math.round(lastB.politicalSpectrum.polarizationIndex * 100),
+      ...evB,
+      score: scoreB,
+    },
+    scoreDelta,
+    winnerLabelPt,
+    pillarComparisons,
+    metricComparisons,
+  };
+}
+
+export function generateTemplateComparatorSummary(report: ComparatorFullReport): string {
+  const { sideA, sideB, pillarComparisons, metricComparisons } = report;
+  const findMetric = (label: string) => metricComparisons.find((r) => r.label === label);
+  const gdpRow = findMetric('PIB per capita');
+  const giniRow = findMetric('Gini de Renda');
+  const hapRow = findMetric('Felicidade Média');
+  const legRow = findMetric('Legitimidade');
+  const envRow = findMetric('Saúde Ambiental');
+
+  const sortedByGap = [...pillarComparisons].sort(
+    (x, y) => Math.abs(y.delta) - Math.abs(x.delta)
+  );
+  const topGap = sortedByGap[0];
+
+  const winnerPhrase = report.winnerLabelPt.startsWith('Empate')
+    ? 'empate técnico no Score Geral'
+    : report.winnerLabelPt;
+  const s1 = `Na comparação sob semente ${report.seed}, o Cenário A ("${sideA.label}", até o Ano ${sideA.finalYear}) obteve Score Geral ${formatNum(sideA.score.overall, 2)}/10 (${sideA.score.gradeLabelPt}), enquanto o Cenário B ("${sideB.label}", até o Ano ${sideB.finalYear}) atingiu ${formatNum(sideB.score.overall, 2)}/10 (${sideB.score.gradeLabelPt}), resultando em ${winnerPhrase}.`;
+  const s2 = topGap
+    ? `A maior divergência estrutural ocorreu no pilar "${topGap.labelPt}" (peso ${topGap.weightPct}%), no qual A marcou ${formatNum(topGap.scoreA, 2)} contra ${formatNum(topGap.scoreB, 2)} em B (diferença de ${topGap.delta >= 0 ? '+' : '−'}${formatNum(Math.abs(topGap.delta), 2)} ponto${Math.abs(topGap.delta) >= 2 ? 's' : ''}).`
+    : '';
+  const s3 =
+    gdpRow && giniRow
+      ? `No plano econômico, o PIB per capita encerrou em ${gdpRow.finalA} (média ${gdpRow.meanA}) no Cenário A versus ${gdpRow.finalB} (média ${gdpRow.meanB}) no B, ao passo que o Gini de renda fechou em ${giniRow.finalA} contra ${giniRow.finalB}.`
+      : '';
+  const s4 =
+    hapRow && envRow
+      ? `Em bem-estar social e meio ambiente, a felicidade média finalizou em ${hapRow.finalA} em A versus ${hapRow.finalB} em B, e a saúde ambiental registrou ${envRow.finalA} contra ${envRow.finalB}.`
+      : '';
+  const s5 =
+    legRow
+      ? `Politicamente, A terminou com alinhamento ${sideA.alignmentPt.toLowerCase()}, legitimidade de ${legRow.finalA} e ${sideA.regimeChangesCount} ${pluralPt(sideA.regimeChangesCount, 'ruptura institucional', 'rupturas institucionais')}, enquanto B fechou como ${sideB.alignmentPt.toLowerCase()}, legitimidade de ${legRow.finalB} e ${sideB.regimeChangesCount} ${pluralPt(sideB.regimeChangesCount, 'ruptura', 'rupturas')}.`
+      : '';
+
+  return [s1, s2, s3, s4, s5].filter(Boolean).join(' ');
+}
+
+export function formatComparatorReportAsMarkdown(
+  report: ComparatorFullReport,
+  narrativeText: string
+): string {
+  const { sideA, sideB } = report;
+  const lines: string[] = [];
+  lines.push(`# Relatório Comparativo — ${sideA.label} vs ${sideB.label}`);
+  lines.push(`- **Semente compartilhada:** ${report.seed} · **Resultado:** ${report.winnerLabelPt}`);
+  lines.push(
+    `- **Cenário A (Ano ${sideA.finalYear}):** ${sideA.governmentPt} · ${sideA.economyPt} · ${sideA.environmentPt} · Score **${formatNum(sideA.score.overall, 2)}/10** (${sideA.score.gradeLabelPt})`
+  );
+  lines.push(
+    `- **Cenário B (Ano ${sideB.finalYear}):** ${sideB.governmentPt} · ${sideB.economyPt} · ${sideB.environmentPt} · Score **${formatNum(sideB.score.overall, 2)}/10** (${sideB.score.gradeLabelPt})`
+  );
+  lines.push('');
+  lines.push('## Síntese Analítica');
+  lines.push(narrativeText);
+  lines.push('');
+  lines.push('## Score Geral por Pilar (0–10)');
+  lines.push('| Pilar | Peso | Cenário A | Cenário B | Δ (B − A) |');
+  lines.push('|---|---:|---:|---:|---:|');
+  for (const p of report.pillarComparisons) {
+    const sign = p.delta > 0 ? '+' : p.delta < 0 ? '−' : '';
+    lines.push(
+      `| ${p.labelPt} | ${p.weightPct}% | ${formatNum(p.scoreA, 2)} | ${formatNum(p.scoreB, 2)} | ${sign}${formatNum(Math.abs(p.delta), 2)} |`
+    );
+  }
+  lines.push('');
+  lines.push('## Estatísticas Comparativas (Final, Média Histórica, Pico e Mínimo)');
+  lines.push('| Indicador | Final A | Final B | Δ Final | Média A | Média B | Pico A | Pico B |');
+  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
+  for (const r of report.metricComparisons) {
+    lines.push(
+      `| ${r.label} | ${r.finalA} | ${r.finalB} | ${r.deltaText} | ${r.meanA} | ${r.meanB} | ${r.peakA} | ${r.peakB} |`
+    );
+  }
+  lines.push('');
+  lines.push('## Governança & Eventos');
+  lines.push(
+    `- **Cenário A:** ${sideA.electionsCount} ${pluralPt(sideA.electionsCount, 'eleição', 'eleições')} · ${sideA.regimeChangesCount} ${pluralPt(sideA.regimeChangesCount, 'mudança de regime', 'mudanças de regime')} · ${sideA.globalEventsCount} eventos globais · Polarização final ${sideA.polarizationPct}%`
+  );
+  lines.push(
+    `- **Cenário B:** ${sideB.electionsCount} ${pluralPt(sideB.electionsCount, 'eleição', 'eleições')} · ${sideB.regimeChangesCount} ${pluralPt(sideB.regimeChangesCount, 'mudança de regime', 'mudanças de regime')} · ${sideB.globalEventsCount} eventos globais · Polarização final ${sideB.polarizationPct}%`
+  );
+  return lines.join('\n');
+}
+
+export interface MonteCarloDistRow {
+  label: string;
+  min: string;
+  p10: string;
+  p50: string;
+  mean: string;
+  p90: string;
+  max: string;
+  stdDev: string;
+}
+
+export interface MonteCarloPillarRow {
+  key: ScorePillarKey;
+  labelPt: string;
+  weightPct: number;
+  mean: number;
+  p10: number;
+  p90: number;
+}
+
+export interface MonteCarloFullReport {
+  scenarioNamePt: string;
+  environmentNamePt: string;
+  governmentPt: string;
+  economyPt: string;
+  religiousPolicyPt: string;
+  runs: number;
+  years: number;
+  baseSeed: number;
+  overallScore: MonteCarloMetricSummary;
+  gradeLabelPt: string;
+  survivalPct: number;
+  regimeStabilityPct: number;
+  avgRegimeChanges: number;
+  avgElections: number;
+  avgGlobalEvents: number;
+  pillars: MonteCarloPillarRow[];
+  distributionRows: MonteCarloDistRow[];
+  milestones: Array<{
+    year: number;
+    popMedian: number;
+    gdpMedian: string;
+    giniMedian: string;
+    hapMedian: string;
+    scoreMedian: string;
+    scoreBand: string;
+  }>;
+}
+
+function makeDistRow(
+  label: string,
+  s: MonteCarloMetricSummary,
+  fmt: (v: number) => string,
+  stdDecimals = 2
+): MonteCarloDistRow {
+  return {
+    label,
+    min: fmt(s.min),
+    p10: fmt(s.p10),
+    p50: fmt(s.p50),
+    mean: fmt(s.mean),
+    p90: fmt(s.p90),
+    max: fmt(s.max),
+    stdDev: formatNum(s.stdDev, stdDecimals),
+  };
+}
+
+export function buildMonteCarloReport(
+  result: MonteCarloResult,
+  scenario: ScenarioConfig
+): MonteCarloFullReport {
+  const sum = result.summary;
+  const fs = sum.finalStats;
+
+  const pillars: MonteCarloPillarRow[] = (
+    Object.keys(SCORE_PILLAR_META) as ScorePillarKey[]
+  ).map((key) => {
+    const p = sum.pillars[key];
+    return {
+      key,
+      labelPt: p.labelPt,
+      weightPct: Math.round(p.weight * 100),
+      mean: p.mean,
+      p10: p.p10,
+      p90: p.p90,
+    };
+  });
+
+  const distributionRows: MonteCarloDistRow[] = [
+    makeDistRow('Score Geral (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
+    makeDistRow('População (hab)', fs.population, (v) => `${Math.round(v)}`, 1),
+    makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsd(v), 0),
+    makeDistRow('Gini de Renda', fs.incomeGini, (v) => formatNum(v, 3), 3),
+    makeDistRow('Gini Patrimonial', fs.wealthGini, (v) => formatNum(v, 3), 3),
+    makeDistRow('Felicidade Média', fs.avgHappiness, (v) => `${formatNum(v, 1)} pts`, 1),
+    makeDistRow('Saúde Média', fs.avgHealth, (v) => `${formatNum(v, 1)} pts`, 1),
+    makeDistRow('Expectativa de Vida (e0)', fs.lifeExpectancy, (v) => `${formatNum(v, 1)}a`, 1),
+    makeDistRow('Fertilidade (TFR)', fs.totalFertilityRate, (v) => formatNum(v, 2), 2),
+    makeDistRow('Legitimidade (%)', fs.legitimacy, (v) => `${formatNum(v, 1)}%`, 1),
+    makeDistRow('Saúde Ambiental (%)', fs.environmentHealth, (v) => `${formatNum(v, 1)}%`, 1),
+    makeDistRow('Polarização (%)', fs.polarization, (v) => `${formatNum(v, 1)}%`, 1),
+  ];
+
+  const candidateYears = Array.from(
+    new Set([
+      0,
+      Math.round(result.years * 0.25),
+      Math.round(result.years * 0.5),
+      Math.round(result.years * 0.75),
+      result.years,
+    ])
+  ).sort((a, b) => a - b);
+
+  const milestones = candidateYears
+    .filter((y) => y < result.series.population.length)
+    .map((y) => {
+      const pop = result.series.population[y]!;
+      const gdp = result.series.gdpPerCapita[y]!;
+      const gini = result.series.incomeGini[y]!;
+      const hap = result.series.avgHappiness[y]!;
+      const sc = result.series.overallScore[y]!;
+      return {
+        year: y,
+        popMedian: Math.round(pop.p50),
+        gdpMedian: formatUsd(gdp.p50),
+        giniMedian: formatNum(gini.p50, 3),
+        hapMedian: `${formatNum(hap.p50, 1)} pts`,
+        scoreMedian: formatNum(sc.p50, 2),
+        scoreBand: `${formatNum(sc.p10, 2)}–${formatNum(sc.p90, 2)}`,
+      };
+    });
+
+  return {
+    scenarioNamePt: result.scenarioNamePt || scenario.namePt,
+    environmentNamePt:
+      result.environmentNamePt || CITY_ENVIRONMENTS[scenario.environmentId ?? 'balanced'].namePt,
+    governmentPt: scenario.government.namePt,
+    economyPt: scenario.economy.namePt,
+    religiousPolicyPt: scenario.religiousPolicy.namePt,
+    runs: result.runs,
+    years: result.years,
+    baseSeed: result.seeds[0] ?? scenario.seed,
+    overallScore: sum.overallScore,
+    gradeLabelPt: sum.gradeLabelPt,
+    survivalPct: Number((sum.survivalRate * 100).toFixed(1)),
+    regimeStabilityPct: Number((sum.regimeStabilityRate * 100).toFixed(1)),
+    avgRegimeChanges: sum.avgRegimeChanges,
+    avgElections: sum.avgElections,
+    avgGlobalEvents: sum.avgGlobalEvents,
+    pillars,
+    distributionRows,
+    milestones,
+  };
+}
+
+export function generateTemplateMonteCarloSummary(report: MonteCarloFullReport): string {
+  const sc = report.overallScore;
+  const sortedPillars = [...report.pillars].sort((a, b) => b.mean - a.mean);
+  const strongest = sortedPillars[0];
+  const weakest = sortedPillars[sortedPillars.length - 1];
+  const findRow = (lbl: string) => report.distributionRows.find((r) => r.label === lbl);
+  const popRow = findRow('População (hab)');
+  const gdpRow = findRow('PIB per capita');
+  const giniRow = findRow('Gini de Renda');
+
+  const s1 = `Nas ${report.runs} simulações independentes de Monte Carlo ao longo de ${report.years} anos para "${report.scenarioNamePt}" (${report.environmentNamePt}), o Score Geral alcançou média de ${formatNum(sc.mean, 2)}/10 (${report.gradeLabelPt}), mediana de ${formatNum(sc.p50, 2)} e faixa p10–p90 entre ${formatNum(sc.p10, 2)} e ${formatNum(sc.p90, 2)} (desvio padrão de ${formatNum(sc.stdDev, 2)}).`;
+  const s2 = `A taxa de sobrevivência civilizatória até o Ano ${report.years} foi de ${formatNum(report.survivalPct, 1)}%, enquanto ${formatNum(report.regimeStabilityPct, 1)}% das execuções atravessaram todo o horizonte sem rupturas institucionais (média de ${formatNum(report.avgRegimeChanges, 2)} ${pluralPt(report.avgRegimeChanges, 'mudança de regime', 'mudanças de regime')} e ${formatNum(report.avgGlobalEvents, 1)} eventos globais por semente).`;
+  const s3 =
+    strongest && weakest
+      ? `Nos 6 pilares avaliados, o melhor desempenho médio veio de "${strongest.labelPt}" (${formatNum(strongest.mean, 2)}/10), enquanto o principal gargalo ficou em "${weakest.labelPt}" (${formatNum(weakest.mean, 2)}/10).`
+      : '';
+  const s4 =
+    popRow && gdpRow && giniRow
+      ? `No Ano ${report.years}, a mediana populacional atingiu ${popRow.p50} habitantes (p10–p90: ${popRow.p10} a ${popRow.p90}), o PIB per capita teve mediana de ${gdpRow.p50} (faixa ${gdpRow.p10} a ${gdpRow.p90}) e o Gini de renda concentrou-se em ${giniRow.p50} (DP ${giniRow.stdDev}).`
+      : '';
+
+  return [s1, s2, s3, s4].filter(Boolean).join(' ');
+}
+
+export function formatMonteCarloReportAsMarkdown(
+  report: MonteCarloFullReport,
+  narrativeText: string
+): string {
+  const lines: string[] = [];
+  lines.push(`# Relatório Estatístico Monte Carlo — ${report.scenarioNamePt}`);
+  lines.push(
+    `- **Amostra:** ${report.runs} sementes independentes (semente base ${report.baseSeed}) · **Horizonte:** ${report.years} anos · **Ambiente:** ${report.environmentNamePt}`
+  );
+  lines.push(
+    `- **Configuração Base:** ${report.governmentPt} · ${report.economyPt} · ${report.religiousPolicyPt}`
+  );
+  lines.push(
+    `- **Score Geral (0–10):** Média **${formatNum(report.overallScore.mean, 2)}** (${report.gradeLabelPt}) · Mediana ${formatNum(report.overallScore.p50, 2)} · p10–p90 [${formatNum(report.overallScore.p10, 2)} – ${formatNum(report.overallScore.p90, 2)}] · DP ${formatNum(report.overallScore.stdDev, 2)}`
+  );
+  lines.push(
+    `- **Robustez:** Sobrevivência ${formatNum(report.survivalPct, 1)}% · Estabilidade de Regime ${formatNum(report.regimeStabilityPct, 1)}% · Média de ${formatNum(report.avgGlobalEvents, 1)} eventos globais`
+  );
+  lines.push('');
+  lines.push('## Síntese Estatística');
+  lines.push(narrativeText);
+  lines.push('');
+  lines.push('## Score por Pilar (Média e Faixa p10–p90)');
+  lines.push('| Pilar | Peso | Média | p10 | p90 |');
+  lines.push('|---|---:|---:|---:|---:|');
+  for (const p of report.pillars) {
+    lines.push(
+      `| ${p.labelPt} | ${p.weightPct}% | ${formatNum(p.mean, 2)} | ${formatNum(p.p10, 2)} | ${formatNum(p.p90, 2)} |`
+    );
+  }
+  lines.push('');
+  lines.push(`## Distribuição no Ano ${report.years}`);
+  lines.push('| Indicador | Mín | p10 | p50 (Mediana) | Média | p90 | Máx | DP |');
+  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
+  for (const r of report.distributionRows) {
+    lines.push(
+      `| ${r.label} | ${r.min} | ${r.p10} | ${r.p50} | ${r.mean} | ${r.p90} | ${r.max} | ${r.stdDev} |`
+    );
+  }
+  lines.push('');
+  if (report.milestones.length > 0) {
+    lines.push('## Marcos Temporais (Mediana p50)');
+    lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Score (p50) | Faixa Score p10–p90 |');
+    lines.push('|---:|---:|---:|---:|---:|---:|---:|');
+    for (const m of report.milestones) {
+      lines.push(
+        `| ${m.year} | ${m.popMedian} | ${m.gdpMedian} | ${m.giniMedian} | ${m.hapMedian} | ${m.scoreMedian} | ${m.scoreBand} |`
+      );
+    }
+  }
+  return lines.join('\n');
+}

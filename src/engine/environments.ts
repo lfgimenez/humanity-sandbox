@@ -1,0 +1,137 @@
+import type { CityEnvironmentId, CityEnvironmentPreset } from './types';
+
+export const CITY_ENVIRONMENTS: Record<CityEnvironmentId, CityEnvironmentPreset> = {
+  balanced: {
+    id: 'balanced',
+    namePt: 'Cidade Equilibrada (Padrão)',
+    descriptionPt:
+      'Condições iniciais de referência: clima temperado, solo fértil (100%) e tecnologia base (1,00×).',
+    initialEnvironmentHealth: 82,
+    initialSoilFertility: 1.0,
+    initialTechnology: 1.0,
+    initialCapitalMultiplier: 1.0,
+    initialHousingSlackMultiplier: 1.0,
+    initialSecurityDelta: 0,
+    initialStressDelta: 0,
+    initialEducationDelta: 0,
+    initialHealthDelta: 0,
+    envDegradationMultiplier: 1.0,
+    foodMultiplier: 1.0,
+    fertilityMultiplier: 1.0,
+    eventProbMultipliers: {},
+  },
+  arid_climate: {
+    id: 'arid_climate',
+    namePt: 'Região Árida / Crise Climática',
+    descriptionPt:
+      'Ecossistema frágil (saúde ambiental 58%, solo 84%), secas 2× mais frequentes e safra reduzida.',
+    initialEnvironmentHealth: 58,
+    initialSoilFertility: 0.84,
+    initialTechnology: 1.0,
+    initialCapitalMultiplier: 0.95,
+    initialHousingSlackMultiplier: 1.0,
+    initialSecurityDelta: 0,
+    initialStressDelta: 6,
+    initialEducationDelta: 0,
+    initialHealthDelta: -3,
+    envDegradationMultiplier: 1.35,
+    foodMultiplier: 0.9,
+    fertilityMultiplier: 0.98,
+    eventProbMultipliers: {
+      drought: 2.0,
+      natural_disaster: 1.4,
+    },
+  },
+  industrial_boom: {
+    id: 'industrial_boom',
+    namePt: 'Polo Industrial / Boom de Recursos',
+    descriptionPt:
+      'Capital produtivo +45% e tecnologia 1,15× desde o Ano 0, mas poluição industrial 55% mais intensa.',
+    initialEnvironmentHealth: 66,
+    initialSoilFertility: 0.95,
+    initialTechnology: 1.15,
+    initialCapitalMultiplier: 1.45,
+    initialHousingSlackMultiplier: 0.9,
+    initialSecurityDelta: 0,
+    initialStressDelta: 4,
+    initialEducationDelta: 0.2,
+    initialHealthDelta: 0,
+    envDegradationMultiplier: 1.55,
+    foodMultiplier: 0.96,
+    fertilityMultiplier: 0.96,
+    eventProbMultipliers: {
+      tech_boom: 1.4,
+      economic_crisis: 1.25,
+    },
+  },
+  post_crisis: {
+    id: 'post_crisis',
+    namePt: 'Cidade Pós-Crise / Reconstrução',
+    descriptionPt:
+      'Capital reduzido (−28%), déficit habitacional, segurança abalada e estresse inicial elevado.',
+    initialEnvironmentHealth: 70,
+    initialSoilFertility: 0.92,
+    initialTechnology: 0.95,
+    initialCapitalMultiplier: 0.72,
+    initialHousingSlackMultiplier: 0.45,
+    initialSecurityDelta: -0.18,
+    initialStressDelta: 18,
+    initialEducationDelta: 0,
+    initialHealthDelta: -6,
+    envDegradationMultiplier: 1.05,
+    foodMultiplier: 0.92,
+    fertilityMultiplier: 0.95,
+    eventProbMultipliers: {
+      economic_crisis: 1.6,
+    },
+  },
+  aging_tech: {
+    id: 'aging_tech',
+    namePt: 'Metrópole Tecnológica / Envelhecida',
+    descriptionPt:
+      'Tecnologia avançada (1,55×), alta escolaridade e saúde inicial, porém menor natalidade (−18%).',
+    initialEnvironmentHealth: 78,
+    initialSoilFertility: 1.0,
+    initialTechnology: 1.55,
+    initialCapitalMultiplier: 1.3,
+    initialHousingSlackMultiplier: 1.15,
+    initialSecurityDelta: 0.08,
+    initialStressDelta: 2,
+    initialEducationDelta: 0.8,
+    initialHealthDelta: 5,
+    envDegradationMultiplier: 1.15,
+    foodMultiplier: 1.0,
+    fertilityMultiplier: 0.82,
+    eventProbMultipliers: {
+      tech_boom: 1.5,
+      medical_advance: 1.4,
+    },
+  },
+  agrarian_frontier: {
+    id: 'agrarian_frontier',
+    namePt: 'Comuna Agrária / Fronteira',
+    descriptionPt:
+      'Natureza preservada (94%), solo fértil (+12%) e fertilidade alta (+18%), com tecnologia inicial modesta.',
+    initialEnvironmentHealth: 94,
+    initialSoilFertility: 1.12,
+    initialTechnology: 0.88,
+    initialCapitalMultiplier: 0.82,
+    initialHousingSlackMultiplier: 1.3,
+    initialSecurityDelta: 0.04,
+    initialStressDelta: -5,
+    initialEducationDelta: -0.25,
+    initialHealthDelta: 2,
+    envDegradationMultiplier: 0.7,
+    foodMultiplier: 1.15,
+    fertilityMultiplier: 1.18,
+    eventProbMultipliers: {
+      drought: 1.15,
+      tech_boom: 0.65,
+    },
+  },
+};
+
+export function getCityEnvironment(id?: CityEnvironmentId): CityEnvironmentPreset {
+  if (id && CITY_ENVIRONMENTS[id]) return CITY_ENVIRONMENTS[id];
+  return CITY_ENVIRONMENTS.balanced;
+}

@@ -1,0 +1,646 @@
+import { describe, expect, it } from 'vitest';
+import rawData from '../humanidade_100.json';
+import { generateCulturalName } from '../src/data/nameGenerator';
+import type { RawHumanityData } from '../src/data/rawTypes';
+import { computeAnnualDeathProbability, runHealthStep } from '../src/engine/demography';
+import { processGlobalEvents } from '../src/engine/events';
+import {
+  alignEconomyForGovernment,
+  ECONOMY_PRESETS,
+  GOVERNMENT_PRESETS,
+  RELIGIOUS_POLICY_PRESETS,
+} from '../src/engine/institutions';
+import { classifyIncomeBracket, computeLineageReport, computeYearMetrics } from '../src/engine/metrics';
+import { SeededPRNG } from '../src/engine/prng';
+import { computeScenarioScore, computeSmoothedInfantMortalityRate } from '../src/engine/scoring';
+import { createSimulation, runSimulation } from '../src/engine/simulation';
+import { createScenario, SCENARIO_PRESETS } from '../src/scenarios/presets';
+import { extractScenarioSummaryFacts } from '../src/ui/narrative/factExtractor';
+import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
+import { generateTemplateScenarioSummary } from '../src/ui/narrative/templateNarrator';
+
+const cohortData = rawData as RawHumanityData;
+
+function buildStateCapitalismTechScenario(environmentId: 'balanced' | 'aging_tech') {
+  return createScenario({
+    id: `state_cap_1000_${environmentId}`,
+    namePt: `Capitalismo de Estado (${environmentId})`,
+    descriptionPt: 'Teste de horizonte longo (1000 anos)',
+    seed: 42,
+    durationYears: 1000,
+    environmentId,
+    government: GOVERNMENT_PRESETS.technocracy,
+    economy: ECONOMY_PRESETS.state_capitalism,
+    religiousPolicy: RELIGIOUS_POLICY_PRESETS.secular,
+  });
+}
+
+describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
+  it('bounds tech/GDP, avoids ecological pinning, preserves income Gini & religious diversity over 1,000y (balanced)', () => {
+    const scenario = buildStateCapitalismTechScenario('balanced');
+    const state = runSimulation(cohortData, scenario, 1000);
+    const last = state.metrics[state.metrics.length - 1]!;
+
+    const living = state.persons.filter((p) => p.alive);
+    const secularPop = living.filter((p) => p.religion === 'sem religião');
+    const secularShare = living.length > 0 ? secularPop.length / living.length : 0;
+    const secularAvgReligiosity =
+      secularPop.length > 0
+        ? secularPop.reduce((s, p) => s + p.religiosity, 0) / secularPop.length
+        : 0;
+
+    console.info(
+      `[Long1000y balanced] Y${last.year}: pop=${last.population}, tech=${last.technology.toFixed(2)}x, gdp/cap=${last.gdpPerCapita.toFixed(0)}, incGini=${last.incomeGini.toFixed(2)}, env=${last.environmentHealth.toFixed(1)}%, secularShare=${(secularShare * 100).toFixed(1)}%, secularRelig=${secularAvgReligiosity.toFixed(3)}`
+    );
+
+    // 1. Tech damping (no 900x / $77M explosion)
+    expect(last.population).toBeGreaterThan(0);
+    expect(last.technology).toBeGreaterThan(2);
+    expect(last.technology).toBeLessThan(40);
+    expect(last.gdpPerCapita).toBeLessThan(1_000_000);
+
+    // 2. Environmental Kuznets curve (does not pin at 10%)
+    expect(last.environmentHealth).toBeGreaterThan(35);
+
+    // 4. Income Gini does not collapse from roleTier saturation
+    expect(last.incomeGini).toBeGreaterThanOrEqual(0.24);
+
+    // 5. 'sem religião' is not a 100% absorbing state and secular citizens stay genuinely low-religiosity
+    expect(secularShare).toBeLessThan(0.92);
+    if (secularPop.length > 0) {
+      expect(secularAvgReligiosity).toBeLessThan(0.12);
+    }
+  });
+
+  it('prevents deterministic extinction in aging_tech over 1,000 years (Seed 42)', () => {
+    const scenario = buildStateCapitalismTechScenario('aging_tech');
+    const state = runSimulation(cohortData, scenario, 1000);
+    const last = state.metrics[state.metrics.length - 1]!;
+    const minPop = Math.min(...state.metrics.map((m) => m.population));
+
+    console.info(
+      `[Long1000y aging_tech] Y${last.year}: pop=${last.population}, minPop=${minPop}, tech=${last.technology.toFixed(2)}x, gdp/cap=${last.gdpPerCapita.toFixed(0)}, TFR=${last.totalFertilityRate}, e0=${last.lifeExpectancy}`
+    );
+
+    expect(state.metrics.length).toBe(1001);
+    expect(last.population).toBeGreaterThan(0);
+    expect(last.year).toBe(1000);
+  });
+
+  it('gates stochastic tech_boom behind living population critical mass (<25)', () => {
+    const state = createSimulation(cohortData, buildStateCapitalismTechScenario('balanced'));
+    for (let i = 20; i < state.persons.length; i++) {
+      state.persons[i]!.alive = false;
+    }
+    const techBefore = state.city.technology;
+    const prng = new SeededPRNG(99);
+    processGlobalEvents(
+      5,
+      {
+        drought: 0,
+        pandemic: 0,
+        economic_crisis: 0,
+        tech_boom: 1.0,
+        medical_advance: 0,
+        natural_disaster: 0,
+      },
+      [],
+      [],
+      state.city,
+      state.persons,
+      state.activeGovernment,
+      0.7,
+      [],
+      prng
+    );
+    expect(state.city.technology).toBe(techBefore);
+  });
+
+  it('applies sharp non-linear health and mortality penalties during severe ecological collapse (<25%)', () => {
+    const baseState = createSimulation(cohortData, buildStateCapitalismTechScenario('balanced'));
+    const noEvents = {
+      foodMultiplier: 1,
+      mortalityMultiplier: 1,
+      productionMultiplier: 1,
+      unemploymentShock: 0,
+      stressAdd: 0,
+    };
+
+    const mortHealthy = computeAnnualDeathProbability(
+      45,
+      75,
+      0,
+      { ...baseState.city, environmentHealth: 80 },
+      noEvents,
+      0.3
+    );
+    const mortCollapsed = computeAnnualDeathProbability(
+      45,
+      75,
+      0,
+      { ...baseState.city, environmentHealth: 10 },
+      noEvents,
+      0.3
+    );
+    expect(mortCollapsed).toBeGreaterThan(mortHealthy * 1.25);
+
+    const healthyState = createSimulation(cohortData, buildStateCapitalismTechScenario('balanced'));
+    const collapsedState = createSimulation(cohortData, buildStateCapitalismTechScenario('balanced'));
+    healthyState.city.environmentHealth = 80;
+    collapsedState.city.environmentHealth = 10;
+    for (let i = 0; i < 5; i++) {
+      runHealthStep(
+        1,
+        healthyState.persons,
+        healthyState.city,
+        healthyState.activeGovernment,
+        healthyState.activeEconomy,
+        1000,
+        noEvents
+      );
+      runHealthStep(
+        1,
+        collapsedState.persons,
+        collapsedState.city,
+        collapsedState.activeGovernment,
+        collapsedState.activeEconomy,
+        1000,
+        noEvents
+      );
+    }
+    const avgHealthOk =
+      healthyState.persons.reduce((s, p) => s + p.health, 0) / healthyState.persons.length;
+    const avgHealthBad =
+      collapsedState.persons.reduce((s, p) => s + p.health, 0) / collapsedState.persons.length;
+    expect(avgHealthOk - avgHealthBad).toBeGreaterThan(8);
+  });
+
+  it('zeros GDP on extinction and formats extinct ruler and 0-lineage narrative without contradictions', () => {
+    const scenario = buildStateCapitalismTechScenario('balanced');
+    const state = createSimulation(cohortData, scenario);
+    for (const p of state.persons) {
+      p.alive = false;
+      p.deathYear = 50;
+    }
+    const lastAliveMetrics = state.metrics[0]!;
+    const deadMetrics = computeYearMetrics({
+      year: 50,
+      persons: state.persons,
+      households: state.households,
+      city: state.city,
+      gov: state.activeGovernment,
+      econId: state.activeEconomy.id,
+      gdp: 500000,
+      births: 0,
+      deaths: 0,
+      infantDeaths: 0,
+      legitimacy: 0,
+      legitimacyBreakdown: lastAliveMetrics.causalBreakdown.legitimacy,
+      happinessBreakdown: lastAliveMetrics.causalBreakdown.happiness,
+      incomeGini: 0,
+      eventEffects: {
+        foodMultiplier: 1,
+        mortalityMultiplier: 1,
+        productionMultiplier: 1,
+        unemploymentShock: 0,
+        stressAdd: 0,
+      },
+      activeEventTypes: [],
+      opinionLeaders: [],
+      activeRuler: state.activeRuler,
+      politicalSpectrum: lastAliveMetrics.politicalSpectrum,
+      activeChallenges: state.activeChallenges,
+    });
+
+    expect(deadMetrics.population).toBe(0);
+    expect(deadMetrics.gdp).toBe(0);
+    expect(deadMetrics.gdpPerCapita).toBe(0);
+
+    state.metrics.push(deadMetrics);
+    state.year = 50;
+    const lineageReport = computeLineageReport(state.persons, state.year);
+    const report = buildScenarioFullReport({
+      scenario,
+      activeGovernmentNamePt: state.activeGovernment.namePt,
+      activeEconomyNamePt: state.activeEconomy.namePt,
+      metrics: state.metrics,
+      events: state.events,
+      civilizationEnded: true,
+      lineageReport,
+      decreesAppliedCount: 0,
+    });
+    expect(report).not.toBeNull();
+    expect(report!.civilizationEnded).toBe(true);
+    expect(report!.finalRulerLabelPt).toBe('Nenhum (população extinta)');
+
+    const facts = extractScenarioSummaryFacts({
+      scenario,
+      activeGovernmentNamePt: state.activeGovernment.namePt,
+      activeEconomyNamePt: state.activeEconomy.namePt,
+      metrics: state.metrics,
+      events: state.events,
+      civilizationEnded: true,
+      lineageReport,
+      decreesAppliedCount: 0,
+    });
+    expect(facts).not.toBeNull();
+    const narrative = generateTemplateScenarioSummary(facts!);
+    expect(narrative).not.toContain('lideradas por');
+    expect(narrative).not.toContain('0 descendente');
+  });
+
+  it('extracts surnames honoring parent cultural name order in intercultural unions', () => {
+    const prng = new SeededPRNG(123);
+
+    // Parent is MENA given-first ("Omar Hassan") -> surname MUST be "Hassan", never "Omar"
+    for (let i = 0; i < 10; i++) {
+      const res = generateCulturalName(prng, 'F', 'Japão', 'Ásia Oriental', 'sem religião', [
+        {
+          fullName: 'Omar Hassan',
+          country: 'Egito',
+          region: 'Oriente Médio e Norte da África',
+          religion: 'islamismo',
+        },
+      ]);
+      expect(res.fullName.startsWith('Hassan ')).toBe(true);
+      expect(res.fullName).not.toContain('Omar');
+    }
+
+    // Parent is East Asian surname-first ("Park Ji-ho") -> surname MUST be "Park", never "Ji-ho"
+    for (let i = 0; i < 10; i++) {
+      const res = generateCulturalName(
+        prng,
+        'M',
+        'Egito',
+        'Oriente Médio e Norte da África',
+        'islamismo',
+        [
+          {
+            fullName: 'Park Ji-ho',
+            country: 'Coreia do Sul',
+            region: 'Ásia Oriental',
+            religion: 'cristianismo',
+          },
+        ]
+      );
+      expect(res.fullName.endsWith(' Park')).toBe(true);
+      expect(res.fullName).not.toContain('Ji-ho');
+    }
+
+    // Never duplicates given name and surname (e.g. "Ahmed Ahmed")
+    for (let i = 0; i < 40; i++) {
+      const res = generateCulturalName(
+        prng,
+        'M',
+        'Egito',
+        'Oriente Médio e Norte da África',
+        'islamismo',
+        [
+          {
+            fullName: 'Layla Ahmed',
+            country: 'Egito',
+            region: 'Oriente Médio e Norte da África',
+            religion: 'islamismo',
+          },
+        ]
+      );
+      const parts = res.fullName.split(/\s+/);
+      expect(parts[0]?.toLowerCase()).not.toBe(parts[parts.length - 1]?.toLowerCase());
+      expect(res.fullName).not.toBe('Ahmed Ahmed');
+    }
+  });
+
+  it('validates Pacote #2 across all 6 extreme 1,000-year Seed 42 runs & accounting/text invariants', () => {
+    const runAndSummarize = (
+      id: string,
+      scenario: ReturnType<typeof createScenario>
+    ) => {
+      const state = runSimulation(cohortData, scenario, 1000);
+      const firstPop = state.metrics[0]!.population;
+      const last = state.metrics[state.metrics.length - 1]!;
+      const totalBirths = state.metrics.slice(1).reduce((s, m) => s + m.births, 0);
+      const totalDeaths = state.metrics.slice(1).reduce((s, m) => s + m.deaths, 0);
+      expect(firstPop + totalBirths - totalDeaths, `${id} births-deaths balance`).toBe(last.population);
+
+      const score = computeScenarioScore(state.metrics, state.events).overall;
+      const smoothedImr = computeSmoothedInfantMortalityRate(
+        state.metrics,
+        state.metrics.length - 1,
+        10
+      );
+      const privateWealthTotal = state.persons
+        .filter((p) => p.alive)
+        .reduce((s, p) => s + Math.max(0, p.wealth), 0);
+
+      let narrativeSummary = '';
+      let electionsCount = 0;
+      if (id === 'eco_democracy') {
+        const ecoLineages = computeLineageReport(state.persons, state.year);
+        const ecoFacts = extractScenarioSummaryFacts({
+          scenario: state.scenario,
+          activeGovernmentNamePt: state.activeGovernment.namePt,
+          activeEconomyNamePt: state.activeEconomy.namePt,
+          metrics: state.metrics,
+          events: state.events,
+          civilizationEnded: state.civilizationEnded,
+          lineageReport: ecoLineages,
+          decreesAppliedCount: 0,
+        })!;
+        electionsCount = ecoFacts.electionsCount ?? 0;
+        narrativeSummary = generateTemplateScenarioSummary(ecoFacts);
+      }
+
+      return {
+        id,
+        last,
+        score,
+        smoothedImr,
+        privateWealthTotal,
+        healthBeds: state.city.healthBeds,
+        schoolSeats: state.city.schoolSeats,
+        electionsCount,
+        narrativeSummary,
+      };
+    };
+
+    // 1) Tecnocracia + Capitalismo de Estado (balanced & aging_tech)
+    const techBal = runAndSummarize('tech_balanced', buildStateCapitalismTechScenario('balanced'));
+    const techAging = runAndSummarize('tech_aging', buildStateCapitalismTechScenario('aging_tech'));
+
+    // 2) Oligarquia & Capitalismo de Compadrio — bounded capital return + corruption drag
+    const olig = runAndSummarize(
+      'oligarchy',
+      createScenario({ ...SCENARIO_PRESETS.oligarchy_extractivist!, durationYears: 1000, seed: 42 })
+    );
+    expect(olig.last.gdpPerCapita).toBeLessThan(techBal.last.gdpPerCapita * 1.1);
+    expect(olig.last.legitimacy).toBeLessThan(0.6);
+
+    // 3) Comunismo Clássico Utópico — communal wealth (no private billions) & smoothed IMR
+    const comm = runAndSummarize(
+      'utopian_comm',
+      createScenario({ ...SCENARIO_PRESETS.utopian_communism!, durationYears: 1000, seed: 42 })
+    );
+    expect(comm.privateWealthTotal).toBeLessThan(Math.max(1_000_000, comm.last.gdp * 2.5));
+    expect(comm.last.wealthGini).toBeLessThan(0.35);
+    expect(comm.smoothedImr).toBeGreaterThanOrEqual(0);
+
+    // 4) Teocracia Confessional — decoupled school/bed/job expansion, finite territory, indexed poverty
+    const theo = runAndSummarize(
+      'theocracy',
+      createScenario({ ...SCENARIO_PRESETS.theocracy!, durationYears: 1000, seed: 42 })
+    );
+    expect(theo.healthBeds).toBeGreaterThan(20);
+    expect(theo.schoolSeats).toBeGreaterThan(30);
+    expect(theo.last.population).toBeLessThan(5000);
+
+    // 5) Eco-Democracia em Crise Climática — election summary prose & accounting
+    const eco = runAndSummarize(
+      'eco_democracy',
+      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, durationYears: 1000, seed: 42 })
+    );
+    expect(eco.electionsCount).toBeGreaterThan(10);
+    expect(eco.narrativeSummary).toContain('eleições realizadas');
+
+    // Verify severe contraction penalty on aging_tech when < 50% pop
+    if (techAging.last.population > 0 && techAging.last.population < 50) {
+      expect(techAging.score).toBeLessThan(techBal.score);
+    }
+
+    const summaryRows = [techBal, techAging, comm, theo, olig, eco].map((r) => ({
+      id: r.id,
+      pop: r.last.population,
+      tech: r.last.technology.toFixed(2),
+      gdpCap: Math.round(r.last.gdpPerCapita),
+      gini: r.last.incomeGini.toFixed(2),
+      wGini: r.last.wealthGini.toFixed(2),
+      e0: r.last.lifeExpectancy,
+      edu: r.last.avgEducation,
+      hungerPct: Number((r.last.avgHunger * 100).toFixed(1)),
+      legit: Math.round(r.last.legitimacy * 100),
+      extPov: r.last.povertyCounts.extreme,
+      score: r.score,
+    }));
+    console.info('[Pacote2 1000y Seed42]', summaryRows);
+  }, 60000);
+
+  it('validates indexed income brackets, starvation mortality isolation, and singular 1 moradia disaster text', () => {
+    // Indexed bracket scales with costIndex
+    expect(classifyIncomeBracket(3000, 1)).toBe('middle');
+    expect(classifyIncomeBracket(3000, 5)).toBe('extreme');
+
+    // Starvation mortality should not be neutralized by medical/tech discount
+    const state = createSimulation(cohortData, buildStateCapitalismTechScenario('balanced'));
+    state.city.medicalMortalityMultiplier = 0.35;
+    state.city.technology = 25;
+    const noEvents = {
+      foodMultiplier: 1,
+      mortalityMultiplier: 1,
+      productionMultiplier: 1,
+      unemploymentShock: 0,
+      stressAdd: 0,
+    };
+    const fedDeath = computeAnnualDeathProbability(40, 60, 0, state.city, noEvents, 0.3, 1);
+    const starvingDeath = computeAnnualDeathProbability(40, 60, 0.65, state.city, noEvents, 0.3, 1);
+    expect(starvingDeath).toBeGreaterThan(fedDeath + 0.06);
+
+    // Singular "1 moradia" on natural_disaster when housingLoss === 1
+    state.city.districts.center.housingCapacity = 10; // floor(10 * 0.12) = 1
+    const disasterLogs: ReturnType<typeof runSimulation>['events'] = [];
+    processGlobalEvents(
+      5,
+      {
+        drought: 0,
+        pandemic: 0,
+        economic_crisis: 0,
+        tech_boom: 0,
+        medical_advance: 0,
+        natural_disaster: 0,
+      },
+      [{ year: 5, type: 'natural_disaster', targetDistrict: 'center' }],
+      [],
+      state.city,
+      state.persons,
+      state.activeGovernment,
+      0.7,
+      disasterLogs,
+      new SeededPRNG(7)
+    );
+    expect(disasterLogs[0]?.descriptionPt).toContain('perda de 1 moradia ');
+    expect(disasterLogs[0]?.descriptionPt).not.toContain('1 moradias');
+  });
+
+  it('validates Mini-Pacote #2.1 across 1,000y Communism, Totalitarian, Right Populism, and verbal agreement', () => {
+    const runCompact = (presetId: 'utopian_communism' | 'totalitarian_dictatorship' | 'right_populism') => {
+      const scenario = createScenario({
+        ...SCENARIO_PRESETS[presetId]!,
+        durationYears: 1000,
+        seed: 42,
+      });
+      const state = runSimulation(cohortData, scenario, 1000);
+      const last = state.metrics[state.metrics.length - 1]!;
+      const scoreResult = computeScenarioScore(state.metrics, state.events);
+      const instPillar = scoreResult.pillars.find((p) => p.key === 'institutions')!.score;
+      return {
+        id: presetId,
+        pop: last.population,
+        authority: last.meanValues.authority,
+        tradition: last.meanValues.tradition,
+        collectivism: last.meanValues.collectivism,
+        religiosity: last.meanReligiosity,
+        polarizationPct: Math.round(last.politicalSpectrum.polarizationIndex * 100),
+        instPillar,
+        overallScore: scoreResult.overall,
+        grade: scoreResult.gradeLabelPt,
+      };
+    };
+
+    const comm = runCompact('utopian_communism');
+    const tot = runCompact('totalitarian_dictatorship');
+    const popR = runCompact('right_populism');
+
+    console.info('[MiniPacote2.1 1000y Seed42]', [comm, tot, popR]);
+
+    // 1. Utopian Communism should NOT drift into +0.93 authoritarianism / 87% religiosity
+    expect(comm.authority).toBeLessThan(0.25);
+    expect(comm.religiosity).toBeLessThan(0.5);
+
+    // 2. Totalitarian dictatorship should NOT receive "Bom (B)" or beat Utopian Communism
+    expect(tot.instPillar).toBeLessThan(3.5);
+    expect(tot.overallScore).toBeLessThan(6.5);
+    expect(tot.overallScore).toBeLessThan(comm.overallScore);
+
+    // 3. Right Populism sustains genuine bipolar polarization instead of 4% homogeneity
+    expect(popR.polarizationPct).toBeGreaterThanOrEqual(18);
+
+    // 4. Narrative verbal agreement ("ocorreu 1 mudança" vs "ocorreram 2 mudanças")
+    const sim = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 10, seed: 42 }),
+      10
+    );
+    const baseFacts = extractScenarioSummaryFacts({
+      scenario: sim.scenario,
+      activeGovernmentNamePt: sim.activeGovernment.namePt,
+      activeEconomyNamePt: sim.activeEconomy.namePt,
+      metrics: sim.metrics,
+      events: sim.events,
+      civilizationEnded: false,
+      lineageReport: computeLineageReport(sim.persons, sim.year),
+      decreesAppliedCount: 0,
+    })!;
+    expect(
+      generateTemplateScenarioSummary({ ...baseFacts, regimeChangesCount: 1 })
+    ).toContain('ocorreu 1 mudança de regime');
+    expect(
+      generateTemplateScenarioSummary({ ...baseFacts, regimeChangesCount: 2 })
+    ).toContain('ocorreram 2 mudanças de regime');
+  }, 60000);
+
+  it('validates Pacote #3 structural refinements: OECD hybrid poverty, regime econ alignment, job ceiling, env equilibrium & totalitarian price/legit', () => {
+    // 1. Hybrid OECD + deprivation classification preserves backwards compatibility while capturing relative poverty & deprivation
+    expect(classifyIncomeBracket(50_000, 1, 0, { homeless: true })).toBe('extreme');
+    expect(classifyIncomeBracket(50_000, 1, 0, { hunger: 0.4 })).toBe('extreme');
+    expect(classifyIncomeBracket(40_000, 1, 200_000)).toBe('extreme');
+    expect(classifyIncomeBracket(80_000, 1, 200_000)).toBe('moderate');
+    expect(classifyIncomeBracket(250_000, 1, 200_000)).toBe('middle');
+    expect(classifyIncomeBracket(400_000, 1, 200_000)).toBe('high');
+
+    // 2. Ideological regime rupture aligns incompatible economic module
+    expect(alignEconomyForGovernment('left_populism', ECONOMY_PRESETS.free_market).id).toBe('mixed_economy');
+    expect(alignEconomyForGovernment('right_populism', ECONOMY_PRESETS.central_planning).id).toBe('free_market');
+    expect(alignEconomyForGovernment('technocracy', ECONOMY_PRESETS.central_planning).id).toBe('state_capitalism');
+    expect(alignEconomyForGovernment('communitarianism', ECONOMY_PRESETS.crony_extractivism).id).toBe('cooperativism');
+
+    // 3. 1,000-year Seed 42 benchmark across the 5 target scenarios
+    const presetIds = [
+      'oligarchy_extractivist',
+      'right_populism',
+      'totalitarian_dictatorship',
+      'eco_democracy_arid',
+      'utopian_communism',
+    ] as const;
+
+    const results = new Map<string, {
+      id: string;
+      pop: number;
+      gdpCap: number;
+      env: number;
+      unemp: number;
+      informal: number;
+      priceIdx: number;
+      legit: number;
+      score: number;
+      brackets: string;
+      ext: number;
+      mod: number;
+      mid: number;
+      high: number;
+      gov: string;
+      econ: string;
+      align: string;
+    }>();
+
+    for (const id of presetIds) {
+      const scenario = createScenario({
+        ...SCENARIO_PRESETS[id]!,
+        durationYears: 1000,
+        seed: 42,
+      });
+      const state = runSimulation(cohortData, scenario, 1000);
+      const last = state.metrics[state.metrics.length - 1]!;
+      const score = computeScenarioScore(state.metrics, state.events).overall;
+      const b = last.povertyCounts;
+      const row = {
+        id,
+        pop: last.population,
+        gdpCap: Math.round(last.gdpPerCapita),
+        env: Number(last.environmentHealth.toFixed(1)),
+        unemp: Number((last.unemploymentRate * 100).toFixed(1)),
+        informal: Number((last.informalShare * 100).toFixed(1)),
+        priceIdx: Number(last.priceIndex.toFixed(2)),
+        legit: Number((last.legitimacy * 100).toFixed(1)),
+        score,
+        brackets: `${b.extreme}/${b.moderate}/${b.middle}/${b.high}`,
+        ext: b.extreme,
+        mod: b.moderate,
+        mid: b.middle,
+        high: b.high,
+        gov: state.activeGovernment.namePt,
+        econ: state.activeEconomy.namePt,
+        align: last.politicalSpectrum.governmentAlignmentPt,
+      };
+      results.set(id, row);
+    }
+
+    console.info(
+      '[Pacote3 1000y Seed42]',
+      [...results.values()].map(({ ext: _e, mod: _m, mid: _mi, high: _h, ...rest }) => rest)
+    );
+
+    const olig = results.get('oligarchy_extractivist')!;
+    const rightPop = results.get('right_populism')!;
+    const tot = results.get('totalitarian_dictatorship')!;
+    const eco = results.get('eco_democracy_arid')!;
+    const comm = results.get('utopian_communism')!;
+
+    for (const r of results.values()) {
+      expect(r.pop).toBeGreaterThan(0);
+    }
+
+    // Oligarchy sustains structural unemployment + informality and degraded (non-binary) environment
+    expect(olig.unemp + olig.informal).toBeGreaterThan(8);
+    expect(olig.env).toBeLessThan(65);
+
+    // Eco-democracy preserves strong environment even in arid climate and beats oligarchy
+    expect(eco.env).toBeGreaterThan(65);
+    expect(eco.env).toBeGreaterThan(olig.env);
+
+    // Totalitarianism respects central-planning price floor and depressed legitimacy
+    expect(tot.priceIdx).toBeGreaterThanOrEqual(0.98);
+    expect(tot.legit).toBeLessThan(50);
+
+    // Relative OECD brackets prevent 100% High collapse in unequal/developed 1000y runs
+    expect(rightPop.ext + rightPop.mod + rightPop.mid).toBeGreaterThan(0);
+    expect(comm.pop).toBeGreaterThan(0);
+  }, 90000);
+});

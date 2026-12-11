@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Firebase local cache and logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+ui-debug.log
+
+# Environment and logs
+.env
+.env.*
+*.log
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+
+# Local recordings and planning/critique docs excluded from repository
+*.mp4
+MASTER_PLAN.md
+Humanity_Critique_Antigravity.md
+prompt_sandbox_humanidade.md

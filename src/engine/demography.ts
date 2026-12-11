@@ -1,0 +1,957 @@
+import { generateCulturalName, type ParentNameInfo } from '../data/nameGenerator';
+import { computeLivingCostIndex, SIMULATION_CONFIG } from './config';
+import { getCityEnvironment } from './environments';
+import type { EventAggregatedEffects } from './events';
+import {
+  addNewbornToHousehold,
+  handleMemberDeathInHousehold,
+  mergeHouseholdsOnMarriage,
+  splitHouseholdOnDivorce,
+  syncDistrictHousingCountsAndHomeless,
+} from './households';
+import type { SeededPRNG } from './prng';
+import type {
+  CityState,
+  EconomicSystemModule,
+  GovernmentModule,
+  Household,
+  Person,
+  Religion,
+  ReligiousPolicyModule,
+  SimulationEvent,
+} from './types';
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function ageBaseCeiling(age: number): number {
+  const hCfg = SIMULATION_CONFIG.health;
+  if (age <= 25) return hCfg.youngAdultBaseCeiling;
+  const at50 = hCfg.youngAdultBaseCeiling - 25 * hCfg.midLifeSlopePerYear;
+  if (age <= 50) return hCfg.youngAdultBaseCeiling - (age - 25) * hCfg.midLifeSlopePerYear;
+  const at75 = at50 - 25 * hCfg.lateMidSlopePerYear;
+  if (age <= 75) return at50 - (age - 50) * hCfg.lateMidSlopePerYear;
+  return Math.max(hCfg.ageCeilingFloor, at75 - (age - 75) * hCfg.elderSlopePerYear);
+}
+
+export function baseMortalityRate(age: number): number {
+  const m = SIMULATION_CONFIG.mortality;
+  if (age <= 1) return m.infantBaseRate;
+  if (age <= 14) return m.childBaseRate;
+  return Math.min(m.adultBaseCap, m.adultGompertzCoeff * Math.exp(m.adultGompertzExp * age));
+}
+
+export function computeAnnualDeathProbability(
+  age: number,
+  health: number,
+  hunger: number,
+  city: CityState,
+  eventEffects: EventAggregatedEffects,
+  healthFragility: number,
+  careAccessRatio = 1.0
+): number {
+  const m = SIMULATION_CONFIG.mortality;
+  const base = baseMortalityRate(age);
+  const healthFactor = clamp(1 + (60 - health) / 60, m.healthFactorMin, m.healthFactorMax);
+
+  let eventMult = eventEffects.mortalityMultiplier;
+  if (eventMult > 1.2 && (age >= 60 || healthFragility > 0.6)) {
+    eventMult *= 1.25;
+  }
+
+  const techExcess = Math.max(0, city.technology - 1);
+  const techMortalityFactor = clamp(
+    1 / (1 + techExcess * m.techMortalityReductionCoeff),
+    m.minTechMortalityFactor,
+    1.0
+  );
+
+  // Effective medical/tech reduction requires actual hospital & care access
+  const effectiveAccess = clamp(careAccessRatio, 0.15, 1.0);
+  const rawCombinedMedTech = city.medicalMortalityMultiplier * techMortalityFactor;
+  const effectiveMedTechFactor = 1 - (1 - rawCombinedMedTech) * effectiveAccess;
+
+  // Non-linear mortality escalation under severe ecological collapse
+  const envMortalityFactor =
+    city.environmentHealth < 25
+      ? 1 + Math.pow((25 - city.environmentHealth) / 25, 1.2) * 0.55
+      : 1.0;
+
+  const baselineDeath =
+    base *
+    healthFactor *
+    eventMult *
+    effectiveMedTechFactor *
+    envMortalityFactor *
+    m.mortalityCalibrationMultiplier;
+
+  // Starvation / acute malnutrition excess mortality is not discounted by medicine/technology
+  const hungerExcess =
+    hunger > 0.05
+      ? base *
+          healthFactor *
+          m.hungerMortalityMultiplier *
+          hunger *
+          m.mortalityCalibrationMultiplier +
+        Math.pow(Math.max(0, hunger - 0.15), 1.6) * 0.22
+      : 0;
+
+  return clamp(baselineDeath + hungerExcess, 0, m.maxAnnualMortalityProb);
+}
+
+/**
+ * Step 6: Education (Section 4.6)
+ */
+export function runEducationStep(
+  year: number,
+  persons: Person[],
+  city: CityState,
+  gov: GovernmentModule,
+  econ: EconomicSystemModule,
+  prng: SeededPRNG
+): void {
+  const living = persons.filter((p) => p.alive);
+  let remainingSeats = city.schoolSeats;
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+  const avgWealth = Math.max(
+    1000,
+    living.reduce((s, p) => s + Math.max(0, p.wealth), 0) / Math.max(1, living.length)
+  );
+
+  const children = living.filter((p) => {
+    const age = year - p.birthYear;
+    return age >= 6 && age <= 17 && p.education < 3;
+  });
+
+  children.sort((a, b) => {
+    const egalitarian = (gov.redistribution + gov.educationSpending + econ.planning) / 3;
+    const scoreA =
+      egalitarian * (1 - clamp(a.wealth / (avgWealth * 2), 0, 1.5)) +
+      (1 - egalitarian) * Math.log1p(Math.max(0, a.wealth) / Math.max(100, avgWealth * 0.05)) * 0.15;
+    const scoreB =
+      egalitarian * (1 - clamp(b.wealth / (avgWealth * 2), 0, 1.5)) +
+      (1 - egalitarian) * Math.log1p(Math.max(0, b.wealth) / Math.max(100, avgWealth * 0.05)) * 0.15;
+    return scoreB !== scoreA ? scoreB - scoreA : a.id - b.id;
+  });
+
+  for (const child of children) {
+    if (remainingSeats <= 0) break;
+    remainingSeats -= 1;
+    const age = year - child.birthYear;
+    const targetLevel = age <= 10 ? 1 : age <= 14 ? 2 : 3;
+    if (child.education < targetLevel) {
+      child.educationProgress += 0.34 + 0.16 * gov.educationSpending;
+      if (child.educationProgress >= 1) {
+        child.education = Math.min(3, child.education + 1);
+        child.educationProgress = 0;
+      }
+    }
+  }
+
+  if (remainingSeats > 0) {
+    const adults = living.filter((p) => {
+      const age = year - p.birthYear;
+      return age >= 18 && age <= 32 && p.education >= 2 && p.education < 5;
+    });
+    for (const adult of adults) {
+      if (remainingSeats <= 0) break;
+      const prob = clamp(
+        0.04 + 0.08 * gov.educationSpending + (adult.annualIncome > 5000 * costIdx ? 0.06 : 0),
+        0,
+        0.25
+      );
+      if (prng.chance(prob)) {
+        remainingSeats -= 1;
+        adult.educationProgress += 0.35;
+        if (adult.educationProgress >= 1) {
+          adult.education = Math.min(5, adult.education + 1);
+          adult.educationProgress = 0;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Updates homeless status based on household housing capacity per district.
+ */
+export function updateHousingAndHomelessStatus(
+  households: Household[],
+  persons: Person[],
+  city: CityState
+): void {
+  syncDistrictHousingCountsAndHomeless(households, persons, city);
+}
+
+/**
+ * Step 7: Health & Stress (Section 4.7)
+ */
+export function runHealthStep(
+  year: number,
+  persons: Person[],
+  city: CityState,
+  gov: GovernmentModule,
+  econ: EconomicSystemModule,
+  healthBudgetPerCapita: number,
+  eventEffects: EventAggregatedEffects
+): void {
+  const hCfg = SIMULATION_CONFIG.health;
+  const living = persons.filter((p) => p.alive);
+  if (living.length === 0) return;
+
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+  const bedCoverage = clamp(city.healthBeds / (living.length * 0.14), 0.25, 1.3);
+  const publicHealthAccess =
+    (gov.healthSpending * gov.stateCapacity * 0.7 + clamp(healthBudgetPerCapita / (1800 * costIdx), 0, 1) * 0.3) *
+    bedCoverage;
+
+  const envBaseLinear =
+    city.environmentHealth < 55 ? ((55 - city.environmentHealth) / 55) * 2.2 : 0;
+  const envCollapseExtra =
+    city.environmentHealth < 25
+      ? Math.pow((25 - city.environmentHealth) / 25, 1.5) * 5.5
+      : 0;
+  const envPenaltyBase = envBaseLinear + envCollapseExtra;
+
+  for (const p of living) {
+    const age = year - p.birthYear;
+
+    const targetStress = clamp(
+      14 +
+        p.hunger * 45 +
+        (p.homeless ? 22 : 0) +
+        (!p.employed && age >= 18 && age < 65 ? 18 : 0) +
+        (1 - city.security) * 25 +
+        gov.repression * 14 +
+        eventEffects.stressAdd,
+      0,
+      100
+    );
+    p.stress = clamp(0.6 * p.stress + 0.4 * targetStress, 0, 100);
+
+    const privateAccess =
+      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
+    const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
+    const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
+    const medTechBonus = Math.min(
+      hCfg.maxMedicalTechBonus,
+      Math.log1p(Math.max(0, city.technology - 1)) * hCfg.medicalTechLogScale
+    );
+    const districtEnvPenalty = p.district === 'industrial' ? envPenaltyBase * 1.6 : envPenaltyBase;
+
+    const targetHealth = clamp(
+      ageBaseCeiling(age) +
+        careBonus +
+        medTechBonus -
+        p.healthFragility * hCfg.fragilityTargetPenalty -
+        p.stress * hCfg.stressTargetWeight -
+        districtEnvPenalty * hCfg.envTargetPenaltyMultiplier -
+        (p.homeless ? hCfg.homelessTargetPenalty : 0) -
+        p.hunger * hCfg.hungerTargetPenalty,
+      hCfg.targetMin,
+      hCfg.targetMax
+    );
+
+    const rate = targetHealth < p.health ? hCfg.declineRate : hCfg.recoveryRate;
+    const acuteShock =
+      p.hunger * 10 +
+      (p.homeless ? 3.5 : 0) +
+      (eventEffects.mortalityMultiplier > 1.2 ? (eventEffects.mortalityMultiplier - 1) * 5 : 0);
+
+    p.health = clamp(p.health + (targetHealth - p.health) * rate - acuteShock, 0, 100);
+  }
+}
+
+export interface DeceasedRecord {
+  person: Person;
+  partnerIdAtDeath: number | null;
+}
+
+/**
+ * Step 8: Mortality (Section 4.8)
+ */
+export function runMortalityStep(
+  year: number,
+  persons: Person[],
+  households: Household[],
+  city: CityState,
+  eventEffects: EventAggregatedEffects,
+  logs: SimulationEvent[],
+  prng: SeededPRNG
+): { deaths: number; infantDeaths: number; newlyDeceased: DeceasedRecord[] } {
+  const byId = new Map<number, Person>();
+  for (const p of persons) {
+    if (p.alive) byId.set(p.id, p);
+  }
+  const hhById = new Map<number, Household>(households.map((h) => [h.id, h]));
+
+  let deaths = 0;
+  let infantDeaths = 0;
+  const newlyDeceased: DeceasedRecord[] = [];
+  const careAccessRatio = clamp(city.healthBeds / Math.max(1, byId.size * 0.14), 0.15, 1.0);
+
+  for (const p of persons) {
+    if (!p.alive) continue;
+    const age = year - p.birthYear;
+    const prob = computeAnnualDeathProbability(
+      age,
+      p.health,
+      p.hunger,
+      city,
+      eventEffects,
+      p.healthFragility,
+      careAccessRatio
+    );
+
+    if (prng.chance(prob)) {
+      const partnerIdAtDeath = p.partnerId;
+      p.alive = false;
+      p.deathYear = year;
+      p.deathCause =
+        p.hunger > 0.5
+          ? 'desnutrição'
+          : eventEffects.mortalityMultiplier > 1.3
+            ? 'crise/epidemia'
+            : age >= 70
+              ? 'causas naturais'
+              : 'doença';
+      p.employed = false;
+      p.sector = 'none';
+      byId.delete(p.id);
+
+      if (partnerIdAtDeath !== null) {
+        const partner = byId.get(partnerIdAtDeath);
+        if (partner && partner.alive) {
+          partner.partnerId = null;
+          partner.maritalStatus = 'widowed';
+        }
+        p.partnerId = null;
+      }
+
+      handleMemberDeathInHousehold(year, p, households, persons, prng, byId, hhById);
+
+      deaths += 1;
+      if (age <= 1) infantDeaths += 1;
+      newlyDeceased.push({ person: p, partnerIdAtDeath });
+
+      logs.push({
+        year,
+        type: 'death',
+        personId: p.id,
+        district: p.district,
+        descriptionPt: `${p.name} faleceu aos ${age} anos (${p.deathCause}).`,
+        metadata: { age, cause: p.deathCause },
+      });
+    }
+  }
+
+  return { deaths, infantDeaths, newlyDeceased };
+}
+
+function valuesDistance(a: Person['values'], b: Person['values']): number {
+  const d =
+    Math.abs(a.authority - b.authority) +
+    Math.abs(a.tradition - b.tradition) +
+    Math.abs(a.collectivism - b.collectivism) +
+    Math.abs(a.nationalism - b.nationalism);
+  return d / 8;
+}
+
+function areCloseBloodRelatives(a: Person, b: Person): boolean {
+  if (a.parentIds.includes(b.id) || a.childrenIds.includes(b.id)) return true;
+  if (b.parentIds.includes(a.id) || b.childrenIds.includes(a.id)) return true;
+  // Share any parent -> siblings / half-siblings
+  for (const pid of a.parentIds) {
+    if (b.parentIds.includes(pid)) return true;
+  }
+  // Explicit family tie (siblings, grandparents/grandchildren)
+  const blockedFamilyWords = ['irmão', 'irmã', 'avó', 'avô', 'neta', 'neto', 'filho', 'filha', 'mãe', 'pai'];
+  for (const t of a.ties) {
+    if (t.targetId === b.id && t.category === 'family') {
+      const rel = t.relation.toLowerCase();
+      if (blockedFamilyWords.some((w) => rel.includes(w))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Step 9: Marriages & Divorces (Section 4.9)
+ */
+export function runFamiliesStep(
+  year: number,
+  persons: Person[],
+  households: Household[],
+  gov: GovernmentModule,
+  relPolicy: ReligiousPolicyModule,
+  nextHouseholdIdRef: { value: number },
+  logs: SimulationEvent[],
+  prng: SeededPRNG
+): void {
+  const fCfg = SIMULATION_CONFIG.family;
+  const byId = new Map<number, Person>();
+  for (const p of persons) {
+    if (p.alive) byId.set(p.id, p);
+  }
+  const hhById = new Map<number, Household>(households.map((h) => [h.id, h]));
+
+  // Divorces first
+  const processedPairs = new Set<string>();
+  for (const p of persons) {
+    if (!p.alive || p.maritalStatus !== 'married' || p.partnerId === null) continue;
+    const partner = byId.get(p.partnerId);
+    if (!partner) continue;
+    const key = p.id < partner.id ? `${p.id}-${partner.id}` : `${partner.id}-${p.id}`;
+    if (processedPairs.has(key)) continue;
+    processedPairs.add(key);
+
+    const avgStress = (p.stress + partner.stress) / 200;
+    const unempPenalty = (!p.employed ? 0.5 : 0) + (!partner.employed ? 0.5 : 0);
+    const valDiff = valuesDistance(p.values, partner.values);
+    const avgReligiosity = (p.religiosity + partner.religiosity) / 2;
+    const normRestraint = (gov.religiousInfluence + (1 - relPolicy.tolerance)) * 0.35;
+
+    const divorceProb = clamp(
+      fCfg.baseDivorceProbability *
+        (1 + 1.4 * avgStress + 0.8 * unempPenalty + 1.2 * valDiff) *
+        clamp(1 - 0.5 * avgReligiosity - normRestraint, 0.2, 1.2),
+      0.002,
+      0.18
+    );
+
+    if (prng.chance(divorceProb)) {
+      p.maritalStatus = 'divorced';
+      partner.maritalStatus = 'divorced';
+      p.partnerId = null;
+      partner.partnerId = null;
+
+      // Remove spousal tie to avoid polluting social/inheritance records
+      p.ties = p.ties.filter(
+        (t) => !(t.targetId === partner.id && (t.relation === 'marido' || t.relation === 'esposa'))
+      );
+      partner.ties = partner.ties.filter(
+        (t) => !(t.targetId === p.id && (t.relation === 'marido' || t.relation === 'esposa'))
+      );
+
+      splitHouseholdOnDivorce(partner, households, nextHouseholdIdRef, prng, hhById);
+
+      logs.push({
+        year,
+        type: 'divorce',
+        personId: p.id,
+        relatedPersonId: partner.id,
+        district: p.district,
+        descriptionPt: `${p.name} e ${partner.name} se divorciaram.`,
+      });
+    }
+  }
+
+  // Marriages / unions (18 to 50 years old)
+  const eligibleMen: Person[] = [];
+  const eligibleWomen: Person[] = [];
+
+  for (const p of persons) {
+    if (!p.alive) continue;
+    const age = year - p.birthYear;
+    if (age < fCfg.marriageMinAge || age > fCfg.marriageMaxAge) continue;
+    if (p.maritalStatus === 'married' || p.partnerId !== null) continue;
+    if (p.sex === 'M') eligibleMen.push(p);
+    else eligibleWomen.push(p);
+  }
+
+  const livingCount = byId.size;
+  prng.shuffle(eligibleWomen);
+  const takenIds = new Set<number>();
+
+  for (const woman of eligibleWomen) {
+    if (takenIds.has(woman.id)) continue;
+    if (!prng.chance(fCfg.baseMarriageProbability)) continue;
+
+    const womanAge = year - woman.birthYear;
+    const womanTies = new Set(woman.ties.map((t) => t.targetId));
+
+    let bestPartner: Person | null = null;
+    let bestScore = -1;
+
+    const totalMen = eligibleMen.length;
+    const scanLimit = totalMen > 60 ? 48 : totalMen;
+    const startIdx = totalMen > 60 ? prng.int(0, totalMen - 1) : 0;
+
+    for (let idx = 0; idx < scanLimit; idx++) {
+      const man = eligibleMen[(startIdx + idx) % totalMen]!;
+      if (takenIds.has(man.id)) continue;
+      if (areCloseBloodRelatives(woman, man)) continue;
+
+      const sameDistrict = man.district === woman.district;
+      const hasTie = womanTies.has(man.id);
+      const sameSector = man.sector !== 'none' && man.sector === woman.sector;
+
+      if (
+        man.religion !== woman.religion &&
+        relPolicy.tolerance < 0.35 &&
+        gov.religiousInfluence > 0.5
+      ) {
+        if (prng.chance(0.75)) continue;
+      }
+
+      const manAge = year - man.birthYear;
+      const ageDiff = Math.abs(womanAge - manAge);
+      const maxAgeDiff = livingCount < 60 ? 22 : 16;
+      if (ageDiff > maxAgeDiff) continue;
+
+      let compat = 0.2;
+      if (sameDistrict) compat += 0.16;
+      else if (!hasTie && !sameSector) compat -= 0.06; // inter-district encounters are rarer
+      if (hasTie) compat += 0.16;
+      if (sameSector) compat += 0.08;
+      if (man.religion === woman.religion) compat += 0.28;
+      if (man.ethnicity === woman.ethnicity) compat += 0.14;
+      compat += (1 - ageDiff / maxAgeDiff) * 0.2;
+      compat += (1 - valuesDistance(man.values, woman.values)) * 0.24;
+      compat += (1 - Math.abs(man.education - woman.education) / 5) * 0.14;
+      compat += prng.range(-0.08, 0.08);
+
+      if (compat > bestScore) {
+        bestScore = compat;
+        bestPartner = man;
+      }
+    }
+
+    const minMatchScore = livingCount < 60 ? 0.34 : 0.48;
+    if (bestPartner && bestScore >= minMatchScore) {
+      takenIds.add(woman.id);
+      takenIds.add(bestPartner.id);
+      woman.maritalStatus = 'married';
+      bestPartner.maritalStatus = 'married';
+      woman.partnerId = bestPartner.id;
+      bestPartner.partnerId = woman.id;
+
+      woman.ties.push({
+        targetId: bestPartner.id,
+        relation: 'esposa',
+        category: 'family',
+        strength: 0.9,
+      });
+      bestPartner.ties.push({
+        targetId: woman.id,
+        relation: 'marido',
+        category: 'family',
+        strength: 0.9,
+      });
+
+      mergeHouseholdsOnMarriage(woman, bestPartner, households, byId, nextHouseholdIdRef, prng, hhById);
+
+      logs.push({
+        year,
+        type: 'marriage',
+        personId: woman.id,
+        relatedPersonId: bestPartner.id,
+        district: woman.district,
+        descriptionPt: `${woman.name} e ${bestPartner.name} formaram união.`,
+      });
+    }
+  }
+}
+
+export function baseFertilityRateForAge(age: number): number {
+  for (const b of SIMULATION_CONFIG.fertility.baseRatesByAgeBracket) {
+    if (age >= b.minAge && age <= b.maxAge) return b.rate;
+  }
+  return 0;
+}
+
+export function computeSmallPopFertilityContext(livingCount: number): {
+  smallPopStabilizer: number;
+  effectiveUnpartneredMult: number;
+} {
+  const fCfg = SIMULATION_CONFIG.fertility;
+  const shortage = livingCount < 70 ? clamp((70 - livingCount) / 55, 0, 1) : 0;
+  const smallPopStabilizer = 1 + shortage * 0.85 + shortage * shortage * 0.55;
+  const effectiveUnpartneredMult =
+    livingCount < 55
+      ? Math.min(0.55, fCfg.unpartneredMultiplier + ((55 - livingCount) / 55) * 0.38)
+      : fCfg.unpartneredMultiplier;
+  return { smallPopStabilizer, effectiveUnpartneredMult };
+}
+
+export function computeFertilityFactor(
+  woman: Person,
+  avgIncome: number,
+  housingRatio: number,
+  gov: GovernmentModule
+): number {
+  const fCfg = SIMULATION_CONFIG.fertility;
+
+  const eduEffect = 1 - 0.085 * woman.education;
+  const relIncomeRatio = woman.annualIncome / Math.max(1000, avgIncome);
+  const incomeEffect = relIncomeRatio > 1 ? Math.max(0.72, 1 - 0.12 * (relIncomeRatio - 1)) : 1.05;
+  const religionEffect = 0.86 + 0.34 * woman.religiosity;
+  const confessionalNormEffect = 1 + gov.religiousInfluence * 0.1;
+  const housingEffect =
+    housingRatio > 1 ? Math.max(0.18, 1 / (1 + 0.75 * (housingRatio - 1))) : 1.04;
+  const foodEffect = 1 - 0.55 * woman.hunger;
+  const stressEffect = 1 - 0.25 * (woman.stress / 100);
+  const modernTransitionAccess =
+    clamp(0.6 * gov.healthSpending + 0.4 * gov.educationSpending, 0, 1) *
+    (0.5 + 0.5 * gov.stateCapacity);
+  const contraceptionEffect =
+    1 - 0.24 * modernTransitionAccess * (1 - gov.religiousInfluence * 0.75);
+  const familySafetyNetEffect = 1 + (1 - gov.stateCapacity) * 0.2;
+  const homelessEffect = woman.homeless ? 0.45 : 1.0;
+
+  const raw =
+    eduEffect *
+    incomeEffect *
+    religionEffect *
+    confessionalNormEffect *
+    housingEffect *
+    foodEffect *
+    stressEffect *
+    contraceptionEffect *
+    familySafetyNetEffect *
+    homelessEffect *
+    fCfg.fertilityCalibrationMultiplier;
+
+  return clamp(raw, fCfg.minFertilityFactor, fCfg.maxFertilityFactor);
+}
+
+/**
+ * Step 10: Reproduction (Section 4.10)
+ */
+export function runReproductionStep(
+  year: number,
+  persons: Person[],
+  households: Household[],
+  city: CityState,
+  gov: GovernmentModule,
+  nextPersonIdRef: { value: number },
+  logs: SimulationEvent[],
+  prng: SeededPRNG
+): {
+  births: number;
+  infantDeaths: number;
+  maternalDeaths: number;
+  maternalDeceased: DeceasedRecord[];
+  birthsByAgeBracket: Record<string, number>;
+} {
+  const fCfg = SIMULATION_CONFIG.fertility;
+  const living = persons.filter((p) => p.alive);
+  const careAccessRatio = clamp(city.healthBeds / Math.max(1, living.length * 0.14), 0.15, 1.0);
+  const byId = new Map<number, Person>();
+  for (const p of living) byId.set(p.id, p);
+  const hhById = new Map<number, Household>(households.map((h) => [h.id, h]));
+
+  const avgIncome =
+    living.length > 0 ? living.reduce((s, p) => s + p.annualIncome, 0) / living.length : 5000;
+
+  const totalHousingCap = Math.max(
+    1,
+    city.districts.center.housingCapacity +
+      city.districts.industrial.housingCapacity +
+      city.districts.popular.housingCapacity +
+      city.districts.upscale.housingCapacity +
+      city.districts.agricultural.housingCapacity
+  );
+  const activeHouseholds = Math.max(1, households.filter((h) => h.memberIds.length > 0).length);
+  const housingRatio = Math.max(
+    activeHouseholds / totalHousingCap,
+    living.length / Math.max(1, totalHousingCap * 2.8)
+  );
+
+  let births = 0;
+  let infantDeaths = 0;
+  let maternalDeaths = 0;
+  const maternalDeceased: DeceasedRecord[] = [];
+  const birthsByAgeBracket: Record<string, number> = {};
+
+  const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
+  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(living.length);
+
+  for (const woman of living) {
+    if (woman.sex !== 'F') continue;
+    const age = year - woman.birthYear;
+    const baseRate = baseFertilityRateForAge(age);
+    if (baseRate <= 0) continue;
+
+    const factor = computeFertilityFactor(woman, avgIncome, housingRatio, gov);
+    const partnerMult = woman.partnerId !== null ? 1.0 : effectiveUnpartneredMult;
+    const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult * smallPopStabilizer, 0, 0.65);
+
+    if (!prng.chance(pBirth)) continue;
+
+    const maternalRisk =
+      SIMULATION_CONFIG.mortality.maternalBaseRisk *
+      clamp(1 + (60 - woman.health) / 60, 0.3, 3.5) *
+      (1 + woman.hunger) *
+      city.medicalMortalityMultiplier;
+
+    if (prng.chance(maternalRisk)) {
+      const partnerIdAtDeath = woman.partnerId;
+      woman.alive = false;
+      woman.deathYear = year;
+      woman.deathCause = 'complicações no parto';
+      woman.employed = false;
+      woman.sector = 'none';
+      byId.delete(woman.id);
+      if (partnerIdAtDeath !== null) {
+        const partner = byId.get(partnerIdAtDeath);
+        if (partner) {
+          partner.partnerId = null;
+          partner.maritalStatus = 'widowed';
+        }
+        woman.partnerId = null;
+      }
+      handleMemberDeathInHousehold(year, woman, households, persons, prng, byId, hhById);
+      maternalDeaths += 1;
+      maternalDeceased.push({ person: woman, partnerIdAtDeath });
+      logs.push({
+        year,
+        type: 'death',
+        personId: woman.id,
+        district: woman.district,
+        descriptionPt: `${woman.name} faleceu no parto aos ${age} anos.`,
+      });
+      continue;
+    }
+
+    const father = woman.partnerId !== null ? byId.get(woman.partnerId) ?? null : null;
+    const numBabies = prng.chance(fCfg.twinsProbability) ? 2 : 1;
+    const ageBracketKey = `${Math.floor(age / 5) * 5}`;
+
+    for (let b = 0; b < numBabies; b++) {
+      const sex = prng.chance(0.5) ? 'M' : 'F';
+      const parentInfos: ParentNameInfo[] = father
+        ? [
+            { fullName: woman.name, country: woman.country, region: woman.region, religion: woman.religion },
+            { fullName: father.name, country: father.country, region: father.region, religion: father.religion },
+          ]
+        : [{ fullName: woman.name, country: woman.country, region: woman.region, religion: woman.religion }];
+      const { fullName, firstName } = generateCulturalName(
+        prng,
+        sex,
+        woman.country,
+        woman.region,
+        woman.religion,
+        parentInfos
+      );
+
+      let ethnicity = woman.ethnicity;
+      if (father && father.ethnicity !== woman.ethnicity) {
+        ethnicity = 'mista';
+      }
+
+      let religion: Religion = 'sem religião';
+      if (prng.chance(fCfg.parentReligionInheritanceProb)) {
+        religion = father && prng.chance(0.45) ? father.religion : woman.religion;
+      }
+
+      const avgVal = (a: number, bv: number) => clamp((a + bv) / 2 + prng.normalApprox(0, 0.12), -1, 1);
+      const childValues = father
+        ? {
+            authority: avgVal(woman.values.authority, father.values.authority),
+            tradition: avgVal(woman.values.tradition, father.values.tradition),
+            collectivism: avgVal(woman.values.collectivism, father.values.collectivism),
+            nationalism: avgVal(woman.values.nationalism, father.values.nationalism),
+            pragmatism: clamp(
+              (woman.values.pragmatism + father.values.pragmatism) / 2 + prng.normalApprox(0, 0.1),
+              0,
+              1
+            ),
+          }
+        : {
+            authority: clamp(woman.values.authority + prng.normalApprox(0, 0.15), -1, 1),
+            tradition: clamp(woman.values.tradition + prng.normalApprox(0, 0.15), -1, 1),
+            collectivism: clamp(woman.values.collectivism + prng.normalApprox(0, 0.15), -1, 1),
+            nationalism: clamp(woman.values.nationalism + prng.normalApprox(0, 0.15), -1, 1),
+            pragmatism: clamp(woman.values.pragmatism + prng.normalApprox(0, 0.1), 0, 1),
+          };
+
+      const fragilityBase = father
+        ? (woman.healthFragility + father.healthFragility) / 2
+        : woman.healthFragility;
+
+      const founderSet = new Set<number>(woman.ancestorFounderIds);
+      if (father) {
+        for (const fid of father.ancestorFounderIds) founderSet.add(fid);
+      }
+
+      const newbornId = nextPersonIdRef.value++;
+      const initialBabyHealth = clamp(
+        82 - woman.hunger * 15 - (woman.homeless ? 10 : 0) + prng.range(-5, 5),
+        45,
+        98
+      );
+      const parentTierMean = father ? (woman.roleTier + father.roleTier) / 2 : woman.roleTier;
+      const tierSeedFrac = ((newbornId * 2654435761) >>> 0) / 4294967296;
+      const entryRoleTier = clamp(
+        (0.45 * parentTierMean + 0.55 * 1.0) * Math.exp((tierSeedFrac - 0.5) * 1.25),
+        SIMULATION_CONFIG.economy.roleTierMin,
+        2.9
+      );
+
+      const newborn: Person = {
+        id: newbornId,
+        name: fullName,
+        firstName,
+        sex,
+        birthYear: year,
+        alive: true,
+        deathYear: null,
+        deathCause: null,
+        country: woman.country,
+        region: woman.region,
+        district: woman.district,
+        householdId: woman.householdId,
+        ethnicity,
+        religion,
+        religiosity:
+          religion === 'sem religião'
+            ? 0.05
+            : clamp((woman.religiosity + (father?.religiosity ?? woman.religiosity)) / 2, 0.1, 0.95),
+        education: 0,
+        educationProgress: 0,
+        health: initialBabyHealth,
+        happiness: 75,
+        annualIncome: 0,
+        wealth: 0,
+        roleTier: Number(entryRoleTier.toFixed(3)),
+        sector: 'none',
+        employed: false,
+        homeless: woman.homeless,
+        hunger: woman.hunger * 0.5,
+        maritalStatus: 'single',
+        partnerId: null,
+        parentIds: father ? [woman.id, father.id] : [woman.id],
+        childrenIds: [],
+        ancestorFounderIds: [...founderSet],
+        values: childValues,
+        engagement: 0.2,
+        conscientiousness: clamp(
+          (woman.conscientiousness + (father?.conscientiousness ?? 0.5)) / 2 + prng.range(-0.1, 0.1),
+          0.05,
+          0.98
+        ),
+        riskPropensity: clamp(prng.range(0.15, 0.85), 0.05, 0.98),
+        healthFragility: clamp(fragilityBase + prng.normalApprox(0, 0.1), 0.05, 0.95),
+        stress: 10,
+        ties: [
+          { targetId: woman.id, relation: 'filho(a)', category: 'family', strength: 0.9 },
+          ...(father
+            ? [{ targetId: father.id, relation: 'filho(a)', category: 'family' as const, strength: 0.9 }]
+            : []),
+        ],
+        originalBio: `Nascido(a) no ano ${year} em ${city.districts[woman.district].namePt}.`,
+        originalOccupation: 'criança',
+      };
+
+      woman.childrenIds.push(newbornId);
+      woman.ties.push({
+        targetId: newbornId,
+        relation: 'mãe',
+        category: 'family',
+        strength: 0.9,
+      });
+      if (father) {
+        father.childrenIds.push(newbornId);
+        father.ties.push({
+          targetId: newbornId,
+          relation: 'pai',
+          category: 'family',
+          strength: 0.9,
+        });
+      }
+
+      addNewbornToHousehold(woman, newborn, households, hhById);
+
+      const neonatalDeathProb = computeAnnualDeathProbability(
+        0,
+        newborn.health,
+        newborn.hunger,
+        city,
+        { foodMultiplier: 1, mortalityMultiplier: 1, productionMultiplier: 1, unemploymentShock: 0, stressAdd: 0 },
+        newborn.healthFragility,
+        careAccessRatio
+      );
+      if (prng.chance(neonatalDeathProb)) {
+        newborn.alive = false;
+        newborn.deathYear = year;
+        newborn.deathCause = 'mortalidade infantil';
+        infantDeaths += 1;
+        handleMemberDeathInHousehold(year, newborn, households, persons, prng, byId, hhById);
+      } else {
+        byId.set(newbornId, newborn);
+      }
+
+      persons.push(newborn);
+      births += 1;
+      birthsByAgeBracket[ageBracketKey] = (birthsByAgeBracket[ageBracketKey] ?? 0) + 1;
+
+      logs.push({
+        year,
+        type: 'birth',
+        personId: newbornId,
+        relatedPersonId: woman.id,
+        district: woman.district,
+        descriptionPt: `Nasceu ${newborn.name}, filho(a) de ${woman.name}${father ? ` e ${father.name}` : ''}.`,
+      });
+    }
+  }
+
+  return { births, infantDeaths, maternalDeaths, maternalDeceased, birthsByAgeBracket };
+}
+
+/**
+ * Step 11: Inheritance (Section 4.11) — uses exact partnerIdAtDeath to avoid ex-spouse payout bug.
+ */
+export function runInheritanceStep(
+  newlyDeceased: DeceasedRecord[],
+  persons: Person[],
+  city: CityState,
+  gov: GovernmentModule,
+  econ: EconomicSystemModule
+): void {
+  if (newlyDeceased.length === 0) return;
+
+  const byId = new Map<number, Person>();
+  for (const p of persons) {
+    if (p.alive) byId.set(p.id, p);
+  }
+
+  const inheritanceTaxRate =
+    econ.id === 'utopian_common' || econ.privateProperty <= 0.05
+      ? 1.0
+      : econ.privateProperty > 0.2
+        ? clamp(SIMULATION_CONFIG.economy.inheritanceTaxBaseRate * (0.4 + 1.2 * gov.taxRate), 0, 0.7)
+        : 0.85;
+
+  for (const { person: deceased, partnerIdAtDeath } of newlyDeceased) {
+    const estate = Math.max(0, deceased.wealth);
+    if (estate <= 0) continue;
+    deceased.wealth = 0;
+
+    const tax = estate * inheritanceTaxRate;
+    const netEstate = estate - tax;
+    city.treasury += tax;
+
+    const livingSpouse = partnerIdAtDeath !== null ? byId.get(partnerIdAtDeath) : undefined;
+    const livingChildren = deceased.childrenIds
+      .map((cid) => byId.get(cid))
+      .filter((c): c is Person => Boolean(c));
+
+    if (livingSpouse && livingChildren.length > 0) {
+      livingSpouse.wealth += netEstate * 0.5;
+      const childShare = (netEstate * 0.5) / livingChildren.length;
+      for (const c of livingChildren) c.wealth += childShare;
+    } else if (livingSpouse) {
+      livingSpouse.wealth += netEstate;
+    } else if (livingChildren.length > 0) {
+      const childShare = netEstate / livingChildren.length;
+      for (const c of livingChildren) c.wealth += childShare;
+    } else {
+      city.treasury += netEstate;
+    }
+  }
+}

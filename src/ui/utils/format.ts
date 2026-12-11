@@ -1,0 +1,87 @@
+import type {
+  IncomeBracket,
+  MaritalStatus,
+  ResidentialDistrictId,
+  Sector,
+  SimulationEvent,
+  TieCategory,
+} from '../../engine/types';
+
+export const DISTRICT_LABELS: Record<ResidentialDistrictId | 'institutional', string> = {
+  center: 'Centro',
+  industrial: 'Distrito Industrial',
+  popular: 'Bairro Popular',
+  upscale: 'Bairro Alto',
+  agricultural: 'Zona Agrícola',
+  institutional: 'Setor Institucional',
+};
+
+export const SECTOR_LABELS: Record<Sector, string> = {
+  agriculture: 'Agricultura',
+  industry: 'Indústria',
+  services: 'Serviços',
+  informal: 'Setor Informal',
+  none: 'Fora da força / Desempregado',
+};
+
+export const EDUCATION_LABELS: readonly string[] = [
+  'Nenhuma (0)',
+  'Primário (1)',
+  'Fundamental (2)',
+  'Médio (3)',
+  'Superior (4)',
+  'Pós-graduação (5)',
+];
+
+export const MARITAL_LABELS: Record<MaritalStatus, string> = {
+  single: 'Solteiro(a)',
+  married: 'Casado(a) / União',
+  divorced: 'Divorciado(a)',
+  widowed: 'Viúvo(a)',
+};
+
+export const TIE_CATEGORY_LABELS: Record<TieCategory, string> = {
+  family: 'Família',
+  work: 'Trabalho',
+  commercial: 'Comercial',
+  community: 'Comunidade',
+};
+
+export const INCOME_BRACKET_LABELS: Record<IncomeBracket, string> = {
+  extreme: 'Pobreza extrema',
+  moderate: 'Pobreza moderada',
+  middle: 'Renda média',
+  high: 'Renda alta',
+};
+
+export const EVENT_TYPE_LABELS_PT: Record<SimulationEvent['type'], string> = {
+  birth: 'Nascimento',
+  death: 'Óbito',
+  marriage: 'União',
+  divorce: 'Divórcio',
+  job_change: 'Emprego',
+  migration: 'Migração',
+  conversion: 'Conversão',
+  global_event: 'Evento Global',
+  regime_change: 'Mudança de Regime',
+  election: 'Eleição',
+  decree: 'Decreto',
+  civilization_end: 'Fim da Civilização',
+};
+
+export function formatUsd(value: number): string {
+  if (!Number.isFinite(value)) return 'US$ 0';
+  const rounded = Math.round(value);
+  if (rounded < 0) return `-US$ ${Math.abs(rounded).toLocaleString('pt-BR')}`;
+  return `US$ ${rounded.toLocaleString('pt-BR')}`;
+}
+
+export function formatPct(value01: number, digits = 1): string {
+  if (!Number.isFinite(value01)) return '0%';
+  return `${(value01 * 100).toFixed(digits).replace('.', ',')}%`;
+}
+
+export function formatNum(value: number, digits = 1): string {
+  if (!Number.isFinite(value)) return '0';
+  return value.toFixed(digits).replace('.', ',');
+}

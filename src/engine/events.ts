@@ -1,0 +1,302 @@
+import { SIMULATION_CONFIG } from './config';
+import { computeHumanCapitalTechFactor, computeTechFrontierDamping } from './economy';
+import { getCityEnvironment } from './environments';
+import type { SeededPRNG } from './prng';
+import type {
+  ActiveGlobalEvent,
+  CityState,
+  EventProbabilities,
+  GlobalEventType,
+  GovernmentModule,
+  Person,
+  ResidentialDistrictId,
+  ScheduledEvent,
+  SimulationEvent,
+} from './types';
+
+const RESIDENTIAL_DISTRICTS: readonly ResidentialDistrictId[] = [
+  'center',
+  'industrial',
+  'popular',
+  'upscale',
+  'agricultural',
+];
+
+const EVENT_NAMES_PT: Record<GlobalEventType, string> = {
+  drought: 'Seca / Safra ruim',
+  pandemic: 'Pandemia',
+  economic_crisis: 'Crise econômica',
+  tech_boom: 'Boom tecnológico',
+  medical_advance: 'Avanço médico',
+  natural_disaster: 'Desastre natural',
+  internal_conflict: 'Conflito interno',
+};
+
+export interface EventAggregatedEffects {
+  foodMultiplier: number;
+  mortalityMultiplier: number;
+  productionMultiplier: number;
+  unemploymentShock: number;
+  stressAdd: number;
+}
+
+function triggerSingleEvent(
+  year: number,
+  type: GlobalEventType,
+  city: CityState,
+  persons: Person[],
+  activeEvents: ActiveGlobalEvent[],
+  logs: SimulationEvent[],
+  prng: SeededPRNG,
+  forcedDistrict?: ResidentialDistrictId
+): void {
+  const cfg = SIMULATION_CONFIG.events;
+
+  switch (type) {
+    case 'drought': {
+      const duration = prng.int(1, 2);
+      activeEvents.push({
+        type,
+        namePt: EVENT_NAMES_PT[type],
+        startYear: year,
+        remainingYears: duration,
+        foodMultiplier: cfg.droughtFoodMultiplier,
+      });
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} atingiu a cidade (−30% de alimentos por ${duration} ano${duration > 1 ? 's' : ''}).`,
+        metadata: { eventType: type, duration },
+      });
+      break;
+    }
+
+    case 'pandemic': {
+      const duration = prng.int(1, 2);
+      const mult = prng.range(cfg.pandemicMortalityRange.min, cfg.pandemicMortalityRange.max);
+      activeEvents.push({
+        type,
+        namePt: EVENT_NAMES_PT[type],
+        startYear: year,
+        remainingYears: duration,
+        mortalityMultiplier: mult,
+      });
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} eclodiu (mortalidade ×${mult.toFixed(2).replace('.', ',')} por ${duration} ano${duration > 1 ? 's' : ''}).`,
+        metadata: { eventType: type, duration, mortalityMultiplier: Number(mult.toFixed(2)) },
+      });
+      break;
+    }
+
+    case 'economic_crisis': {
+      const drop = prng.range(cfg.economicCrisisProdDropRange.min, cfg.economicCrisisProdDropRange.max);
+      activeEvents.push({
+        type,
+        namePt: EVENT_NAMES_PT[type],
+        startYear: year,
+        remainingYears: 1,
+        productionMultiplier: 1 - drop,
+        unemploymentShock: 0.12,
+      });
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu a produção em ${(drop * 100).toFixed(0)}% e elevou o desemprego.`,
+        metadata: { eventType: type, productionDrop: Number(drop.toFixed(2)) },
+      });
+      break;
+    }
+
+    case 'tech_boom': {
+      const living = persons.filter((p) => p.alive);
+      const livingCount = living.length;
+      const popMassFactor = Math.max(0.05, Math.min(1, livingCount / 60));
+      const avgEdu =
+        livingCount > 0 ? living.reduce((s, p) => s + p.education, 0) / livingCount : 0;
+      const humanCapitalFactor = computeHumanCapitalTechFactor(avgEdu);
+      const effectiveGain =
+        cfg.techBoomGain *
+        computeTechFrontierDamping(city.technology) *
+        popMassFactor *
+        humanCapitalFactor;
+      city.technology = Number((city.technology * (1 + effectiveGain)).toFixed(4));
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} elevou o índice tecnológico em +${(effectiveGain * 100).toFixed(1).replace('.', ',')}% (agora ${city.technology.toFixed(2).replace('.', ',')}).`,
+        metadata: { eventType: type, technology: city.technology },
+      });
+      break;
+    }
+
+    case 'medical_advance': {
+      city.medicalMortalityMultiplier = Math.max(
+        0.35,
+        city.medicalMortalityMultiplier * (1 - cfg.medicalAdvanceMortalityReduction)
+      );
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu permanentemente a mortalidade base em 5%.`,
+        metadata: {
+          eventType: type,
+          medicalMortalityMultiplier: Number(city.medicalMortalityMultiplier.toFixed(3)),
+        },
+      });
+      break;
+    }
+
+    case 'natural_disaster': {
+      const targetDistrict = forcedDistrict ?? prng.pick(RESIDENTIAL_DISTRICTS);
+      const d = city.districts[targetDistrict];
+      const housingLoss = Math.max(1, Math.floor(d.housingCapacity * cfg.naturalDisasterHousingLossRatio));
+      d.housingCapacity = Math.max(2, d.housingCapacity - housingLoss);
+      city.capital = Math.max(10000, city.capital * (1 - cfg.naturalDisasterCapitalLoss));
+      logs.push({
+        year,
+        type: 'global_event',
+        district: targetDistrict,
+        descriptionPt: `${EVENT_NAMES_PT[type]} atingiu ${d.namePt}: perda de ${housingLoss} ${housingLoss === 1 ? 'moradia' : 'moradias'} e ${(cfg.naturalDisasterCapitalLoss * 100).toFixed(0)}% do capital.`,
+        metadata: { eventType: type, targetDistrict, housingLoss },
+      });
+      break;
+    }
+
+    case 'internal_conflict': {
+      activeEvents.push({
+        type,
+        namePt: EVENT_NAMES_PT[type],
+        startYear: year,
+        remainingYears: 1,
+        mortalityMultiplier: cfg.internalConflictMortalityMultiplier,
+        productionMultiplier: 0.85,
+      });
+      for (const p of persons) {
+        if (!p.alive) continue;
+        p.stress = Math.min(100, p.stress + cfg.internalConflictStressAdd);
+      }
+      logs.push({
+        year,
+        type: 'global_event',
+        descriptionPt: `${EVENT_NAMES_PT[type]} gerou mortes e elevou o estresse coletivo na cidade.`,
+        metadata: { eventType: type },
+      });
+      break;
+    }
+  }
+}
+
+/**
+ * Step 1 of Annual Cycle: expires finished multi-year events, runs scheduled manual events,
+ * and rolls stochastic global events (with environmental feedback increasing drought risk).
+ */
+export function processGlobalEvents(
+  year: number,
+  probabilities: EventProbabilities,
+  scheduledEvents: ScheduledEvent[],
+  activeEvents: ActiveGlobalEvent[],
+  city: CityState,
+  persons: Person[],
+  gov: GovernmentModule,
+  lastLegitimacy: number,
+  logs: SimulationEvent[],
+  prng: SeededPRNG
+): ActiveGlobalEvent[] {
+  const stillActive: ActiveGlobalEvent[] = [];
+  for (const ev of activeEvents) {
+    if (ev.remainingYears > 1) {
+      stillActive.push({ ...ev, remainingYears: ev.remainingYears - 1 });
+    }
+  }
+
+  for (const sched of scheduledEvents) {
+    if (sched.year === year) {
+      triggerSingleEvent(
+        year,
+        sched.type,
+        city,
+        persons,
+        stillActive,
+        logs,
+        prng,
+        sched.targetDistrict
+      );
+    }
+  }
+
+  if (year >= 1) {
+    const envCfg = SIMULATION_CONFIG.environment;
+    const envPreset = getCityEnvironment(city.environmentId);
+    const envDroughtExtra =
+      city.environmentHealth < envCfg.droughtThreshold
+        ? ((envCfg.droughtThreshold - city.environmentHealth) / envCfg.droughtThreshold) *
+          envCfg.maxDroughtPenalty
+        : 0;
+
+    const living = persons.filter((p) => p.alive);
+    const livingCount = living.length;
+    const popTechCriticalMass = livingCount < 25 ? 0 : Math.max(0.05, Math.min(1, livingCount / 60));
+    const avgEdu =
+      livingCount > 0 ? living.reduce((s, p) => s + p.education, 0) / livingCount : 0;
+    const humanCapitalTechFactor = computeHumanCapitalTechFactor(avgEdu);
+
+    const stochasticTypes: Array<keyof EventProbabilities> = [
+      'drought',
+      'pandemic',
+      'economic_crisis',
+      'tech_boom',
+      'medical_advance',
+      'natural_disaster',
+    ];
+    for (const evType of stochasticTypes) {
+      const envMult = envPreset.eventProbMultipliers[evType] ?? 1;
+      let p = (probabilities[evType] ?? 0) * envMult;
+      if (evType === 'tech_boom') {
+        p *= popTechCriticalMass * humanCapitalTechFactor;
+      }
+      if (evType === 'drought' && p > 0) {
+        p = Math.min(0.4, p + envDroughtExtra);
+      }
+      if (p > 0 && prng.chance(p)) {
+        triggerSingleEvent(year, evType, city, persons, stillActive, logs, prng);
+      }
+    }
+
+    if (lastLegitimacy < 0.4 && gov.repression >= 0.4) {
+      const conflictProb = Math.min(0.28, (0.4 - lastLegitimacy) * 0.4 + gov.repression * 0.12);
+      if (prng.chance(conflictProb)) {
+        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, prng);
+      }
+    }
+  }
+
+  return stillActive;
+}
+
+export function aggregateEventEffects(activeEvents: ActiveGlobalEvent[]): EventAggregatedEffects {
+  let foodMultiplier = 1;
+  let mortalityMultiplier = 1;
+  let productionMultiplier = 1;
+  let unemploymentShock = 0;
+  let stressAdd = 0;
+
+  for (const ev of activeEvents) {
+    if (ev.foodMultiplier !== undefined) foodMultiplier *= ev.foodMultiplier;
+    if (ev.mortalityMultiplier !== undefined) mortalityMultiplier *= ev.mortalityMultiplier;
+    if (ev.productionMultiplier !== undefined) productionMultiplier *= ev.productionMultiplier;
+    if (ev.unemploymentShock !== undefined) unemploymentShock += ev.unemploymentShock;
+    if (ev.type === 'internal_conflict') stressAdd += 10;
+    if (ev.type === 'pandemic') stressAdd += 6;
+    if (ev.type === 'economic_crisis') stressAdd += 5;
+  }
+
+  return {
+    foodMultiplier: Math.max(0.25, foodMultiplier),
+    mortalityMultiplier: Math.max(0.5, Math.min(5, mortalityMultiplier)),
+    productionMultiplier: Math.max(0.4, productionMultiplier),
+    unemploymentShock: Math.min(0.5, unemploymentShock),
+    stressAdd,
+  };
+}

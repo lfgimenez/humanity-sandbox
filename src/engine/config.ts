@@ -1,0 +1,248 @@
+import type { EventProbabilities, IncomeBracket, TieCategory } from './types';
+
+export const SIMULATION_CONFIG = {
+  city: {
+    width: 48 as const,
+    height: 32 as const,
+    /** ~22% spare housing unit (household) capacity above initial households */
+    initialHousingSlackRatio: 0.22,
+    initialJobSlackRatio: 0.12,
+    initialHealthBedsPerPerson: 0.15,
+    initialSchoolSeatsSlack: 0.18,
+    maxPopulationMultiplierCap: 12,
+  },
+
+  initialCohort: {
+    incomeNoiseRange: 0.2, // +-20%
+    baseIncomeByBracket: {
+      extreme: 500,
+      moderate: 1600,
+      middle: 9000,
+      high: 45000,
+    } satisfies Record<IncomeBracket, number>,
+    wealthMultiplierByBracket: {
+      extreme: 0.3,
+      moderate: 1.0,
+      middle: 4.0,
+      high: 15.0,
+    } satisfies Record<IncomeBracket, number>,
+    /** Top 1% person holds ~40% of total city wealth */
+    topOnePercentWealthShare: 0.4,
+    tieStrengthByCategory: {
+      family: 0.9,
+      work: 0.5,
+      commercial: 0.4,
+      community: 0.45,
+    } satisfies Record<TieCategory, number>,
+    religiosityNoReligion: 0.05,
+    religiosityRange: { min: 0.5, max: 0.9 },
+    traditionalistReligiosityBonus: 0.12,
+    initialHealthBase: 76,
+    initialHealthHighIncomeBonus: 8,
+    initialHealthExtremePovertyPenalty: 10,
+    initialHealthAgePenaltyPerYearOver40: 0.25,
+    initialHappinessBase: 62,
+  },
+
+  households: {
+    emancipationAge: 22,
+    emancipationCheckProb: 0.28,
+  },
+
+  socialNetwork: {
+    maxNonFamilyTies: 10,
+    newTieAnnualProb: 0.22,
+    nonFamilyTieDecayPerYear: 0.04,
+    minTieStrengthBeforePrune: 0.15,
+  },
+
+  economy: {
+    /** Informal sector produces 40% of formal baseline productivity */
+    informalProductivityRatio: 0.4,
+    subsistenceCostAdult: 900,
+    subsistenceCostChild: 500,
+    childFoodUnitRequirement: 0.6,
+    adultFoodUnitRequirement: 1.0,
+    capitalDepreciationRate: 0.05,
+    minTechGrowthRate: 0.005,
+    maxTechGrowthRate: 0.03,
+    /** Share of net investment allocated to physical productive capital vs urban expansion */
+    investmentToCapitalShare: 0.55,
+    /** Housing units are households (avg ~2 people), so unit cost reflects a family dwelling */
+    housingExpansionCostPerUnit: 11500,
+    jobExpansionCostPerSlot: 7500,
+    bedExpansionCostPerSlot: 9000,
+    schoolSeatExpansionCostPerSlot: 5500,
+    povertyThresholdsUsd: {
+      extremeMax: 785,
+      moderateMax: 2500,
+      middleMax: 25000,
+    },
+    foodScarcityPriceSensitivity: 0.9,
+    minPriceIndex: 0.7,
+    maxPriceIndex: 4.0,
+    capitalReturnRate: 0.035,
+    inheritanceTaxBaseRate: 0.15,
+    savingsRate: 0.25,
+    roleTierMin: 0.35,
+    roleTierMax: 3.5,
+    techFrontierDamping: 0.35,
+    urbanCostTechElasticity: 0.7,
+    subsistenceTechElasticity: 0.42,
+    frictionalUnemploymentRate: 0.04,
+  },
+
+  environment: {
+    initialHealth: 82,
+    industrialDegradationWeight: 1.45,
+    populationPressureWeight: 0.45,
+    outputDegradationWeight: 0.25,
+    cleanTechThreshold: 1.25,
+    maxCleanTechBonus: 1.6,
+    infraRecoveryWeight: 0.9,
+    droughtThreshold: 55,
+    maxDroughtPenalty: 0.08,
+  },
+
+  health: {
+    youngAdultBaseCeiling: 92,
+    midLifeSlopePerYear: 0.3,
+    lateMidSlopePerYear: 0.65,
+    elderSlopePerYear: 1.05,
+    ageCeilingFloor: 28,
+    careAccessCenter: 0.55,
+    careAccessScale: 13,
+    maxMedicalTechBonus: 9,
+    medicalTechLogScale: 6.5,
+    fragilityTargetPenalty: 18,
+    stressTargetWeight: 0.24,
+    envTargetPenaltyMultiplier: 4.5,
+    homelessTargetPenalty: 16,
+    hungerTargetPenalty: 36,
+    targetMin: 8,
+    targetMax: 96,
+    recoveryRate: 0.22,
+    declineRate: 0.3,
+  },
+
+  mortality: {
+    infantBaseRate: 0.02, // 0 to 1 year
+    childBaseRate: 0.001, // 1 to 14 years
+    adultGompertzCoeff: 0.0002,
+    adultGompertzExp: 0.085,
+    adultBaseCap: 0.6,
+    healthFactorMin: 0.56,
+    healthFactorMax: 4.0,
+    hungerMortalityMultiplier: 2.0,
+    /**
+     * Calibrates raw Gompertz+health curve to initial baseline life expectancy ≈ 72 years (Section 4.8).
+     */
+    mortalityCalibrationMultiplier: 0.64,
+    techMortalityReductionCoeff: 0.22,
+    minTechMortalityFactor: 0.56,
+    maxAnnualMortalityProb: 0.95,
+    maternalBaseRisk: 0.004,
+  },
+
+  family: {
+    marriageMinAge: 18,
+    marriageMaxAge: 50,
+    baseMarriageProbability: 0.25,
+    baseDivorceProbability: 0.02,
+    referenceUnionPrevalenceYear0: 0.62,
+  },
+
+  fertility: {
+    baseRatesByAgeBracket: [
+      { minAge: 15, maxAge: 19, rate: 0.03 },
+      { minAge: 20, maxAge: 24, rate: 0.12 },
+      { minAge: 25, maxAge: 29, rate: 0.16 },
+      { minAge: 30, maxAge: 34, rate: 0.13 },
+      { minAge: 35, maxAge: 39, rate: 0.07 },
+      { minAge: 40, maxAge: 44, rate: 0.02 },
+      { minAge: 45, maxAge: 49, rate: 0.003 },
+    ],
+    unpartneredMultiplier: 0.15,
+    twinsProbability: 0.015,
+    parentReligionInheritanceProb: 0.9,
+    fertilityCalibrationMultiplier: 1.66,
+    minFertilityFactor: 0.2,
+    maxFertilityFactor: 2.4,
+  },
+
+  culture: {
+    tieDriftRate: 0.06,
+    institutionalDriftRate: 0.04,
+    educationTraditionDecay: 0.012,
+    educationReligiosityDecay: 0.01,
+    crisisStressThreshold: 55,
+    crisisReligiosityBoost: 0.018,
+    crisisAuthoritarianBoost: 0.02,
+    polarizationRate: 0.015,
+    minConversionProb: 0.005,
+    maxConversionProb: 0.02,
+  },
+
+  happiness: {
+    inertiaWeight: 0.65,
+    planningFrictionWeight: 18,
+    repressionDragWeight: 14,
+    weights: {
+      health: 0.22,
+      relativeIncome: 0.18,
+      security: 0.14,
+      perceivedFreedom: 0.15,
+      socialTies: 0.12,
+      employment: 0.09,
+      religiousFit: 0.05,
+      fairness: 0.05,
+    },
+  },
+
+  politics: {
+    legitimacyWeights: {
+      happiness: 0.35,
+      equality: 0.25,
+      security: 0.2,
+      perceivedFreedom: 0.2,
+    },
+    legitimacyThreshold: 0.35,
+    baseYearsBeforeCrisis: 3,
+    repressionYearsBonus: 5,
+    baseCrisisProbability: 0.22,
+    crisisProbabilityIncrementPerYear: 0.12,
+    electionIntervalYears: 4,
+    minParticipationForElection: 0.6,
+    electionPolicyStep: 0.05,
+  },
+
+  migration: {
+    annualCheckProbability: 0.14,
+  },
+
+  events: {
+    defaultProbabilities: {
+      drought: 0.06,
+      pandemic: 0.02,
+      economic_crisis: 0.05,
+      tech_boom: 0.04,
+      medical_advance: 0.03,
+      natural_disaster: 0.02,
+    } satisfies EventProbabilities,
+    droughtFoodMultiplier: 0.7,
+    pandemicMortalityRange: { min: 1.5, max: 3.0 },
+    economicCrisisProdDropRange: { min: 0.1, max: 0.2 },
+    techBoomGain: 0.1,
+    medicalAdvanceMortalityReduction: 0.05,
+    naturalDisasterCapitalLoss: 0.08,
+    naturalDisasterHousingLossRatio: 0.12,
+    internalConflictMortalityMultiplier: 1.45,
+    internalConflictStressAdd: 22,
+  },
+} as const;
+
+export function computeLivingCostIndex(technology: number, priceIndex: number): number {
+  const livingStandardScale =
+    1 + Math.max(0, technology - 1) * SIMULATION_CONFIG.economy.subsistenceTechElasticity;
+  return Math.max(0.5, priceIndex * livingStandardScale);
+}
