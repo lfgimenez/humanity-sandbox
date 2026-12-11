@@ -22,3 +22,8 @@ Thumbs.db
 MASTER_PLAN.md
 Humanity_Critique_Antigravity.md
 prompt_sandbox_humanidade.md
+
+# Local agent skills/config artifacts
+.agents/
+.claude/
+skills-lock.json
