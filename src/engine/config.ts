@@ -6,7 +6,7 @@ export const SIMULATION_CONFIG = {
     height: 32 as const,
     /** ~22% spare housing unit (household) capacity above initial households */
     initialHousingSlackRatio: 0.22,
-    initialJobSlackRatio: 0.12,
+    initialJobSlackRatio: 0.03,
     initialHealthBedsPerPerson: 0.15,
     initialSchoolSeatsSlack: 0.18,
     maxPopulationMultiplierCap: 12,
@@ -16,7 +16,7 @@ export const SIMULATION_CONFIG = {
     incomeNoiseRange: 0.2, // +-20%
     baseIncomeByBracket: {
       extreme: 500,
-      moderate: 1600,
+      moderate: 2350,
       middle: 9000,
       high: 45000,
     } satisfies Record<IncomeBracket, number>,
@@ -84,7 +84,7 @@ export const SIMULATION_CONFIG = {
     capitalReturnRate: 0.035,
     inheritanceTaxBaseRate: 0.15,
     savingsRate: 0.25,
-    roleTierMin: 0.35,
+    roleTierMin: 0.20,
     roleTierMax: 3.5,
     techFrontierDamping: 0.35,
     urbanCostTechElasticity: 0.7,

@@ -717,4 +717,63 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     expect(mRp1000.population).toBeLessThan(3500);
     expect(mRp1000.homelessCount / Math.max(1, mRp1000.population)).toBeLessThan(0.05);
   }, 120000);
+
+  it('validates Pacote #5: Year 0->1 continuity, smooth TFR transition, persistent early poverty, price equilibrium & pluralist polarization', () => {
+    const base100 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42, durationYears: 100 }),
+      100,
+      { lightMode: true }
+    );
+    const eco100 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, seed: 42, durationYears: 100 }),
+      100,
+      { lightMode: true }
+    );
+    const mkt10 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.free_market_minarchist!, seed: 42, durationYears: 10 }),
+      10,
+      { lightMode: true }
+    );
+    const olig5 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.oligarchy_extractivist!, seed: 42, durationYears: 5 }),
+      5,
+      { lightMode: true }
+    );
+    const rp100 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 100 }),
+      100,
+      { lightMode: true }
+    );
+
+    // Year 0 realistic moderate poverty & smooth Year 0->1 GDP and TFR continuity
+    const b0 = base100.metrics[0]!;
+    const b1 = base100.metrics[1]!;
+    expect(b0.povertyCounts.moderate).toBeGreaterThan(0);
+    expect(b1.gdpPerCapita / b0.gdpPerCapita).toBeGreaterThan(0.85);
+    expect(b1.gdpPerCapita / b0.gdpPerCapita).toBeLessThan(1.15);
+    expect(b1.totalFertilityRate / b0.totalFertilityRate).toBeGreaterThan(0.75);
+    expect(base100.metrics[5]!.povertyCounts.extreme).toBeGreaterThan(0);
+    expect(mkt10.metrics[5]!.povertyCounts.extreme).toBeGreaterThan(0);
+    expect(base100.metrics[100]!.priceIndex).toBeGreaterThan(0.8);
+    expect(base100.metrics[100]!.priceIndex).toBeLessThan(1.2);
+
+    // Eco-democracy arid Year 1 continuous GDP & zero famine + pluralist polarization separation vs populism
+    expect(eco100.metrics[1]!.gdpPerCapita / eco100.metrics[0]!.gdpPerCapita).toBeGreaterThan(0.85);
+    expect(eco100.metrics[1]!.gdpPerCapita / eco100.metrics[0]!.gdpPerCapita).toBeLessThan(1.15);
+    expect(eco100.metrics[1]!.avgHunger).toBeLessThan(0.05);
+    expect(olig5.metrics[1]!.gdpPerCapita / olig5.metrics[0]!.gdpPerCapita).toBeGreaterThan(0.85);
+    expect(olig5.metrics[1]!.gdpPerCapita / olig5.metrics[0]!.gdpPerCapita).toBeLessThan(1.15);
+
+    const ecoPol100 = eco100.metrics[100]!.politicalSpectrum.polarizationIndex;
+    const basePol100 = base100.metrics[100]!.politicalSpectrum.polarizationIndex;
+    const rpPol100 = rp100.metrics[100]!.politicalSpectrum.polarizationIndex;
+    expect(ecoPol100).toBeGreaterThan(0.06);
+    expect(basePol100).toBeGreaterThan(0.06);
+    expect(rpPol100).toBeGreaterThan(ecoPol100 + 0.08);
+  });
 });

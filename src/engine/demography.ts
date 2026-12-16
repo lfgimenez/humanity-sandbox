@@ -981,6 +981,35 @@ export function runInheritanceStep(
     } else if (livingChildren.length > 0) {
       const childShare = netEstate / livingChildren.length;
       for (const c of livingChildren) c.wealth += childShare;
+    } else if (econ.privateProperty > 0.3) {
+      // Private-property economies pass heirless net estates to living family ties or productive capital
+      const familyIds = new Set<number>();
+      for (const pid of deceased.parentIds) {
+        if (byId.has(pid)) familyIds.add(pid);
+      }
+      for (const tie of deceased.ties) {
+        if (tie.category === 'family' && byId.has(tie.targetId)) {
+          const rel = tie.relation.toLowerCase();
+          if (
+            rel === 'marido' ||
+            rel === 'esposa' ||
+            rel === 'cônjuge' ||
+            rel === 'conjuge' ||
+            rel === 'spouse'
+          ) {
+            continue;
+          }
+          familyIds.add(tie.targetId);
+        }
+      }
+      if (familyIds.size > 0) {
+        const share = netEstate / familyIds.size;
+        for (const fid of [...familyIds].sort((a, b) => a - b)) {
+          byId.get(fid)!.wealth += share;
+        }
+      } else {
+        city.capital += netEstate;
+      }
     } else {
       city.treasury += netEstate;
     }

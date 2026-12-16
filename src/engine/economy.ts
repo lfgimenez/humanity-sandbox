@@ -44,7 +44,12 @@ function workerProductivityFactor(p: Person): number {
  * Calibrates A_sector and per-worker roleTier so year-0 products preserve initial intra-sectoral
  * stratification and match initial incomes, and calibrates foodPerFarmerBase.
  */
-export function calibrateEconomyBaseline(persons: Person[], city: CityState): void {
+export function calibrateEconomyBaseline(
+  persons: Person[],
+  city: CityState,
+  gov?: GovernmentModule,
+  econ?: EconomicSystemModule
+): void {
   const sectors: ProductiveSector[] = ['agriculture', 'industry', 'services', 'informal'];
   const factorSum: Record<ProductiveSector, number> = {
     agriculture: 0,
@@ -61,10 +66,16 @@ export function calibrateEconomyBaseline(persons: Person[], city: CityState): vo
 
   let totalFactorSum = 0;
   let totalEmployedIncome = 0;
+  let totalWealth = 0;
+  let sumColl = 0;
+  let livingCount = 0;
   let foodDemand = 0;
 
   for (const p of persons) {
     if (!p.alive) continue;
+    livingCount += 1;
+    totalWealth += Math.max(0, p.wealth);
+    sumColl += p.values.collectivism;
     const age = -p.birthYear;
     foodDemand +=
       age < 18
@@ -93,8 +104,47 @@ export function calibrateEconomyBaseline(persons: Person[], city: CityState): vo
     }
   }
 
-  // Calibrate roleTier per worker to preserve realistic intra-sector dispersion
+  // Calibrate roleTier per worker using the inverse Year-1 inequality curve and normalize A_sector
+  // against initial tech, institutional efficiency, productive efficiency, and capital return so Year 1 continues smoothly from Year 0.
   const { roleTierMin, roleTierMax } = SIMULATION_CONFIG.economy;
+  const naturalInequality = econ?.naturalInequality ?? 0.5;
+  const tierExponent = 0.35 + 1.85 * naturalInequality;
+  const effectiveProdTech = computeEffectiveEconomyTech(city.technology, econ?.id);
+  const instEff = gov && econ ? computeInstitutionalEfficiency(gov, econ) : 1;
+  const envPreset = getCityEnvironment(city.environmentId);
+  const envProdDrag =
+    city.environmentHealth < 35 ? 1 - ((35 - city.environmentHealth) / 35) * 0.22 : 1;
+  let utopianSolidarityFactor = 1;
+  if (gov?.id === 'utopian_communism' || econ?.id === 'utopian_common') {
+    const meanColl = livingCount > 0 ? sumColl / livingCount : 0;
+    utopianSolidarityFactor = clamp(0.8 + 0.4 * ((meanColl + 1) / 2), 0.78, 1.22);
+  }
+  const macroProdMult =
+    effectiveProdTech *
+    instEff *
+    (econ?.productiveEfficiency ?? 1) *
+    envProdDrag *
+    utopianSolidarityFactor;
+
+  let year1CapMult = 1;
+  if (econ && econ.privateProperty > 0.15 && totalWealth > 0 && totalEmployedIncome > 0) {
+    const rawRate =
+      SIMULATION_CONFIG.economy.capitalReturnRate * econ.privateProperty * naturalInequality;
+    const rawTotalCapIncome = totalWealth * rawRate;
+    const capCeiling =
+      Math.max(1000, totalEmployedIncome) *
+      (0.38 + 0.22 * econ.privateProperty) *
+      (econ.id === 'crony_extractivism' ? 0.8 : 1.0);
+    const effectiveTotalCapIncome =
+      rawTotalCapIncome > 0 ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling) : 0;
+    const netGdpContributionShare = econ.id === 'crony_extractivism' ? -0.59 : 1.0;
+    year1CapMult = Math.max(
+      0.45,
+      1 + (effectiveTotalCapIncome * netGdpContributionShare) / totalEmployedIncome
+    );
+  }
+
+  const totalY1Scale = Math.max(0.25, macroProdMult * year1CapMult);
   const weightedFactorSum: Record<ProductiveSector, number> = {
     agriculture: 0,
     industry: 0,
@@ -106,25 +156,50 @@ export function calibrateEconomyBaseline(persons: Person[], city: CityState): vo
     if (!p.alive) continue;
     if (p.employed && p.sector !== 'none') {
       const f = workerProductivityFactor(p);
-      const baseExpected = Math.max(1, city.sectorProductivityA[p.sector] * f);
-      p.roleTier = clamp(p.annualIncome / baseExpected, roleTierMin, roleTierMax);
-      weightedFactorSum[p.sector] += f * p.roleTier;
+      const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * naturalInequality, 0.45, 2.2);
+      const baseExpected = Math.max(1, city.sectorProductivityA[p.sector] * f * skillPremium);
+      const rawRatio = Math.max(0.05, p.annualIncome / baseExpected);
+      p.roleTier = clamp(
+        econ ? Math.pow(rawRatio, 1 / Math.max(0.25, tierExponent)) : rawRatio,
+        roleTierMin,
+        roleTierMax
+      );
+      const effectiveTier = econ
+        ? Math.pow(Math.max(roleTierMin, p.roleTier), tierExponent)
+        : p.roleTier;
+      weightedFactorSum[p.sector] += f * effectiveTier * skillPremium * totalY1Scale;
     } else {
       p.roleTier = clamp(0.65 + 0.14 * p.education, roleTierMin, 1.6);
     }
   }
 
-  // Re-normalize A_sector so sum(A_sector * f * roleTier) matches initial sector income
+  // Re-normalize A_sector so Year-1 expected production matches initial sector income continuously
+  let formalWeightedSumTotal = 0;
+  let formalIncomeSumTotal = 0;
   for (const s of sectors) {
     if (s !== 'informal' && weightedFactorSum[s] > 0) {
       city.sectorProductivityA[s] = incomeSum[s] / weightedFactorSum[s];
+      formalWeightedSumTotal += weightedFactorSum[s];
+      formalIncomeSumTotal += incomeSum[s];
     }
   }
+  const normalizedFormalMeanA =
+    formalWeightedSumTotal > 0 ? formalIncomeSumTotal / formalWeightedSumTotal : globalMeanA / totalY1Scale;
+  city.sectorProductivityA.informal =
+    normalizedFormalMeanA * SIMULATION_CONFIG.economy.informalProductivityRatio;
 
   const agriFactor = Math.max(1, factorSum.agriculture);
-  city.foodPerFarmerBase = (foodDemand * 1.12) / agriFactor;
+  const initFarmEffort = agriFactor <= 35 ? agriFactor : 35 * Math.pow(agriFactor / 35, 0.72);
+  const initFoodProdMult = Math.max(
+    0.35,
+    city.soilFertility *
+      Math.pow(effectiveProdTech, 0.45) *
+      (econ?.productiveEfficiency ?? 1) *
+      envPreset.foodMultiplier
+  );
+  city.foodPerFarmerBase = (foodDemand * 1.12) / (Math.max(1, initFarmEffort) * initFoodProdMult);
   city.foodDemand = foodDemand;
-  city.food = agriFactor * city.foodPerFarmerBase * city.soilFertility;
+  city.food = Math.max(1, initFarmEffort) * city.foodPerFarmerBase * initFoodProdMult;
 }
 
 export interface ProductionOutput {
@@ -189,7 +264,10 @@ export function runProductionStep(
 
     // Inequality regime governs how strongly roleTier and skill differentiate wages
     const tierExponent = 0.35 + 1.85 * econ.naturalInequality;
-    const effectiveTier = Math.pow(Math.max(0.3, p.roleTier), tierExponent);
+    const effectiveTier = Math.pow(
+      Math.max(SIMULATION_CONFIG.economy.roleTierMin, p.roleTier),
+      tierExponent
+    );
     const skillPremium = 1 + (p.education - 2.3) * 0.18 * econ.naturalInequality;
 
     const foodPriceBonus =
@@ -377,12 +455,20 @@ export function runTaxationAndInvestmentStep(
     totalTaxes += tax;
   }
 
-  // Corruption diverts a fraction of the budget to high-power individuals (high wealth/education)
-  const corruptionLoss = totalTaxes * gov.corruption * 0.45;
+  const isUtopianCommon = econ.id === 'utopian_common';
+  const treasuryDraw =
+    !isUtopianCommon && city.treasury > 0 ? Math.min(city.treasury * 0.08, gdp * 0.06) : 0;
+  if (treasuryDraw > 0) {
+    city.treasury = Math.max(0, city.treasury - treasuryDraw);
+  }
+  const grossFiscalInflow = totalTaxes + treasuryDraw;
+
+  // Corruption diverts a fraction of the fiscal pool to high-power individuals (high wealth/education)
+  const corruptionLoss = grossFiscalInflow * gov.corruption * 0.45;
   const communalPublicBudget =
     econ.id === 'utopian_common' || gov.id === 'utopian_communism' ? gdp * 0.18 : 0;
   const effectiveBudget =
-    Math.max(0, totalTaxes - corruptionLoss) * (0.4 + 0.6 * gov.stateCapacity) +
+    Math.max(0, grossFiscalInflow - corruptionLoss) * (0.4 + 0.6 * gov.stateCapacity) +
     communalPublicBudget;
 
   if (corruptionLoss > 0) {
@@ -398,9 +484,10 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
-  // Gift economy / utopian common pooling (outside state taxes)
+  // Gift economy / utopian common pooling (outside state taxes; reciprocity drops under insecurity)
   if (econ.id === 'gift_economy' || econ.id === 'utopian_common') {
-    const poolShare = econ.id === 'utopian_common' ? 0.85 : 0.65;
+    const giftCohesion = clamp((city.security - 0.15) / 0.55, 0, 1);
+    const poolShare = econ.id === 'utopian_common' ? 0.85 : 0.25 + 0.4 * giftCohesion;
     const totalPostTax = living.reduce((s, p) => s + p.annualIncome, 0);
     const pool = totalPostTax * poolShare;
     const equalShare = pool / pop;
@@ -420,7 +507,6 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Budget allocation across health, education, security, infra, redistribution
-  const isUtopianCommon = econ.id === 'utopian_common';
   const redistrWeight = isUtopianCommon ? 0 : gov.redistribution;
   const weightSum =
     gov.healthSpending +
@@ -434,15 +520,7 @@ export function runTaxationAndInvestmentStep(
   const educationBudget = effectiveBudget * (gov.educationSpending / norm);
   const securityBudget = effectiveBudget * (gov.securitySpending / norm);
   const infraBudget = effectiveBudget * (gov.infraSpending / norm);
-  const treasuryDraw = isUtopianCommon
-    ? 0
-    : Math.min(city.treasury * 0.25, Math.max(effectiveBudget * 0.5, gdp * 0.12));
-  const transferBudget = isUtopianCommon
-    ? 0
-    : effectiveBudget * (gov.redistribution / norm) + treasuryDraw;
-  if (!isUtopianCommon) {
-    city.treasury = Math.max(0, city.treasury - treasuryDraw);
-  }
+  const transferBudget = isUtopianCommon ? 0 : effectiveBudget * (gov.redistribution / norm);
 
   // Redistributive transfers target unemployed, poor, retirees (>=65), and children dependents
   if (transferBudget > 0) {
@@ -682,6 +760,8 @@ export function runPricesAndConsumptionStep(
   if (living.length === 0) return;
 
   let foodDemand = 0;
+  let workforceCount = 0;
+  let employedCount = 0;
   const byId = new Map<number, Person>();
   for (const p of living) {
     byId.set(p.id, p);
@@ -690,19 +770,25 @@ export function runPricesAndConsumptionStep(
       age < 18
         ? SIMULATION_CONFIG.economy.childFoodUnitRequirement
         : SIMULATION_CONFIG.economy.adultFoodUnitRequirement;
+    if (age >= 18 && age < 65) {
+      workforceCount += 1;
+      if (p.employed) employedCount += 1;
+    }
   }
   city.foodDemand = Math.max(1, foodDemand);
 
+  const employmentRate = workforceCount > 0 ? employedCount / workforceCount : 0.9;
   const foodRatio = city.food / city.foodDemand;
   const scarcityPressure =
     foodRatio < 1
       ? (1 - foodRatio) * SIMULATION_CONFIG.economy.foodScarcityPriceSensitivity
-      : -(foodRatio - 1) * 0.12;
+      : -Math.min(0.14, Math.log1p(foodRatio - 1) * 0.08);
+  const demandPressure = clamp((employmentRate - 0.85) * 0.35, -0.08, 0.06);
   const isPlanned = econ.planning > 0.7;
   const minPrice = isPlanned ? 0.98 : SIMULATION_CONFIG.economy.minPriceIndex;
-  const regimeInflation = econ.planning * 0.12;
+  const regimeInflation = econ.planning * 0.1;
   const targetPrice = clamp(
-    1.0 + scarcityPressure + regimeInflation,
+    1.0 + scarcityPressure + demandPressure + regimeInflation,
     minPrice,
     SIMULATION_CONFIG.economy.maxPriceIndex
   );

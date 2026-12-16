@@ -122,6 +122,10 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     expect(report).not.toBeNull();
     expect(report!.pillarComparisons).toHaveLength(6);
     expect(report!.metricComparisons.length).toBeGreaterThanOrEqual(8);
+    expect(report!.metricComparisons.some((r) => r.label === 'Score Anual (0–10)')).toBe(true);
+    const gdpPerCapRow = report!.metricComparisons.find((r) => r.label === 'PIB per capita');
+    expect(gdpPerCapRow).toBeDefined();
+    expect(gdpPerCapRow!.deltaText).toMatch(/^([+−-]?US\$)/);
 
     const templateText = generateTemplateComparatorSummary(report!);
     expect(templateText).toContain('/10');

@@ -52,7 +52,7 @@ export function classifyIncomeBracket(
   adultMedianIncome = 0,
   deprivation?: { homeless?: boolean; hunger?: number }
 ): IncomeBracket {
-  if (deprivation?.homeless || (deprivation?.hunger ?? 0) >= 0.35) {
+  if (deprivation?.homeless || (deprivation?.hunger ?? 0) >= 0.25) {
     return 'extreme';
   }
   const t = SIMULATION_CONFIG.economy.povertyThresholdsUsd;
@@ -154,9 +154,13 @@ export function computeTotalFertilityRate(
 
   const partneredCount = women15_49.filter((w) => w.partnerId !== null).length;
   const actualUnionShare = partneredCount / women15_49.length;
+  const refUnionShare = SIMULATION_CONFIG.family.referenceUnionPrevalenceYear0;
   const effectiveUnionShare =
-    year === 0
-      ? Math.max(actualUnionShare, SIMULATION_CONFIG.family.referenceUnionPrevalenceYear0)
+    year < 6
+      ? Math.max(
+          actualUnionShare,
+          actualUnionShare + (refUnionShare - actualUnionShare) * ((6 - year) / 6)
+        )
       : actualUnionShare;
 
   const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(livingPersons.length);

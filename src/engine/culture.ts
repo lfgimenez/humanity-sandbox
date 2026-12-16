@@ -276,6 +276,19 @@ export function runCultureAndBeliefsStep(
       auth = pushAway(auth, meanAuth, tieSign);
       trad = pushAway(trad, meanTrad, -tieSign);
       coll = pushAway(coll, meanColl, tieSign);
+    } else if (gov.politicalParticipation >= 0.6 && gov.civilLiberty >= 0.65) {
+      // Free pluralist democracies sustain healthy civic debate (~10–18% vs ~25–45% under populism)
+      const nudgePluralist = (val: number, mean: number, fallbackSign: number) => {
+        const diff = val - mean;
+        if (Math.abs(diff) >= 0.28) return val;
+        const dir = Math.abs(diff) < 0.015 ? fallbackSign : diff > 0 ? 1 : -1;
+        return val + dir * 0.0068;
+      };
+      const tieSign = p.id % 2 === 0 ? 1 : -1;
+      const altSign = Math.floor(p.id / 2) % 2 === 0 ? 1 : -1;
+      auth = nudgePluralist(auth, meanAuth, tieSign);
+      trad = nudgePluralist(trad, meanTrad, -tieSign);
+      coll = nudgePluralist(coll, meanColl, altSign);
     }
 
     nextValuesMap.set(p.id, {

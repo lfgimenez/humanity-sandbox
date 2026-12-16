@@ -87,7 +87,12 @@ function makeCompRow(
   mB: YearMetrics[],
   extractor: (m: YearMetrics) => number,
   fmt: (v: number) => string,
-  opts: { higherIsBetter?: 'positive' | 'negative' | 'neutral'; decimalsForDelta?: number; suffix?: string } = {}
+  opts: {
+    higherIsBetter?: 'positive' | 'negative' | 'neutral';
+    decimalsForDelta?: number;
+    suffix?: string;
+    formatDelta?: (roundedDiff: number) => string;
+  } = {}
 ): ComparatorMetricRow {
   const sA = seriesStats(mA, extractor);
   const sB = seriesStats(mB, extractor);
@@ -96,8 +101,9 @@ function makeCompRow(
   const roundedDiff = Number(diff.toFixed(dec));
   const sign = roundedDiff > 0 ? '+' : roundedDiff < 0 ? '−' : '';
   const suffix = opts.suffix ?? '';
-  const deltaText =
-    roundedDiff === 0
+  const deltaText = opts.formatDelta
+    ? opts.formatDelta(roundedDiff)
+    : roundedDiff === 0
       ? '0'
       : `${sign}${formatNum(Math.abs(roundedDiff), dec)}${suffix}`;
 
@@ -182,7 +188,7 @@ export function buildComparatorReport(params: {
 
   const metricComparisons: ComparatorMetricRow[] = [
     makeCompRow(
-      'Score Geral (0–10)',
+      'Score Anual (0–10)',
       metricsA,
       metricsB,
       (m) => computeSnapshotScore(m).overall,
@@ -199,7 +205,12 @@ export function buildComparatorReport(params: {
       metricsB,
       (m) => m.gdpPerCapita,
       (v) => formatUsd(v),
-      { higherIsBetter: 'positive', decimalsForDelta: 0 }
+      {
+        higherIsBetter: 'positive',
+        decimalsForDelta: 0,
+        formatDelta: (d) =>
+          d === 0 ? formatUsd(0) : `${d > 0 ? '+' : '−'}${formatUsd(Math.abs(d))}`,
+      }
     ),
     makeCompRow(
       'Gini de Renda',

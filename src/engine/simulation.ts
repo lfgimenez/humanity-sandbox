@@ -157,14 +157,17 @@ export function createSimulation(
     }
   }
 
-  calibrateEconomyBaseline(loaded.persons, loaded.city);
-  updateHousingAndHomelessStatus(loaded.households, loaded.persons, loaded.city);
-
   const gov = cloneGovernment(scenario.government);
   const econ = cloneEconomy(scenario.economy);
   const relPolicy = cloneReligiousPolicy(scenario.religiousPolicy);
 
-  const initialGdp = loaded.persons.reduce((s, p) => s + p.annualIncome, 0);
+  calibrateEconomyBaseline(loaded.persons, loaded.city, gov, econ);
+  updateHousingAndHomelessStatus(loaded.households, loaded.persons, loaded.city);
+
+  const initialGdp = loaded.persons.reduce(
+    (s, p) => (p.employed && p.sector !== 'none' ? s + p.annualIncome : s),
+    0
+  );
   const initialIncomeGini = computeAdultIncomeGini(0, loaded.persons);
   const initialLeaders = identifyOpinionLeaders(0, loaded.persons);
   const initialRuler = initializeActiveRuler(0, loaded.persons, initialLeaders, gov, econ);
@@ -312,7 +315,20 @@ export function stepYear(
     stressAdd: rawEffects.stressAdd + challengeResult.effects.stressAdd,
   };
 
-  // 2. Production
+  // 2. For Year >= 2, match newly-18 adults & job-seekers before production (Year 1 uses calibrated initial cohort)
+  if (nextYear > 1) {
+    runLaborMarketStep(
+      nextYear,
+      state.persons,
+      state.city,
+      state.activeEconomy,
+      eventEffects,
+      yearLogs,
+      prng
+    );
+  }
+
+  // 3. Production
   const { gdp } = runProductionStep(
     state.persons,
     state.city,
@@ -321,7 +337,7 @@ export function stepYear(
     eventEffects
   );
 
-  // 3. Taxation, redistribution, budget, capital & technology
+  // 4. Taxation, redistribution, budget, capital & technology
   const { healthBudgetPerCapita } = runTaxationAndInvestmentStep(
     nextYear,
     state.persons,
@@ -332,7 +348,7 @@ export function stepYear(
     eventEffects
   );
 
-  // 4. Prices & consumption (by household)
+  // 5. Prices & consumption (by household)
   runPricesAndConsumptionStep(
     nextYear,
     state.persons,
@@ -341,16 +357,17 @@ export function stepYear(
     state.activeEconomy
   );
 
-  // 5. Labor market
-  runLaborMarketStep(
-    nextYear,
-    state.persons,
-    state.city,
-    state.activeEconomy,
-    eventEffects,
-    yearLogs,
-    prng
-  );
+  if (nextYear === 1) {
+    runLaborMarketStep(
+      nextYear,
+      state.persons,
+      state.city,
+      state.activeEconomy,
+      eventEffects,
+      yearLogs,
+      prng
+    );
+  }
 
   // 6. Education
   runEducationStep(
