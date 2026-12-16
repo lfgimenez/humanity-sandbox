@@ -11,6 +11,7 @@ import {
   getSimulationSummary,
   removeScheduledChallenge,
   runMonteCarlo,
+  runMonteCarloSeed,
   scheduleEvent,
   stepYear,
 } from './simulation';
@@ -244,6 +245,22 @@ export function createWorkerHandler(
             id: req.id,
             ok: true,
             type: 'MONTE_CARLO_COMPLETED',
+            result,
+          };
+        }
+
+        case 'RUN_MONTE_CARLO_SEED': {
+          const result = runMonteCarloSeed(
+            rawData,
+            req.scenario,
+            req.seed,
+            req.seedIndex,
+            req.years
+          );
+          return {
+            id: req.id,
+            ok: true,
+            type: 'MONTE_CARLO_SEED_COMPLETED',
             result,
           };
         }

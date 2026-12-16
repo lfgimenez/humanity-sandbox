@@ -9,6 +9,7 @@ import type {
   GovernmentModule,
   Household,
   LineageReport,
+  MonteCarloProgress,
   MonteCarloResult,
   PersonRelationsSnapshot,
   PersonStaticMeta,
@@ -21,7 +22,7 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../engine/types';
-import { SimulationWorkerClient } from '../../engine/workerClient';
+import { SimulationWorkerClient, runMonteCarloPool } from '../../engine/workerClient';
 import { BASELINE_SCENARIO, SCENARIO_PRESETS } from '../../scenarios/presets';
 import { LruCache } from '../utils/lruCache';
 import { triggerFileDownload } from '../utils/scenarioIO';
@@ -377,10 +378,16 @@ export function useSimulation() {
   );
 
   const runMonteCarloSim = useCallback(
-    async (targetScenario: ScenarioConfig, runs: number, years?: number): Promise<MonteCarloResult> => {
-      const client = clientRef.current;
-      if (!client) throw new Error('Worker não inicializado.');
-      return client.runMonteCarlo(targetScenario, runs, years);
+    async (
+      targetScenario: ScenarioConfig,
+      runs: number,
+      years?: number,
+      options?: {
+        signal?: AbortSignal;
+        onProgress?: (progress: MonteCarloProgress) => void;
+      }
+    ): Promise<MonteCarloResult> => {
+      return runMonteCarloPool(targetScenario, runs, years, options);
     },
     []
   );

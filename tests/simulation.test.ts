@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
+import { computeScenarioScore } from '../src/engine/scoring';
 import { createSimulation, runSimulation } from '../src/engine/simulation';
 import { BASELINE_SCENARIO, SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 
@@ -169,5 +170,58 @@ describe('Simulation Engine (Phase 1 Acceptance Criteria)', () => {
     expect(state.civilizationEnded).toBe(true);
     expect(state.metrics[0]!.population).toBe(0);
     expect(Number.isFinite(state.metrics[0]!.incomeGini)).toBe(true);
+  });
+
+  it('produces bit-identical metrics, PRNG state, and composite score under lightMode: true while pruning dead persons & snapshots', () => {
+    const normalizeMetricsWithoutIndividualHighlights = (
+      metrics: ReturnType<typeof runSimulation>['metrics']
+    ) =>
+      metrics.map((m) => ({
+        ...m,
+        highlights: {
+          ...m.highlights,
+          topRiser: null,
+          topFaller: null,
+        },
+      }));
+
+    for (const preset of [
+      SCENARIO_PRESETS.baseline!,
+      SCENARIO_PRESETS.right_populism!,
+      SCENARIO_PRESETS.absolute_monarchy!,
+    ]) {
+      const scen = createScenario({ ...preset, seed: 42, durationYears: 120 });
+      const full = runSimulation(cohortData, scen, 120);
+      const light = runSimulation(cohortData, scen, 120, { lightMode: true });
+
+      expect(light.prngState).toBe(full.prngState);
+      expect(light.year).toBe(full.year);
+      expect(light.civilizationEnded).toBe(full.civilizationEnded);
+      expect(light.activeGovernment).toEqual(full.activeGovernment);
+      expect(light.activeEconomy).toEqual(full.activeEconomy);
+      expect(light.activeRuler).toEqual(full.activeRuler);
+
+      expect(normalizeMetricsWithoutIndividualHighlights(light.metrics)).toEqual(
+        normalizeMetricsWithoutIndividualHighlights(full.metrics)
+      );
+      expect(computeScenarioScore(light.metrics, light.events)).toEqual(
+        computeScenarioScore(full.metrics, full.events)
+      );
+
+      // Light mode skips snapshots, prunes dead persons, and retains only macro events
+      expect(Object.keys(light.snapshotsByYear)).toHaveLength(0);
+      expect(light.persons.every((p) => p.alive)).toBe(true);
+      expect(light.persons.length).toBe(light.metrics[light.metrics.length - 1]!.population);
+      expect(full.persons.length).toBeGreaterThan(light.persons.length);
+      expect(
+        light.events.every(
+          (e) =>
+            e.type === 'regime_change' ||
+            e.type === 'election' ||
+            e.type === 'global_event' ||
+            e.type === 'civilization_end'
+        )
+      ).toBe(true);
+    }
   });
 });

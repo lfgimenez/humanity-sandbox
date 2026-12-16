@@ -4,6 +4,7 @@ import {
   CHALLENGE_CATALOG,
   CHALLENGE_ORDER,
   createScheduledChallenge,
+  getChallengePrivatePrepLabels,
 } from '../../../engine/challenges';
 import type {
   ActiveChallengeState,
@@ -213,7 +214,16 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   min={minAllowedYear}
                   max={2000}
                   value={targetYear}
-                  onChange={(e) => setTargetYear(Number(e.target.value) || minAllowedYear)}
+                  onChange={(e) => {
+                    const nextRaw = Number(e.target.value) || minAllowedYear;
+                    setTargetYear(nextRaw);
+                    const clampedT = Math.max(minAllowedYear, Math.floor(nextRaw));
+                    const nextAnn = Math.max(
+                      minAllowedYear,
+                      Math.min(clampedT, clampedT - selectedMeta.defaultAnnounceOffset)
+                    );
+                    setAnnounceYear(nextAnn);
+                  }}
                   className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-900"
                 />
               </label>
@@ -311,6 +321,11 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   const totalStances = st
                     ? Object.values(st.stanceCounts).reduce((a, b) => a + b, 0)
                     : 0;
+                  const prepLabels = getChallengePrivatePrepLabels(sc.type);
+                  const stanceLabels = STANCE_LABELS.map((item) =>
+                    item.key === 'hoard' ? { ...item, labelPt: prepLabels.stanceLabelPt } : item
+                  );
+                  const preImpact = st?.preImpactProgress ?? st?.collectiveProgress ?? 0;
 
                   return (
                     <div
@@ -348,13 +363,19 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                       {st && phase !== 'scheduled' && (
                         <div className="mt-2.5 space-y-2">
                           <div>
-                            <div className="mb-1 flex items-center justify-between text-[11px]">
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                               <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
                                 <Shield className="h-3 w-3 text-sky-400" />
-                                {meta.projectNamePt}: <strong>{st.collectiveProgress.toFixed(1).replace('.', ',')}%</strong>
+                                {meta.projectNamePt}:{' '}
+                                <strong>{st.collectiveProgress.toFixed(1).replace('.', ',')}%</strong>
+                                {(phase === 'active' || phase === 'resolved') && (
+                                  <span className="text-[10px] text-slate-500">
+                                    (pré-impacto: {preImpact.toFixed(1).replace('.', ',')}%)
+                                  </span>
+                                )}
                               </span>
                               <span className="text-[10px] text-slate-500">
-                                {st.privatePreparedCount} abrigos privados · {st.regimeStrategyPt}
+                                {st.privatePreparedCount} {prepLabels.countLabelPt} · {st.regimeStrategyPt}
                               </span>
                             </div>
                             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
@@ -372,7 +393,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                                 Comportamento dos Habitantes ({totalStances} jovens/adultos):
                               </div>
                               <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                                {STANCE_LABELS.map((item) => {
+                                {stanceLabels.map((item) => {
                                   const count = st.stanceCounts[item.key] ?? 0;
                                   const pct = (count / totalStances) * 100;
                                   if (pct <= 0) return null;
@@ -387,7 +408,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                                 })}
                               </div>
                               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-600 dark:text-slate-400">
-                                {STANCE_LABELS.map((item) => {
+                                {stanceLabels.map((item) => {
                                   const count = st.stanceCounts[item.key] ?? 0;
                                   return (
                                     <span key={item.key} className="tabular-nums">

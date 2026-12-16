@@ -26,6 +26,7 @@ import { getCityEnvironment } from './environments';
 import { processChallengesStep } from './challenges';
 import { aggregateEventEffects, processGlobalEvents } from './events';
 import {
+  GOVERNMENT_PRESETS,
   cloneEconomy,
   cloneGovernment,
   cloneReligiousPolicy,
@@ -52,23 +53,35 @@ import {
   gradeLabelForScore,
 } from './scoring';
 import type {
+  GovernmentPresetId,
   HappinessBreakdown,
   LineageReport,
   MonteCarloBandPoint,
   MonteCarloExtendedSummary,
   MonteCarloMetricSummary,
+  MonteCarloRegimeCount,
   MonteCarloResult,
+  MonteCarloSeedRunResult,
   PersonStaticMeta,
   ScenarioConfig,
   ScheduledChallenge,
   ScheduledEvent,
   ScorePillarKey,
   SimulationEvent,
+  SimulationEventType,
+  SimulationRunOptions,
   SimulationState,
   SimulationSummary,
   WorkerInitPayload,
   YearMetrics,
 } from './types';
+
+const LIGHT_MODE_EVENT_TYPES = new Set<SimulationEventType>([
+  'regime_change',
+  'election',
+  'global_event',
+  'civilization_end',
+]);
 
 function computeAdultIncomeGini(year: number, statePersons: SimulationState['persons']): number {
   const incomes = statePersons
@@ -97,7 +110,8 @@ const INITIAL_HAPPINESS_BREAKDOWN: HappinessBreakdown = {
  */
 export function createSimulation(
   rawData: RawHumanityData,
-  scenario: ScenarioConfig
+  scenario: ScenarioConfig,
+  options: SimulationRunOptions = {}
 ): SimulationState {
   const prng = new SeededPRNG(scenario.seed);
   const loaded = loadInitialCohort(rawData, prng);
@@ -193,7 +207,9 @@ export function createSimulation(
     activeChallenges: [],
   });
 
-  const initialSnapshots = captureYearSnapshots(0, loaded.persons, loaded.households);
+  const initialSnapshots = options.lightMode
+    ? null
+    : captureYearSnapshots(0, loaded.persons, loaded.households);
 
   const clonedScheduled = scenario.scheduledEvents.map((e) => ({ ...e }));
   const clonedChallenges = (scenario.challenges ?? []).map((c) => ({ ...c }));
@@ -226,7 +242,7 @@ export function createSimulation(
     nextHouseholdId: loaded.nextHouseholdId,
     civilizationEnded: loaded.persons.length === 0,
     endYear: loaded.persons.length === 0 ? 0 : null,
-    snapshotsByYear: { 0: initialSnapshots },
+    snapshotsByYear: initialSnapshots ? { 0: initialSnapshots } : {},
     events: [],
     metrics: [initialMetrics],
     prngState: prng.getState(),
@@ -237,10 +253,15 @@ export function createSimulation(
 /**
  * Advances the simulation by exactly 1 year following the fixed 16-step sequence of Section 4.
  */
-export function stepYear(state: SimulationState): SimulationState {
+export function stepYear(
+  state: SimulationState,
+  options: SimulationRunOptions = {}
+): SimulationState {
   if (state.civilizationEnded) {
     return state;
   }
+
+  const lightMode = Boolean(options.lightMode);
 
   const nextYear = state.year + 1;
   const prng = SeededPRNG.fromState(state.prngState);
@@ -447,7 +468,8 @@ export function stepYear(state: SimulationState): SimulationState {
       state.city,
       nextHhIdRef,
       yearLogs,
-      prng
+      prng,
+      state.activeEconomy.id
     );
   }
   state.nextHouseholdId = nextHhIdRef.value;
@@ -567,18 +589,30 @@ export function stepYear(state: SimulationState): SimulationState {
     activeRuler: state.activeRuler,
     politicalSpectrum,
     activeChallenges: state.activeChallenges,
-    prevSnapshots: state.snapshotsByYear[nextYear - 1],
+    prevSnapshots: lightMode ? undefined : state.snapshotsByYear[nextYear - 1],
   });
 
   state.metrics.push(metrics);
-  state.snapshotsByYear[nextYear] = captureYearSnapshots(
-    nextYear,
-    state.persons,
-    state.households,
-    challengeResult.personStances
-  );
+  if (lightMode) {
+    if (state.snapshotsByYear[nextYear - 1]) {
+      delete state.snapshotsByYear[nextYear - 1];
+    }
+  } else {
+    state.snapshotsByYear[nextYear] = captureYearSnapshots(
+      nextYear,
+      state.persons,
+      state.households,
+      challengeResult.personStances
+    );
+  }
   for (const ev of yearLogs) {
-    state.events.push(ev);
+    if (!lightMode || LIGHT_MODE_EVENT_TYPES.has(ev.type)) {
+      state.events.push(ev);
+    }
+  }
+
+  if (lightMode) {
+    state.persons = state.persons.filter((p) => p.alive);
   }
 
   return state;
@@ -587,13 +621,14 @@ export function stepYear(state: SimulationState): SimulationState {
 export function runSimulation(
   rawData: RawHumanityData,
   scenario: ScenarioConfig,
-  years?: number
+  years?: number,
+  options: SimulationRunOptions = {}
 ): SimulationState {
-  const state = createSimulation(rawData, scenario);
+  const state = createSimulation(rawData, scenario, options);
   const targetYears = years ?? scenario.durationYears;
   for (let i = 0; i < targetYears; i++) {
     if (state.civilizationEnded) break;
-    stepYear(state);
+    stepYear(state, options);
   }
   return state;
 }
@@ -759,28 +794,41 @@ function summarizeNumbers(values: readonly number[], decimals = 3): MonteCarloMe
 }
 
 /**
- * Runs N independent seeded simulations and computes p10 / p50 / mean / p90 confidence bands
- * alongside full final-year distributions and composite 0-10 overall scores.
+ * Executes a single Monte Carlo seed in lightweight mode (no snapshots, pruned dead persons, macro events only).
  */
-export function runMonteCarlo(
+export function runMonteCarloSeed(
   rawData: RawHumanityData,
   scenario: ScenarioConfig,
-  runs = 10,
+  seed: number,
+  seedIndex: number,
   years?: number
-): MonteCarloResult {
-  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
+): MonteCarloSeedRunResult {
   const targetYears = years ?? scenario.durationYears;
-  const seeds: number[] = [];
-  const allMetrics: YearMetrics[][] = [];
-  const allEvents: SimulationEvent[][] = [];
+  const sim = runSimulation(rawData, { ...scenario, seed }, targetYears, { lightMode: true });
+  return {
+    seedIndex,
+    seed,
+    metrics: sim.metrics,
+    events: sim.events,
+    finalGovernmentId: sim.activeGovernment.id,
+    finalGovernmentNamePt: sim.activeGovernment.namePt,
+  };
+}
 
-  for (let i = 0; i < safeRuns; i++) {
-    const seed = (scenario.seed + i * 7919) >>> 0;
-    seeds.push(seed);
-    const sim = runSimulation(rawData, { ...scenario, seed }, targetYears);
-    allMetrics.push(sim.metrics);
-    allEvents.push(sim.events);
-  }
+/**
+ * Aggregates N independent Monte Carlo seed runs into p10 / p50 / mean / p90 confidence bands,
+ * final-year distributions, regime distribution, and composite 0-10 overall scores.
+ */
+export function aggregateMonteCarloRuns(
+  scenario: ScenarioConfig,
+  targetYears: number,
+  seedRuns: readonly MonteCarloSeedRunResult[]
+): MonteCarloResult {
+  const ordered = [...seedRuns].sort((a, b) => a.seedIndex - b.seedIndex);
+  const safeRuns = ordered.length;
+  const seeds = ordered.map((r) => r.seed);
+  const allMetrics = ordered.map((r) => r.metrics);
+  const allEvents = ordered.map((r) => r.events);
 
   const maxLen = Math.max(...allMetrics.map((m) => m.length));
   const finalMetrics = allMetrics.map((m) => m[m.length - 1]!);
@@ -812,8 +860,10 @@ export function runMonteCarlo(
   let totalRegimeChanges = 0;
   let totalElections = 0;
   let totalGlobalEvents = 0;
+  const regimeMap = new Map<GovernmentPresetId, { namePt: string; count: number }>();
 
   for (let i = 0; i < safeRuns; i++) {
+    const run = ordered[i]!;
     const last = finalMetrics[i]!;
     if (last.population > 0) survivingRuns++;
     const evs = allEvents[i]!;
@@ -822,7 +872,25 @@ export function runMonteCarlo(
     totalRegimeChanges += regChanges;
     totalElections += evs.filter((e) => e.type === 'election').length;
     totalGlobalEvents += evs.filter((e) => e.type === 'global_event').length;
+
+    const govId = run.finalGovernmentId ?? last.governmentId;
+    const govNamePt =
+      run.finalGovernmentNamePt || GOVERNMENT_PRESETS[govId]?.namePt || govId;
+    const entry = regimeMap.get(govId);
+    if (entry) entry.count += 1;
+    else regimeMap.set(govId, { namePt: govNamePt, count: 1 });
   }
+
+  const finalRegimes: MonteCarloRegimeCount[] = [...regimeMap.entries()]
+    .map(([governmentId, info]) => ({
+      governmentId,
+      namePt: info.namePt,
+      count: info.count,
+      sharePct: Number(((info.count / Math.max(1, safeRuns)) * 100).toFixed(1)),
+    }))
+    .sort((a, b) =>
+      b.count !== a.count ? b.count - a.count : a.namePt.localeCompare(b.namePt, 'pt-BR')
+    );
 
   const envPreset = getCityEnvironment(scenario.environmentId);
 
@@ -848,11 +916,12 @@ export function runMonteCarlo(
       overallScore: overallSummary,
       gradeLabelPt: gradeLabelForScore(overallSummary.mean),
       pillars: pillarsSummary,
-      survivalRate: Number((survivingRuns / safeRuns).toFixed(3)),
-      regimeStabilityRate: Number((stableRegimeRuns / safeRuns).toFixed(3)),
-      avgRegimeChanges: Number((totalRegimeChanges / safeRuns).toFixed(2)),
-      avgElections: Number((totalElections / safeRuns).toFixed(2)),
-      avgGlobalEvents: Number((totalGlobalEvents / safeRuns).toFixed(2)),
+      survivalRate: Number((survivingRuns / Math.max(1, safeRuns)).toFixed(3)),
+      regimeStabilityRate: Number((stableRegimeRuns / Math.max(1, safeRuns)).toFixed(3)),
+      avgRegimeChanges: Number((totalRegimeChanges / Math.max(1, safeRuns)).toFixed(2)),
+      avgElections: Number((totalElections / Math.max(1, safeRuns)).toFixed(2)),
+      avgGlobalEvents: Number((totalGlobalEvents / Math.max(1, safeRuns)).toFixed(2)),
+      finalRegimes,
       finalStats: {
         population: summarizeNumbers(finalMetrics.map((m) => m.population), 1),
         gdpPerCapita: summarizeNumbers(finalMetrics.map((m) => m.gdpPerCapita), 0),
@@ -872,6 +941,28 @@ export function runMonteCarlo(
       },
     },
   };
+}
+
+/**
+ * Runs N independent seeded simulations and computes p10 / p50 / mean / p90 confidence bands
+ * alongside full final-year distributions and composite 0-10 overall scores.
+ */
+export function runMonteCarlo(
+  rawData: RawHumanityData,
+  scenario: ScenarioConfig,
+  runs = 10,
+  years?: number
+): MonteCarloResult {
+  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
+  const targetYears = years ?? scenario.durationYears;
+  const seedRuns: MonteCarloSeedRunResult[] = [];
+
+  for (let i = 0; i < safeRuns; i++) {
+    const seed = (scenario.seed + i * 7919) >>> 0;
+    seedRuns.push(runMonteCarloSeed(rawData, scenario, seed, i, targetYears));
+  }
+
+  return aggregateMonteCarloRuns(scenario, targetYears, seedRuns);
 }
 
 export function buildWorkerInitPayload(state: SimulationState): WorkerInitPayload {

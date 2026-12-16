@@ -1,5 +1,5 @@
-import { Dices, FileText, Play } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { AlertTriangle, Dices, FileText, Loader2, Play, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -11,7 +11,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { MonteCarloBandPoint, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
+import type {
+  MonteCarloBandPoint,
+  MonteCarloProgress,
+  MonteCarloResult,
+  ScenarioConfig,
+} from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
@@ -25,8 +30,23 @@ interface MonteCarloViewProps {
   onRunMonteCarlo: (
     scenario: ScenarioConfig,
     runs: number,
-    years: number
+    years: number,
+    options?: {
+      signal?: AbortSignal;
+      onProgress?: (progress: MonteCarloProgress) => void;
+    }
   ) => Promise<MonteCarloResult>;
+}
+
+function formatDuration(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  const totalSec = safeMs / 1000;
+  if (totalSec < 60) {
+    return `${totalSec.toFixed(1).replace('.', ',')}s`;
+  }
+  const mins = Math.floor(totalSec / 60);
+  const secs = Math.round(totalSec % 60);
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
 export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
@@ -41,14 +61,47 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
   const [yearsDraft, setYearsDraft] = useState(() => String(currentScenario.durationYears || 100));
   const [baseSeed, setBaseSeed] = useState(currentScenario.seed);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<MonteCarloProgress | null>(null);
+  const [liveElapsedMs, setLiveElapsedMs] = useState(0);
+  const [cancelledMessage, setCancelledMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<MonteCarloResult | null>(null);
   const [lastRunScenario, setLastRunScenario] = useState<ScenarioConfig>(currentScenario);
   const [reportOpen, setReportOpen] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const runStartRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setInterval(() => {
+      if (runStartRef.current > 0) {
+        setLiveElapsedMs(performance.now() - runStartRef.current);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [loading]);
+
+  const handleCancel = () => {
+    abortControllerRef.current?.abort();
+  };
 
   const handleRun = async () => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    runStartRef.current = performance.now();
+
     setLoading(true);
     setError(null);
+    setCancelledMessage(null);
+    setLiveElapsedMs(0);
+    setProgress({ completedRuns: 0, totalRuns: runs, elapsedMs: 0 });
     try {
       const parsedYears = Number(yearsDraft.trim());
       const effectiveYears =
@@ -67,15 +120,38 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
         seed: baseSeed,
         durationYears: effectiveYears,
       };
-      const res = await onRunMonteCarlo(target, runs, effectiveYears);
+      const res = await onRunMonteCarlo(target, runs, effectiveYears, {
+        signal: controller.signal,
+        onProgress: (p) => {
+          setProgress(p);
+          setLiveElapsedMs(p.elapsedMs);
+        },
+      });
       setLastRunScenario(target);
       setResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (err instanceof Error && err.name === 'AbortError') {
+        setCancelledMessage('Execução Monte Carlo cancelada.');
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
   };
+
+  const completedRuns = progress?.completedRuns ?? 0;
+  const totalRuns = progress?.totalRuns ?? runs;
+  const progressPct = totalRuns > 0 ? Math.round((completedRuns / totalRuns) * 100) : 0;
+  const elapsedMs = Math.max(liveElapsedMs, progress?.elapsedMs ?? 0);
+  const estimatedRemainingMs =
+    completedRuns > 0 && completedRuns < totalRuns
+      ? (elapsedMs / completedRuns) * (totalRuns - completedRuns)
+      : null;
+  const isLargeBatch = runs * years >= 40000;
 
   const finalScore = result?.series.overallScore[result.series.overallScore.length - 1] ?? null;
   const finalPop = result?.series.population[result.series.population.length - 1] ?? null;
@@ -107,9 +183,10 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
             <select
               id="mc-scenario-select"
               aria-label="Selecionar cenário para simulação Monte Carlo"
+              disabled={loading}
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
               {SCENARIO_CATEGORY_ORDER.map((cat) => {
@@ -135,9 +212,10 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
               Execuções (N)
             </span>
             <select
+              disabled={loading}
               value={runs}
               onChange={(e) => setRuns(Number(e.target.value))}
-              className="rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
             >
               {[10, 20, 30, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -155,6 +233,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
               type="number"
               min={1}
               max={1000}
+              disabled={loading}
               value={yearsDraft}
               onChange={(e) => {
                 const raw = e.target.value;
@@ -173,7 +252,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
                 setYears(clamped);
                 setYearsDraft(String(clamped));
               }}
-              className="w-24 rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-24 rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
             />
           </label>
 
@@ -184,9 +263,10 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
             <input
               type="number"
               min={1}
+              disabled={loading}
               value={baseSeed}
               onChange={(e) => setBaseSeed(Math.max(1, Number(e.target.value) || 1))}
-              className="w-20 rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-20 rounded border border-slate-300 bg-slate-50 px-2 py-1.5 tabular-nums disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
             />
           </label>
         </div>
@@ -198,8 +278,12 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
             onClick={() => void handleRun()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white shadow-sm hover:bg-sky-500 disabled:opacity-50"
           >
-            <Play className="h-3.5 w-3.5" />
-            {loading ? `Rodar (${runs})` : 'Rodar Monte Carlo'}
+            {loading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3.5 w-3.5" />
+            )}
+            {loading ? `Executando (${completedRuns}/${totalRuns})...` : 'Rodar Monte Carlo'}
           </button>
 
           <button
@@ -214,8 +298,77 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
         </div>
       </div>
 
+      {isLargeBatch && !loading && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Lote extenso ({runs} sementes × {years} anos): a execução será distribuída em workers paralelos, mas pode levar alguns minutos conforme o número de núcleos da CPU.
+          </span>
+        </div>
+      )}
+
       {error && (
-        <div className="rounded-lg bg-rose-600/20 px-3 py-2 text-rose-300">{error}</div>
+        <div className="rounded-lg bg-rose-600/20 px-3 py-2 text-rose-700 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {cancelledMessage && !loading && (
+        <div className="rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+          {cancelledMessage}
+        </div>
+      )}
+
+      {loading && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-sky-500/35 bg-white p-4 shadow-sm dark:border-sky-500/30 dark:bg-slate-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Loader2 className="h-4 w-4 animate-spin text-sky-500" />
+              <div>
+                <div className="font-bold text-slate-900 dark:text-white">
+                  Simulando lote Monte Carlo em paralelo...
+                </div>
+                <div className="mt-0.5 tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
+                  Semente {completedRuns} de {totalRuns} · {progressPct}%
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="text-right tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <div>
+                  Decorrido: <strong>{formatDuration(elapsedMs)}</strong>
+                </div>
+                <div>
+                  {estimatedRemainingMs !== null
+                    ? `Restante est.: ~${formatDuration(estimatedRemainingMs)}`
+                    : 'Estimativa após a 1ª semente...'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancelar
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div
+              className={`h-full rounded-full bg-sky-500 transition-all duration-300 ${
+                completedRuns === 0 ? 'animate-pulse' : ''
+              }`}
+              style={{ width: `${Math.max(completedRuns === 0 ? 4 : progressPct, 0)}%` }}
+            />
+          </div>
+        </div>
       )}
 
       {!result && !loading && (
@@ -232,7 +385,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
             {finalScore && (
               <div className="rounded-xl border border-indigo-500/35 bg-gradient-to-br from-indigo-500/10 to-sky-500/10 p-3 tabular-nums">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">
-                  Score Geral (0–10)
+                  Score Composto (0–10)
                 </div>
                 <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">
                   Média: {result.summary.overallScore.mean.toFixed(2)}/10
@@ -280,7 +433,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
 
           {/* Band Charts */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <BandChart title="Score Geral Composto (0–10)" points={result.series.overallScore} mainColor={mainColor} medianColor={medianColor} domain={[0, 10]} />
+            <BandChart title="Score Anual por Ano (0–10)" points={result.series.overallScore} mainColor={mainColor} medianColor={medianColor} domain={[0, 10]} />
             <BandChart title="População (Média + p10–p90)" points={result.series.population} mainColor={mainColor} medianColor={medianColor} />
             <BandChart title="PIB per capita (US$)" points={result.series.gdpPerCapita} mainColor={mainColor} medianColor={medianColor} />
             <BandChart title="Gini de Renda" points={result.series.incomeGini} mainColor={mainColor} medianColor={medianColor} domain={[0, 1]} />

@@ -6,6 +6,7 @@ import {
 } from '../../engine/scoring';
 import type {
   MonteCarloMetricSummary,
+  MonteCarloRegimeCount,
   MonteCarloResult,
   ScenarioConfig,
   ScenarioScoreResult,
@@ -437,6 +438,7 @@ export interface MonteCarloFullReport {
   avgRegimeChanges: number;
   avgElections: number;
   avgGlobalEvents: number;
+  finalRegimes: MonteCarloRegimeCount[];
   pillars: MonteCarloPillarRow[];
   distributionRows: MonteCarloDistRow[];
   milestones: Array<{
@@ -454,7 +456,8 @@ function makeDistRow(
   label: string,
   s: MonteCarloMetricSummary,
   fmt: (v: number) => string,
-  stdDecimals = 2
+  stdDecimals = 2,
+  fmtStd?: (v: number) => string
 ): MonteCarloDistRow {
   return {
     label,
@@ -464,7 +467,7 @@ function makeDistRow(
     mean: fmt(s.mean),
     p90: fmt(s.p90),
     max: fmt(s.max),
-    stdDev: formatNum(s.stdDev, stdDecimals),
+    stdDev: fmtStd ? fmtStd(s.stdDev) : formatNum(s.stdDev, stdDecimals),
   };
 }
 
@@ -490,9 +493,9 @@ export function buildMonteCarloReport(
   });
 
   const distributionRows: MonteCarloDistRow[] = [
-    makeDistRow('Score Geral (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
+    makeDistRow('Score Composto (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
     makeDistRow('População (hab)', fs.population, (v) => `${Math.round(v)}`, 1),
-    makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsd(v), 0),
+    makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsd(v), 0, (v) => formatUsd(v)),
     makeDistRow('Gini de Renda', fs.incomeGini, (v) => formatNum(v, 3), 3),
     makeDistRow('Gini Patrimonial', fs.wealthGini, (v) => formatNum(v, 3), 3),
     makeDistRow('Felicidade Média', fs.avgHappiness, (v) => `${formatNum(v, 1)} pts`, 1),
@@ -550,6 +553,7 @@ export function buildMonteCarloReport(
     avgRegimeChanges: sum.avgRegimeChanges,
     avgElections: sum.avgElections,
     avgGlobalEvents: sum.avgGlobalEvents,
+    finalRegimes: sum.finalRegimes ?? [],
     pillars,
     distributionRows,
     milestones,
@@ -566,18 +570,24 @@ export function generateTemplateMonteCarloSummary(report: MonteCarloFullReport):
   const gdpRow = findRow('PIB per capita');
   const giniRow = findRow('Gini de Renda');
 
-  const s1 = `Nas ${report.runs} simulações independentes de Monte Carlo ao longo de ${report.years} anos para "${report.scenarioNamePt}" (${report.environmentNamePt}), o Score Geral alcançou média de ${formatNum(sc.mean, 2)}/10 (${report.gradeLabelPt}), mediana de ${formatNum(sc.p50, 2)} e faixa p10–p90 entre ${formatNum(sc.p10, 2)} e ${formatNum(sc.p90, 2)} (desvio padrão de ${formatNum(sc.stdDev, 2)}).`;
+  const s1 = `Nas ${report.runs} simulações independentes de Monte Carlo ao longo de ${report.years} anos para "${report.scenarioNamePt}" (${report.environmentNamePt}), o Score Geral Composto alcançou média de ${formatNum(sc.mean, 2)}/10 (${report.gradeLabelPt}), mediana de ${formatNum(sc.p50, 2)} e faixa p10–p90 entre ${formatNum(sc.p10, 2)} e ${formatNum(sc.p90, 2)} (desvio padrão de ${formatNum(sc.stdDev, 2)}).`;
   const s2 = `A taxa de sobrevivência civilizatória até o Ano ${report.years} foi de ${formatNum(report.survivalPct, 1)}%, enquanto ${formatNum(report.regimeStabilityPct, 1)}% das execuções atravessaram todo o horizonte sem rupturas institucionais (média de ${formatNum(report.avgRegimeChanges, 2)} ${pluralPt(report.avgRegimeChanges, 'mudança de regime', 'mudanças de regime')} e ${formatNum(report.avgGlobalEvents, 1)} eventos globais por semente).`;
+  const sRegimes =
+    report.finalRegimes.length > 1
+      ? `Ao final do Ano ${report.years}, os regimes finais distribuíram-se em: ${report.finalRegimes.map((r) => `${r.namePt} (${r.count}/${report.runs}, ${formatNum(r.sharePct, 1)}%)`).join(', ')}.`
+      : report.finalRegimes.length === 1
+        ? `Ao final do Ano ${report.years}, todas as ${report.runs} sementes encerraram sob ${report.finalRegimes[0]!.namePt}.`
+        : '';
   const s3 =
     strongest && weakest
       ? `Nos 6 pilares avaliados, o melhor desempenho médio veio de "${strongest.labelPt}" (${formatNum(strongest.mean, 2)}/10), enquanto o principal gargalo ficou em "${weakest.labelPt}" (${formatNum(weakest.mean, 2)}/10).`
       : '';
   const s4 =
     popRow && gdpRow && giniRow
-      ? `No Ano ${report.years}, a mediana populacional atingiu ${popRow.p50} habitantes (p10–p90: ${popRow.p10} a ${popRow.p90}), o PIB per capita teve mediana de ${gdpRow.p50} (faixa ${gdpRow.p10} a ${gdpRow.p90}) e o Gini de renda concentrou-se em ${giniRow.p50} (DP ${giniRow.stdDev}).`
+      ? `No Ano ${report.years}, a mediana populacional atingiu ${popRow.p50} habitantes (p10–p90: ${popRow.p10} a ${popRow.p90}), o PIB per capita teve mediana de ${gdpRow.p50} (faixa ${gdpRow.p10} a ${gdpRow.p90}; DP ${gdpRow.stdDev}) e o Gini de renda concentrou-se em ${giniRow.p50} (DP ${giniRow.stdDev}).`
       : '';
 
-  return [s1, s2, s3, s4].filter(Boolean).join(' ');
+  return [s1, s2, sRegimes, s3, s4].filter(Boolean).join(' ');
 }
 
 export function formatMonteCarloReportAsMarkdown(
@@ -612,6 +622,9 @@ export function formatMonteCarloReportAsMarkdown(
   }
   lines.push('');
   lines.push(`## Distribuição no Ano ${report.years}`);
+  lines.push(
+    `_Nota: **Score Composto (0–10)** considera o estado final, a trajetória média e penalidades por rupturas de regime (\`computeScenarioScore\`); os Marcos Temporais abaixo reportam o **Score Anual (p50)** (\`computeSnapshotScore\`)._`
+  );
   lines.push('| Indicador | Mín | p10 | p50 (Mediana) | Média | p90 | Máx | DP |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
   for (const r of report.distributionRows) {
@@ -620,9 +633,20 @@ export function formatMonteCarloReportAsMarkdown(
     );
   }
   lines.push('');
+  if (report.finalRegimes.length > 0) {
+    lines.push(`## Distribuição de Regimes Finais (Ano ${report.years})`);
+    lines.push('| Regime Final | Sementes | Participação |');
+    lines.push('|---|---:|---:|');
+    for (const reg of report.finalRegimes) {
+      lines.push(
+        `| ${reg.namePt} | ${reg.count}/${report.runs} | ${formatNum(reg.sharePct, 1)}% |`
+      );
+    }
+    lines.push('');
+  }
   if (report.milestones.length > 0) {
-    lines.push('## Marcos Temporais (Mediana p50)');
-    lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Score (p50) | Faixa Score p10–p90 |');
+    lines.push('## Marcos Temporais — Score Anual (Mediana p50)');
+    lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Score Anual (p50) | Faixa Anual p10–p90 |');
     lines.push('|---:|---:|---:|---:|---:|---:|---:|');
     for (const m of report.milestones) {
       lines.push(

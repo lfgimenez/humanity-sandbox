@@ -6,8 +6,10 @@ import type { RawHumanityData } from '../src/data/rawTypes';
 import {
   CHALLENGE_ORDER,
   createScheduledChallenge,
+  getChallengePrivatePrepLabels,
+  processChallengesStep,
 } from '../src/engine/challenges';
-import { exportSimulationJSON, runSimulation } from '../src/engine/simulation';
+import { createSimulation, exportSimulationJSON, runSimulation } from '../src/engine/simulation';
 import { createWorkerHandler } from '../src/engine/simulation.worker';
 import {
   BASELINE_SCENARIO,
@@ -182,5 +184,61 @@ describe('Society Challenges & Citizen Behavior System', () => {
     if (removed.ok && removed.type === 'CHALLENGES_UPDATED') {
       expect(removed.scheduledChallenges).toHaveLength(0);
     }
+  });
+
+  it('tracks preImpactProgress separately, prevents city_wall auto-aversion without mobilization/protest, damps long warnings, and uses contextual labels', () => {
+    const blackout = createScheduledChallenge('tech_blackout', {
+      announceYear: 5,
+      targetYear: 12,
+      durationYears: 8,
+    });
+    const sim = runSimulation(
+      cohortData,
+      createScenario({ ...BASELINE_SCENARIO, seed: 42, durationYears: 22, challenges: [blackout] }),
+      22
+    );
+    const chAtImpact = sim.metrics[12]!.activeChallenges[0]!;
+    const chAtEnd = sim.metrics[22]!.activeChallenges[0]!;
+    expect(chAtImpact.preImpactProgress).toBeGreaterThan(0);
+    expect(chAtEnd.preImpactProgress).toBe(chAtImpact.preImpactProgress);
+    expect(chAtEnd.collectiveProgress).toBeGreaterThan(chAtEnd.preImpactProgress);
+
+    // city_wall must NOT gain automatic progress or be averted when mobilize + protest === 0%
+    const wallSim = createSimulation(cohortData, BASELINE_SCENARIO);
+    for (const p of wallSim.persons) {
+      p.values.collectivism = -0.9;
+      p.values.authority = 0.9;
+      p.values.pragmatism = 0.9;
+      p.stress = 0;
+    }
+    const wallChallenge = createScheduledChallenge('city_wall', {
+      id: 'wall-passive',
+      announceYear: 1,
+      targetYear: 1,
+      durationYears: 5,
+    });
+    const wallRes = processChallengesStep({
+      year: 1,
+      scheduledChallenges: [wallChallenge],
+      previousActive: [],
+      city: wallSim.city,
+      persons: wallSim.persons,
+      gov: wallSim.activeGovernment,
+      legitimacy: 0.95,
+      logs: [],
+    });
+    const wallState = wallRes.activeChallenges[0]!;
+    expect(wallState.stanceCounts.mobilize).toBe(0);
+    expect(wallState.stanceCounts.protest).toBe(0);
+    expect(wallState.collectiveProgress).toBe(0);
+    expect(wallState.outcome).not.toBe('averted');
+
+    // Contextual labels do not show "abrigos privados" for non-physical challenges
+    expect(getChallengePrivatePrepLabels('meteor_impact').countLabelPt).toContain('abrigo');
+    expect(getChallengePrivatePrepLabels('solar_winter').countLabelPt).toContain('abrigo');
+    expect(getChallengePrivatePrepLabels('city_wall').countLabelPt).not.toContain('abrigo');
+    expect(getChallengePrivatePrepLabels('money_rain').countLabelPt).not.toContain('abrigo');
+    expect(getChallengePrivatePrepLabels('tech_blackout').countLabelPt).not.toContain('abrigo');
+    expect(getChallengePrivatePrepLabels('longevity_boom').countLabelPt).not.toContain('abrigo');
   });
 });

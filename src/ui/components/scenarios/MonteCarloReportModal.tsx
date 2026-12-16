@@ -157,7 +157,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60 md:grid-cols-4">
                 <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 md:col-span-2">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                    Score Geral Probabilístico (0–10)
+                    Score Geral Composto (0–10)
                   </div>
                   <div className="mt-1 flex items-baseline gap-2 tabular-nums">
                     <span className="text-3xl font-extrabold text-slate-900 dark:text-white">
@@ -326,11 +326,45 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 </div>
               </div>
 
+              {/* Final Regimes Distribution */}
+              {report.finalRegimes.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Distribuição de Regimes Finais (Ano {report.years})
+                    </h4>
+                    <span className="text-[10px] text-slate-500">
+                      Estabilidade sem ruptura: {formatNum(report.regimeStabilityPct, 1)}%
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 tabular-nums">
+                    {report.finalRegimes.map((reg) => (
+                      <div
+                        key={reg.governmentId}
+                        className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {reg.namePt}
+                        </span>
+                        <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-bold text-sky-700 dark:text-sky-300">
+                          {reg.count}/{report.runs} ({formatNum(reg.sharePct, 1)}%)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Full Final-Year Distribution Table */}
               <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Distribuição Completa no Ano {report.years} ({report.runs} sementes)
-                </h4>
+                <div className="mb-2">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Distribuição Completa no Ano {report.years} ({report.runs} sementes)
+                  </h4>
+                  <p className="mt-0.5 text-[10px] text-slate-500">
+                    O Score Composto pondera o estado final, a trajetória histórica e penalidades por rupturas de regime.
+                  </p>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left tabular-nums text-[11px]">
                     <thead>
@@ -362,6 +396,60 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                   </table>
                 </div>
               </div>
+
+              {/* Temporal Milestones Table (Annual Snapshot Score) */}
+              {report.milestones.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                  <div className="mb-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Marcos Temporais — Score Anual (Mediana p50)
+                    </h4>
+                    <p className="mt-0.5 text-[10px] text-slate-500">
+                      Exibe o Score Anual instantâneo de cada marco temporal (sem média acumulada de trajetória nem penalidade global).
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left tabular-nums text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+                          <th className="py-1.5 text-right font-medium">Ano</th>
+                          <th className="py-1.5 text-right font-medium">Pop. (p50)</th>
+                          <th className="py-1.5 text-right font-medium">PIB/cap (p50)</th>
+                          <th className="py-1.5 text-right font-medium">Gini (p50)</th>
+                          <th className="py-1.5 text-right font-medium">Felic. (p50)</th>
+                          <th className="py-1.5 text-right font-medium">Score Anual (p50)</th>
+                          <th className="py-1.5 text-right font-medium">Faixa Anual p10–p90</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.milestones.map((m) => (
+                          <tr key={m.year} className="border-b border-slate-100 last:border-0 dark:border-slate-900">
+                            <td className="py-1.5 text-right font-semibold text-slate-800 dark:text-slate-200">
+                              {m.year}
+                            </td>
+                            <td className="py-1.5 text-right text-slate-600 dark:text-slate-300">
+                              {m.popMedian}
+                            </td>
+                            <td className="py-1.5 text-right text-slate-600 dark:text-slate-300">
+                              {m.gdpMedian}
+                            </td>
+                            <td className="py-1.5 text-right text-slate-600 dark:text-slate-300">
+                              {m.giniMedian}
+                            </td>
+                            <td className="py-1.5 text-right text-slate-600 dark:text-slate-300">
+                              {m.hapMedian}
+                            </td>
+                            <td className="py-1.5 text-right font-bold text-amber-600 dark:text-amber-400">
+                              {m.scoreMedian}
+                            </td>
+                            <td className="py-1.5 text-right text-slate-500">{m.scoreBand}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </>
           )}
 

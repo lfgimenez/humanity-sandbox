@@ -141,9 +141,11 @@ export function computeTotalFertilityRate(
       city.districts.agricultural.housingCapacity
   );
   const activeHouseholds = Math.max(1, households.filter((h) => h.memberIds.length > 0).length);
+  const baseSpatialPopCap = 100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap * 1.4;
   const housingRatio = Math.max(
     activeHouseholds / totalHousingCap,
-    livingPersons.length / Math.max(1, totalHousingCap * 2.8)
+    livingPersons.length / Math.max(1, totalHousingCap * 2.8),
+    livingPersons.length / Math.max(1, baseSpatialPopCap)
   );
 
   const avgFactor =
@@ -365,7 +367,7 @@ export function computeYearMetrics(params: {
   };
 
   const wealths: number[] = [];
-  const livingCostIndex = computeLivingCostIndex(city.technology, city.priceIndex);
+  const livingCostIndex = computeLivingCostIndex(city.technology, city.priceIndex, econId);
   const adultIncomes: number[] = [];
   for (const p of living) {
     if (year - p.birthYear >= 18) adultIncomes.push(Math.max(0, p.annualIncome));

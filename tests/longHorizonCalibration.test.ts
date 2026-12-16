@@ -643,4 +643,78 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     expect(rightPop.ext + rightPop.mod + rightPop.mid).toBeGreaterThan(0);
     expect(comm.pop).toBeGreaterThan(0);
   }, 90000);
+
+  it('validates Pacote #4: biome soil cap, green stationary safeguard, education/secular balance & urban density over 200y/1000y', () => {
+    const ecoArid200 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, seed: 42, durationYears: 200 }),
+      200
+    );
+    const ecoBal200 = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.eco_democracy_arid!,
+        id: 'eco_bal_200',
+        environmentId: 'balanced',
+        seed: 42,
+        durationYears: 200,
+      }),
+      200
+    );
+    const ecoAridMarket200 = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.eco_democracy_arid!,
+        id: 'eco_arid_mkt_200',
+        economy: ECONOMY_PRESETS.free_market,
+        seed: 42,
+        durationYears: 200,
+      }),
+      200
+    );
+
+    const mAridGreen = ecoArid200.metrics[200]!;
+    const mBalGreen = ecoBal200.metrics[200]!;
+    const mAridMkt = ecoAridMarket200.metrics[200]!;
+
+    // Test A: biome soil cap & arid mitigation without turning desert into 91-99% paradise
+    expect(mAridGreen.soilFertility).toBeLessThanOrEqual(0.95);
+    expect(mAridGreen.environmentHealth).toBeGreaterThanOrEqual(74);
+    expect(mAridGreen.environmentHealth).toBeLessThanOrEqual(86);
+    expect(mAridGreen.environmentHealth).toBeLessThan(mBalGreen.environmentHealth);
+
+    // Test B: stationary green economy has lower GDP, lower stress, and higher envHealth than free_market
+    expect(mAridGreen.gdpPerCapita).toBeLessThan(mAridMkt.gdpPerCapita);
+    expect(mAridGreen.avgStress).toBeLessThan(mAridMkt.avgStress);
+    expect(mAridGreen.environmentHealth).toBeGreaterThan(mAridMkt.environmentHealth);
+
+    // Test C: higher education advances beyond 2.59 and secular share remains balanced
+    expect(mAridGreen.avgEducation).toBeGreaterThan(2.65);
+
+    // 1000-year regression check for Eco-Democracy and Right Populism
+    const eco1000 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, seed: 42, durationYears: 1000 }),
+      1000,
+      { lightMode: true }
+    );
+    const mEco1000 = eco1000.metrics[1000]!;
+    const ecoSecShare1000 =
+      mEco1000.religionCounts['sem religião'] / Math.max(1, mEco1000.population);
+    expect(mEco1000.population).toBeGreaterThan(0);
+    expect(ecoSecShare1000).toBeGreaterThan(0.35);
+    expect(ecoSecShare1000).toBeLessThan(0.75);
+    expect(mEco1000.povertyCounts.extreme).toBe(0);
+
+    const rightPopLight1000 = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 1000 }),
+      1000,
+      { lightMode: true }
+    );
+    const mRp1000 = rightPopLight1000.metrics[1000]!;
+    expect(mRp1000.population).toBeGreaterThan(1500);
+    expect(mRp1000.population).toBeLessThan(3500);
+    expect(mRp1000.homelessCount / Math.max(1, mRp1000.population)).toBeLessThan(0.05);
+  }, 120000);
 });

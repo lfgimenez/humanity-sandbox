@@ -1,6 +1,11 @@
+import { getChallengePrivatePrepLabels } from '../../engine/challenges';
 import { computeLivingCostIndex } from '../../engine/config';
 import { CITY_ENVIRONMENTS } from '../../engine/environments';
-import { computeScenarioScore, computeSmoothedInfantMortalityRate } from '../../engine/scoring';
+import {
+  computeScenarioScore,
+  computeSmoothedInfantMortalityRate,
+  computeSnapshotScore,
+} from '../../engine/scoring';
 import type {
   ActiveChallengeState,
   CityState,
@@ -102,7 +107,46 @@ export interface ScenarioFullReport {
   }>;
   opinionLeaders: OpinionLeaderSummary[];
   challengesSummary: ActiveChallengeState[];
+  trajectoryCheckpoints: Array<{
+    year: number;
+    pop: number;
+    gdpPerCapita: string;
+    gini: string;
+    happiness: string;
+    envHealth: string;
+    annualScore: string;
+  }>;
   timelineMilestones: Array<{ year: number; categoryPt: string; descriptionPt: string }>;
+}
+
+function computeAdaptiveReportInfantMortalityRate(metrics: YearMetrics[]): number {
+  if (metrics.length === 0) return 0;
+  const lastIdx = metrics.length - 1;
+  if (metrics.length < 5) return metrics[lastIdx]!.infantMortalityRate;
+
+  const countBirthsInWindow = (windowYears: number) => {
+    const start = Math.max(1, metrics.length - windowYears);
+    let b = 0;
+    let d = 0;
+    for (let i = start; i <= lastIdx; i++) {
+      b += metrics[i]!.births;
+      d += metrics[i]!.infantDeaths;
+    }
+    return { births: b, deaths: d };
+  };
+
+  const w10 = countBirthsInWindow(10);
+  if (w10.births >= 80) {
+    return computeSmoothedInfantMortalityRate(metrics, lastIdx, 10);
+  }
+  const w25 = countBirthsInWindow(25);
+  if (w25.births >= 40 || metrics.length <= 25) {
+    return computeSmoothedInfantMortalityRate(metrics, lastIdx, 25);
+  }
+  const wFull = countBirthsInWindow(metrics.length);
+  return wFull.births > 0
+    ? Number(((wFull.deaths / wFull.births) * 1000).toFixed(2))
+    : metrics[lastIdx]!.infantMortalityRate;
 }
 
 const RELIGION_LABELS: Record<Religion, string> = {
@@ -174,6 +218,7 @@ function makeUsdRow(
         ? 'positive'
         : 'negative';
   }
+
   return {
     label,
     startValue: formatUsd(startNum),
@@ -271,9 +316,7 @@ export function buildScenarioFullReport(params: {
     makeRow(
       'Mortalidade infantil',
       first.infantMortalityRate,
-      metrics.length >= 5
-        ? computeSmoothedInfantMortalityRate(metrics, metrics.length - 1, 10)
-        : last.infantMortalityRate,
+      computeAdaptiveReportInfantMortalityRate(metrics),
       (v) => `${formatNum(v, 1)}‰`,
       { decimalsForDelta: 1, suffix: '‰', higherIsBetter: 'negative' }
     ),
@@ -389,7 +432,7 @@ export function buildScenarioFullReport(params: {
       last.povertyCounts.middle +
       last.povertyCounts.high
   );
-  const endCostIdx = computeLivingCostIndex(last.technology, last.priceIndex);
+  const endCostIdx = computeLivingCostIndex(last.technology, last.priceIndex, last.economyId);
   const extMax = formatUsd(Math.round(785 * endCostIdx));
   const modMax = formatUsd(Math.round(2500 * endCostIdx));
   const midMax = formatUsd(Math.round(25000 * endCostIdx));
@@ -511,6 +554,29 @@ export function buildScenarioFullReport(params: {
       };
     });
 
+  const lastIdx = metrics.length - 1;
+  const checkpointIndices = Array.from(
+    new Set([
+      0,
+      Math.round(lastIdx * 0.25),
+      Math.round(lastIdx * 0.5),
+      Math.round(lastIdx * 0.75),
+      lastIdx,
+    ])
+  ).sort((a, b) => a - b);
+  const trajectoryCheckpoints = checkpointIndices.map((idx) => {
+    const m = metrics[idx]!;
+    return {
+      year: m.year,
+      pop: m.population,
+      gdpPerCapita: formatUsd(m.gdpPerCapita),
+      gini: formatNum(m.incomeGini, 2),
+      happiness: formatNum(m.avgHappiness, 1),
+      envHealth: `${formatNum(m.environmentHealth, 1)}%`,
+      annualScore: formatNum(computeSnapshotScore(m).overall, 2),
+    };
+  });
+
   return {
     scenarioNamePt: scenario.namePt,
     environmentNamePt: CITY_ENVIRONMENTS[scenario.environmentId ?? 'balanced'].namePt,
@@ -560,6 +626,7 @@ export function buildScenarioFullReport(params: {
       ...c,
       stanceCounts: { ...c.stanceCounts },
     })),
+    trajectoryCheckpoints,
     timelineMilestones,
   };
 }
@@ -605,12 +672,28 @@ export function formatReportAsMarkdown(
   };
 
   appendTable('Demografia', report.demographyRows);
+  const periodImrText =
+    report.totalBirths > 0
+      ? ` — taxa acumulada ${formatNum((report.totalInfantDeaths / report.totalBirths) * 1000, 1)}‰`
+      : '';
   lines.push(
-    `Acumulado no período: ${report.totalBirths} nascimentos, ${report.totalDeaths} óbitos (${report.totalInfantDeaths} infantis). Pico populacional: ${report.popPeak} habitantes no Ano ${report.popPeakYear}.`
+    `Acumulado no período: ${report.totalBirths} nascimentos, ${report.totalDeaths} óbitos (${report.totalInfantDeaths} infantis${periodImrText}). Pico populacional: ${report.popPeak} habitantes no Ano ${report.popPeakYear}.`
   );
   lines.push('');
   appendTable('Economia & Meio Ambiente', report.economyRows);
   appendTable('Sociedade, Cultura & Política', report.societyRows);
+
+  if (report.trajectoryCheckpoints.length > 0) {
+    lines.push('## Marcos Temporais da Trajetória');
+    lines.push('| Ano | População | PIB/hab | Gini | Felicidade | Saúde Ambiental | Score Anual |');
+    lines.push('|---:|---:|---:|---:|---:|---:|---:|');
+    for (const cp of report.trajectoryCheckpoints) {
+      lines.push(
+        `| ${cp.year} | ${cp.pop} | ${cp.gdpPerCapita} | ${cp.gini} | ${cp.happiness} | ${cp.envHealth} | ${cp.annualScore} |`
+      );
+    }
+    lines.push('');
+  }
 
   lines.push(`## Composição Religiosa (Ano ${report.startYear} → Ano ${report.endYear})`);
   for (const r of report.religions) {
@@ -630,6 +713,9 @@ export function formatReportAsMarkdown(
     lines.push(
       `## Linhagens (${report.survivingLineagesCount} vivas / ${report.extinctLineagesCount ?? 0} extintas)`
     );
+    lines.push(
+      '> Nota metodológica: devido ao colapso de pedigree em população fechada ao longo das gerações, descendentes vivos e patrimônios por linhagem fundadora se sobrepõem e não são aditivos.'
+    );
     for (const l of report.topLineages) {
       lines.push(
         `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsd(l.wealth)}`
@@ -645,8 +731,10 @@ export function formatReportAsMarkdown(
       const mobPct = totalSt > 0 ? Math.round((c.stanceCounts.mobilize / totalSt) * 100) : 0;
       const hoardPct = totalSt > 0 ? Math.round((c.stanceCounts.hoard / totalSt) * 100) : 0;
       const protPct = totalSt > 0 ? Math.round((c.stanceCounts.protest / totalSt) * 100) : 0;
+      const prepLabels = getChallengePrivatePrepLabels(c.type);
+      const preImpact = c.preImpactProgress ?? c.collectiveProgress;
       lines.push(
-        `- **${c.namePt}** (Aviso Ano ${c.announceYear} · Alvo Ano ${c.targetYear}): preparo coletivo **${formatNum(c.collectiveProgress, 1)}%**, ${c.privatePreparedCount} abrigos privados · reação: ${mobPct}% mobilizados, ${hoardPct}% abrigo privado, ${protPct}% protesto · estratégia: ${c.regimeStrategyPt}${c.outcomeSummaryPt ? ` · **Desfecho:** ${c.outcomeSummaryPt}` : ''}`
+        `- **${c.namePt}** (Aviso Ano ${c.announceYear} · Alvo Ano ${c.targetYear}): preparo prévio **${formatNum(preImpact, 1)}%**, resposta total **${formatNum(c.collectiveProgress, 1)}%**, ${c.privatePreparedCount} ${prepLabels.countLabelPt} · reação: ${mobPct}% mobilizados, ${hoardPct}% ${prepLabels.stanceLabelPt.toLowerCase()}, ${protPct}% protesto · estratégia: ${c.regimeStrategyPt}${c.outcomeSummaryPt ? ` · **Desfecho:** ${c.outcomeSummaryPt}` : ''}`
       );
     }
     lines.push('');

@@ -406,6 +406,7 @@ export function generateMonteCarloNarrative(
     regimeStabilityPct: report.regimeStabilityPct,
     avgRegimeChanges: report.avgRegimeChanges,
     avgGlobalEvents: report.avgGlobalEvents,
+    finalRegimes: report.finalRegimes,
     pillars: report.pillars,
     finalDistribution: report.distributionRows,
   };

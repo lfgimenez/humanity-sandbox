@@ -338,6 +338,9 @@ describe('Narrative Layer (Phase 5)', () => {
     expect(md).toContain('## Demografia');
     expect(md).toContain('## Economia & Meio Ambiente');
     expect(md).toContain('## 5 Eixos de Valores Médios');
+    expect(md).toContain('## Marcos Temporais da Trajetória');
+    expect(md).toContain('sobrepõem e não são aditivos');
+    expect(md).toContain('taxa acumulada');
     expect(md).not.toContain('NaN');
 
     expect(pluralPt(1, 'decreto', 'decretos')).toBe('decreto');

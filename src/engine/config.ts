@@ -1,4 +1,4 @@
-import type { EventProbabilities, IncomeBracket, TieCategory } from './types';
+import type { EconomicPresetId, EventProbabilities, IncomeBracket, TieCategory } from './types';
 
 export const SIMULATION_CONFIG = {
   city: {
@@ -241,8 +241,23 @@ export const SIMULATION_CONFIG = {
   },
 } as const;
 
-export function computeLivingCostIndex(technology: number, priceIndex: number): number {
+export function computeEffectiveEconomyTech(
+  technology: number,
+  econId?: EconomicPresetId
+): number {
+  if (econId === 'green_economy' && technology > 1.5) {
+    return 1.5 + Math.pow(technology - 1.5, 0.65);
+  }
+  return technology;
+}
+
+export function computeLivingCostIndex(
+  technology: number,
+  priceIndex: number,
+  econId?: EconomicPresetId
+): number {
+  const effectiveTech = computeEffectiveEconomyTech(technology, econId);
   const livingStandardScale =
-    1 + Math.max(0, technology - 1) * SIMULATION_CONFIG.economy.subsistenceTechElasticity;
+    1 + Math.max(0, effectiveTech - 1) * SIMULATION_CONFIG.economy.subsistenceTechElasticity;
   return Math.max(0.5, priceIndex * livingStandardScale);
 }

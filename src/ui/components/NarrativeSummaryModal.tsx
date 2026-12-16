@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getChallengePrivatePrepLabels } from '../../engine/challenges';
 import type {
   CityState,
   LineageReport,
@@ -678,23 +679,28 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     )}
                   </div>
                   {fullReport.topLineages.length > 0 ? (
-                    <ul className="space-y-1 text-[11px] tabular-nums">
-                      {fullReport.topLineages.map((l, idx) => (
-                        <li
-                          key={l.founderName}
-                          className="flex items-center justify-between rounded bg-slate-50 px-2 py-1 dark:bg-slate-900"
-                        >
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
-                            {idx + 1}. {l.founderName} ({l.country})
-                          </span>
-                          <span className="text-slate-600 dark:text-slate-300">
-                            <strong>{l.descendants}</strong>{' '}
-                            {pluralPt(l.descendants, 'descendente', 'descendentes')} ·{' '}
-                            {formatUsd(l.wealth)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <>
+                      <ul className="space-y-1 text-[11px] tabular-nums">
+                        {fullReport.topLineages.map((l, idx) => (
+                          <li
+                            key={l.founderName}
+                            className="flex items-center justify-between rounded bg-slate-50 px-2 py-1 dark:bg-slate-900"
+                          >
+                            <span className="font-medium text-slate-800 dark:text-slate-200">
+                              {idx + 1}. {l.founderName} ({l.country})
+                            </span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              <strong>{l.descendants}</strong>{' '}
+                              {pluralPt(l.descendants, 'descendente', 'descendentes')} ·{' '}
+                              {formatUsd(l.wealth)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1.5 text-[10px] text-slate-500">
+                        Nota: em população fechada, descendentes e patrimônios por linhagem se sobrepõem e não são aditivos.
+                      </p>
+                    </>
                   ) : (
                     <p className="text-[11px] text-slate-500">Calculando linhagens...</p>
                   )}
@@ -719,6 +725,50 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               </div>
 
+              {/* Trajectory Milestones Table */}
+              {fullReport.trajectoryCheckpoints.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Marcos Temporais da Trajetória
+                  </h4>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left tabular-nums text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                          <th className="py-1 text-right font-medium">Ano</th>
+                          <th className="py-1 text-right font-medium">População</th>
+                          <th className="py-1 text-right font-medium">PIB/hab</th>
+                          <th className="py-1 text-right font-medium">Gini</th>
+                          <th className="py-1 text-right font-medium">Felicidade</th>
+                          <th className="py-1 text-right font-medium">Saúde Amb.</th>
+                          <th className="py-1 text-right font-medium">Score Anual</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fullReport.trajectoryCheckpoints.map((cp) => (
+                          <tr
+                            key={cp.year}
+                            className="border-b border-slate-100 last:border-0 dark:border-slate-900"
+                          >
+                            <td className="py-1 text-right font-semibold text-slate-800 dark:text-slate-200">
+                              {cp.year}
+                            </td>
+                            <td className="py-1 text-right">{cp.pop}</td>
+                            <td className="py-1 text-right">{cp.gdpPerCapita}</td>
+                            <td className="py-1 text-right">{cp.gini}</td>
+                            <td className="py-1 text-right">{cp.happiness}</td>
+                            <td className="py-1 text-right">{cp.envHealth}</td>
+                            <td className="py-1 text-right font-bold text-sky-600 dark:text-sky-400">
+                              {cp.annualScore}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* Society Challenges */}
               {fullReport.challengesSummary.length > 0 && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
@@ -729,6 +779,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     {fullReport.challengesSummary.map((c) => {
                       const totalSt = Object.values(c.stanceCounts).reduce((a, b) => a + b, 0);
                       const pct = (n: number) => (totalSt > 0 ? Math.round((n / totalSt) * 100) : 0);
+                      const prepLabels = getChallengePrivatePrepLabels(c.type);
+                      const preImpact = c.preImpactProgress ?? c.collectiveProgress;
                       return (
                         <div
                           key={c.id}
@@ -739,14 +791,15 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                               {c.namePt} (Aviso Ano {c.announceYear} · Alvo Ano {c.targetYear})
                             </span>
                             <span className="tabular-nums font-semibold text-sky-600 dark:text-sky-400">
-                              Preparo coletivo: {formatNum(c.collectiveProgress, 1)}% ·{' '}
-                              {c.privatePreparedCount} abrigos privados
+                              Preparo prévio: {formatNum(preImpact, 1)}% · Resposta total:{' '}
+                              {formatNum(c.collectiveProgress, 1)}% · {c.privatePreparedCount}{' '}
+                              {prepLabels.countLabelPt}
                             </span>
                           </div>
                           <p className="mt-1 text-slate-600 dark:text-slate-400">
                             Estratégia: {c.regimeStrategyPt} · Reação: {pct(c.stanceCounts.mobilize)}% mobilizados,{' '}
-                            {pct(c.stanceCounts.hoard)}% abrigo privado, {pct(c.stanceCounts.spiritual)}% fé,{' '}
-                            {pct(c.stanceCounts.protest)}% protestando
+                            {pct(c.stanceCounts.hoard)}% {prepLabels.stanceLabelPt.toLowerCase()},{' '}
+                            {pct(c.stanceCounts.spiritual)}% fé, {pct(c.stanceCounts.protest)}% protestando
                           </p>
                           {c.outcomeSummaryPt && (
                             <p className="mt-1 font-medium text-slate-800 dark:text-slate-200">

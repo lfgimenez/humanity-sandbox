@@ -1,3 +1,4 @@
+import { getCityEnvironment } from './environments';
 import type {
   DecreeDefinition,
   DecreeId,
@@ -66,9 +67,14 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
       break;
     }
     case 'agrarian_reform': {
+      const envPreset = getCityEnvironment(state.city.environmentId);
       state.city.foodPerFarmerBase *= 1.12;
       state.city.jobs.agriculture += 6;
-      state.city.soilFertility = clamp(Number((state.city.soilFertility + 0.06).toFixed(3)), 0.55, 1.15);
+      state.city.soilFertility = clamp(
+        Number((state.city.soilFertility + 0.06).toFixed(3)),
+        0.55,
+        envPreset.maxSoilFertility
+      );
       break;
     }
     case 'emergency_health_investment': {

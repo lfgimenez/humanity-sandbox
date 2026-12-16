@@ -1,8 +1,11 @@
+import { aggregateMonteCarloRuns } from './simulation';
 import type {
   ActiveChallengeState,
   DecreeId,
   LineageReport,
+  MonteCarloProgress,
   MonteCarloResult,
+  MonteCarloSeedRunResult,
   PersonRelationsSnapshot,
   PersonStaticMeta,
   PersonYearSnapshot,
@@ -18,6 +21,151 @@ import type {
   WorkerResponse,
   WorkerStepDeltaPayload,
 } from './types';
+
+export interface MonteCarloPoolOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: MonteCarloProgress) => void;
+  /** Optional factory override for unit tests */
+  workerFactory?: () => Worker;
+}
+
+function createAbortError(): Error {
+  const err = new Error('Simulação Monte Carlo cancelada pelo usuário.');
+  err.name = 'AbortError';
+  return err;
+}
+
+/**
+ * Runs N independent Monte Carlo seeds across a bounded pool of disposable Web Workers
+ * (`Math.min(4, hardwareConcurrency || 2)`), reporting per-seed progress and supporting
+ * immediate cancellation via `AbortSignal` (`worker.terminate()` on all pooled workers).
+ */
+export function runMonteCarloPool(
+  scenario: ScenarioConfig,
+  runs = 10,
+  years?: number,
+  options: MonteCarloPoolOptions = {}
+): Promise<MonteCarloResult> {
+  const { signal, onProgress, workerFactory } = options;
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+
+  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
+  const targetYears = years ?? scenario.durationYears;
+  const seeds = Array.from({ length: safeRuns }, (_, i) => (scenario.seed + i * 7919) >>> 0);
+  const hwConcurrency =
+    typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : 2;
+  const poolSize = Math.min(safeRuns, Math.min(4, Math.max(1, hwConcurrency || 2)));
+
+  const createWorker =
+    workerFactory ??
+    (() =>
+      new Worker(new URL('./simulation.worker.ts', import.meta.url), {
+        type: 'module',
+      }));
+
+  return new Promise<MonteCarloResult>((resolve, reject) => {
+    const startTime = performance.now();
+    const workers: Worker[] = [];
+    const results: MonteCarloSeedRunResult[] = new Array(safeRuns);
+    let nextSeedIndex = 0;
+    let completedRuns = 0;
+    let settled = false;
+    let reqCounter = 0;
+
+    const cleanup = () => {
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
+      for (const w of workers) {
+        w.onmessage = null;
+        w.onerror = null;
+        w.terminate();
+      }
+      workers.length = 0;
+    };
+
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    const onAbort = () => {
+      fail(createAbortError());
+    };
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const dispatchNext = (worker: Worker) => {
+      if (settled || signal?.aborted) return;
+      if (nextSeedIndex >= safeRuns) return;
+      const seedIndex = nextSeedIndex++;
+      const seed = seeds[seedIndex]!;
+      const req: WorkerRequest = {
+        id: `mc-${++reqCounter}`,
+        type: 'RUN_MONTE_CARLO_SEED',
+        scenario,
+        seed,
+        seedIndex,
+        years: targetYears,
+      };
+      worker.postMessage(req);
+    };
+
+    onProgress?.({ completedRuns: 0, totalRuns: safeRuns, elapsedMs: 0 });
+
+    try {
+      for (let i = 0; i < poolSize; i++) {
+        const worker = createWorker();
+        workers.push(worker);
+
+        worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+          if (settled) return;
+          const res = event.data;
+          if (!res.ok) {
+            fail(new Error(res.error));
+            return;
+          }
+          if (res.type !== 'MONTE_CARLO_SEED_COMPLETED') {
+            fail(new Error('Resposta inesperada em RUN_MONTE_CARLO_SEED'));
+            return;
+          }
+
+          results[res.result.seedIndex] = res.result;
+          completedRuns += 1;
+          onProgress?.({
+            completedRuns,
+            totalRuns: safeRuns,
+            elapsedMs: performance.now() - startTime,
+          });
+
+          if (completedRuns >= safeRuns) {
+            settled = true;
+            cleanup();
+            resolve(aggregateMonteCarloRuns(scenario, targetYears, results));
+          } else {
+            dispatchNext(worker);
+          }
+        };
+
+        worker.onerror = (event: ErrorEvent) => {
+          fail(new Error(event.message || 'Erro no Web Worker de Monte Carlo'));
+        };
+
+        dispatchNext(worker);
+      }
+    } catch (err) {
+      fail(err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
 
 type PendingResolver = {
   resolve: (res: WorkerResponse) => void;

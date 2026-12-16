@@ -113,7 +113,7 @@ export function runEducationStep(
 ): void {
   const living = persons.filter((p) => p.alive);
   let remainingSeats = city.schoolSeats;
-  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
   const avgWealth = Math.max(
     1000,
     living.reduce((s, p) => s + Math.max(0, p.wealth), 0) / Math.max(1, living.length)
@@ -157,13 +157,13 @@ export function runEducationStep(
     for (const adult of adults) {
       if (remainingSeats <= 0) break;
       const prob = clamp(
-        0.04 + 0.08 * gov.educationSpending + (adult.annualIncome > 5000 * costIdx ? 0.06 : 0),
+        0.058 + 0.17 * gov.educationSpending + (adult.annualIncome > 5000 * costIdx ? 0.065 : 0),
         0,
-        0.25
+        0.36
       );
       if (prng.chance(prob)) {
         remainingSeats -= 1;
-        adult.educationProgress += 0.35;
+        adult.educationProgress += 0.41 + 0.19 * gov.educationSpending;
         if (adult.educationProgress >= 1) {
           adult.education = Math.min(5, adult.education + 1);
           adult.educationProgress = 0;
@@ -200,7 +200,7 @@ export function runHealthStep(
   const living = persons.filter((p) => p.alive);
   if (living.length === 0) return;
 
-  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
   const bedCoverage = clamp(city.healthBeds / (living.length * 0.14), 0.25, 1.3);
   const publicHealthAccess =
     (gov.healthSpending * gov.stateCapacity * 0.7 + clamp(healthBudgetPerCapita / (1800 * costIdx), 0, 1) * 0.3) *
@@ -213,6 +213,10 @@ export function runHealthStep(
       ? Math.pow((25 - city.environmentHealth) / 25, 1.5) * 5.5
       : 0;
   const envPenaltyBase = envBaseLinear + envCollapseExtra;
+  const greenStressDividend =
+    econ.id === 'green_economy'
+      ? clamp(Math.log1p(Math.max(0, city.technology - 1)) * 3.8, 0, 10)
+      : 0;
 
   for (const p of living) {
     const age = year - p.birthYear;
@@ -224,7 +228,8 @@ export function runHealthStep(
         (!p.employed && age >= 18 && age < 65 ? 18 : 0) +
         (1 - city.security) * 25 +
         gov.repression * 14 +
-        eventEffects.stressAdd,
+        eventEffects.stressAdd -
+        greenStressDividend,
       0,
       100
     );
@@ -358,6 +363,19 @@ function valuesDistance(a: Person['values'], b: Person['values']): number {
   return d / 8;
 }
 
+const BLOCKED_FAMILY_WORDS = [
+  'irmão',
+  'irmã',
+  'avó',
+  'avô',
+  'neta',
+  'neto',
+  'filho',
+  'filha',
+  'mãe',
+  'pai',
+] as const;
+
 function areCloseBloodRelatives(a: Person, b: Person): boolean {
   if (a.parentIds.includes(b.id) || a.childrenIds.includes(b.id)) return true;
   if (b.parentIds.includes(a.id) || b.childrenIds.includes(a.id)) return true;
@@ -366,11 +384,10 @@ function areCloseBloodRelatives(a: Person, b: Person): boolean {
     if (b.parentIds.includes(pid)) return true;
   }
   // Explicit family tie (siblings, grandparents/grandchildren)
-  const blockedFamilyWords = ['irmão', 'irmã', 'avó', 'avô', 'neta', 'neto', 'filho', 'filha', 'mãe', 'pai'];
   for (const t of a.ties) {
     if (t.targetId === b.id && t.category === 'family') {
       const rel = t.relation.toLowerCase();
-      if (blockedFamilyWords.some((w) => rel.includes(w))) {
+      if (BLOCKED_FAMILY_WORDS.some((w) => rel.includes(w))) {
         return true;
       }
     }
@@ -585,7 +602,9 @@ export function computeFertilityFactor(
 ): number {
   const fCfg = SIMULATION_CONFIG.fertility;
 
-  const eduEffect = 1 - 0.085 * woman.education;
+  const effectiveEdu =
+    woman.education <= 3 ? woman.education : 3 + (woman.education - 3) * 0.5;
+  const eduEffect = 1 - 0.085 * effectiveEdu;
   const relIncomeRatio = woman.annualIncome / Math.max(1000, avgIncome);
   const incomeEffect = relIncomeRatio > 1 ? Math.max(0.72, 1 - 0.12 * (relIncomeRatio - 1)) : 1.05;
   const religionEffect = 0.86 + 0.34 * woman.religiosity;
@@ -656,9 +675,11 @@ export function runReproductionStep(
       city.districts.agricultural.housingCapacity
   );
   const activeHouseholds = Math.max(1, households.filter((h) => h.memberIds.length > 0).length);
+  const baseSpatialPopCap = 100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap * 1.4;
   const housingRatio = Math.max(
     activeHouseholds / totalHousingCap,
-    living.length / Math.max(1, totalHousingCap * 2.8)
+    living.length / Math.max(1, totalHousingCap * 2.8),
+    living.length / Math.max(1, baseSpatialPopCap)
   );
 
   let births = 0;
@@ -743,8 +764,18 @@ export function runReproductionStep(
         ethnicity = 'mista';
       }
 
+      const avgParentReligiosity = father
+        ? (woman.religiosity + father.religiosity) / 2
+        : woman.religiosity;
+      const inheritProb =
+        avgParentReligiosity < 0.2
+          ? 0.65
+          : avgParentReligiosity < 0.35
+            ? 0.78
+            : fCfg.parentReligionInheritanceProb;
+
       let religion: Religion = 'sem religião';
-      if (prng.chance(fCfg.parentReligionInheritanceProb)) {
+      if (prng.chance(inheritProb)) {
         religion = father && prng.chance(0.45) ? father.religion : woman.religion;
       }
 

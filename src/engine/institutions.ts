@@ -206,7 +206,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     redistribution: 0.15,
     civilLiberty: 0.12,
     repression: 0.85,
-    corruption: 0.48,
+    corruption: 0.38,
     stateCapacity: 0.68,
     healthSpending: 0.3,
     educationSpending: 0.35,
@@ -983,9 +983,9 @@ export function maintainActiveRuler(
 
   if (active.style === 'populist_left' || active.style === 'populist_right') {
     legitimacyBonus = active.termYears <= 4 ? 0.04 : active.termYears >= 7 ? -0.025 : 0;
-    gov.stateCapacity = Number(clamp(gov.stateCapacity - 0.005, 0.25, 1).toFixed(3));
-    gov.corruption = Number(clamp(gov.corruption + 0.004, 0, 0.9).toFixed(3));
-    gov.civilLiberty = Number(clamp(gov.civilLiberty - 0.004, 0.15, 1).toFixed(3));
+    gov.stateCapacity = Number(clamp(gov.stateCapacity - 0.005, 0.35, 1).toFixed(3));
+    gov.corruption = Number(clamp(gov.corruption + 0.004, 0, 0.72).toFixed(3));
+    gov.civilLiberty = Number(clamp(gov.civilLiberty - 0.004, 0.2, 1).toFixed(3));
     polarizationBoost = 0.012;
   } else if (gov.id === 'military_dictatorship' || gov.id === 'totalitarian_dictatorship') {
     polarizationBoost = 0.005;
@@ -1221,8 +1221,14 @@ function scoreSuccessorByValues(
   ) {
     score += Math.max(0, meanValues.collectivism) * 1.4 + (incomeGini > 0.45 ? 0.6 : 0);
   }
-  if (candidate === 'liberal_democracy' || candidate === 'constitutional_monarchy' || candidate === 'minarchy') {
+  if (candidate === 'liberal_democracy' || candidate === 'minarchy') {
     score += Math.max(0, -meanValues.authority) * 1.2 + Math.max(0, -meanValues.tradition) * 0.6;
+  }
+  if (candidate === 'constitutional_monarchy') {
+    score += Math.max(0, -meanValues.authority) * 0.6 + Math.max(0, meanValues.tradition) * 0.8;
+  }
+  if (candidate === 'oligarchy') {
+    score += Math.max(0, incomeGini - 0.45) * 2.5 + Math.max(0, meanValues.authority) * 0.8;
   }
   if (
     candidate === 'autocracy' ||

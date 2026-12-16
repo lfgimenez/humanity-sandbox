@@ -179,6 +179,7 @@ export interface CityEnvironmentPreset {
   descriptionPt: string;
   initialEnvironmentHealth: number;
   initialSoilFertility: number;
+  maxSoilFertility: number;
   initialTechnology: number;
   initialCapitalMultiplier: number;
   initialHousingSlackMultiplier: number;
@@ -379,6 +380,7 @@ export interface ActiveChallengeState {
   targetYear: number;
   endYear: number;
   severity: number;
+  preImpactProgress: number;
   collectiveProgress: number;
   privatePreparedCount: number;
   stanceCounts: Record<CitizenStance, number>;
@@ -654,6 +656,10 @@ export interface ScenarioScoreResult {
   pillars: ScorePillarBreakdown[];
 }
 
+export interface SimulationRunOptions {
+  lightMode?: boolean;
+}
+
 export interface MonteCarloMetricSummary {
   min: number;
   p10: number;
@@ -662,6 +668,28 @@ export interface MonteCarloMetricSummary {
   p90: number;
   max: number;
   stdDev: number;
+}
+
+export interface MonteCarloRegimeCount {
+  governmentId: GovernmentPresetId;
+  namePt: string;
+  count: number;
+  sharePct: number;
+}
+
+export interface MonteCarloProgress {
+  completedRuns: number;
+  totalRuns: number;
+  elapsedMs: number;
+}
+
+export interface MonteCarloSeedRunResult {
+  seedIndex: number;
+  seed: number;
+  metrics: YearMetrics[];
+  events: SimulationEvent[];
+  finalGovernmentId: GovernmentPresetId;
+  finalGovernmentNamePt: string;
 }
 
 export interface MonteCarloExtendedSummary {
@@ -676,6 +704,7 @@ export interface MonteCarloExtendedSummary {
   avgRegimeChanges: number;
   avgElections: number;
   avgGlobalEvents: number;
+  finalRegimes: MonteCarloRegimeCount[];
   finalStats: {
     population: MonteCarloMetricSummary;
     gdpPerCapita: MonteCarloMetricSummary;
@@ -809,6 +838,14 @@ export type WorkerRequest =
   | { id: string; type: 'SET_DURATION'; durationYears: number }
   | { id: string; type: 'FORK'; forkYear: number; scenarioOverrides?: Partial<ScenarioConfig> }
   | { id: string; type: 'RUN_MONTE_CARLO'; scenario: ScenarioConfig; runs: number; years?: number }
+  | {
+      id: string;
+      type: 'RUN_MONTE_CARLO_SEED';
+      scenario: ScenarioConfig;
+      seed: number;
+      seedIndex: number;
+      years?: number;
+    }
   | { id: string; type: 'RESET'; scenario?: ScenarioConfig }
   | { id: string; type: 'GET_SNAPSHOT'; year: number }
   | { id: string; type: 'GET_PERSON_TIMELINE'; personId: number }
@@ -851,6 +888,7 @@ export type WorkerResponse =
   | { id: string; ok: true; type: 'DURATION_UPDATED'; durationYears: number }
   | { id: string; ok: true; type: 'FORKED'; payload: WorkerInitPayload }
   | { id: string; ok: true; type: 'MONTE_CARLO_COMPLETED'; result: MonteCarloResult }
+  | { id: string; ok: true; type: 'MONTE_CARLO_SEED_COMPLETED'; result: MonteCarloSeedRunResult }
   | { id: string; ok: true; type: 'SNAPSHOT'; year: number; snapshots: PersonYearSnapshot[] }
   | {
       id: string;

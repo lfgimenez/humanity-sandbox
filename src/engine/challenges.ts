@@ -1,3 +1,4 @@
+import { getCityEnvironment } from './environments';
 import type {
   ActiveChallengeState,
   CitizenStance,
@@ -8,6 +9,46 @@ import type {
   SimulationEvent,
   SocietyChallengeType,
 } from './types';
+
+export function getChallengePrivatePrepLabels(type: SocietyChallengeType): {
+  stanceLabelPt: string;
+  countLabelPt: string;
+  countTitlePt: string;
+} {
+  switch (type) {
+    case 'meteor_impact':
+    case 'solar_winter':
+      return {
+        stanceLabelPt: 'Abrigo privado',
+        countLabelPt: 'abrigos privados',
+        countTitlePt: 'Abrigos privados',
+      };
+    case 'tech_blackout':
+      return {
+        stanceLabelPt: 'Reservas / geradores',
+        countLabelPt: 'reservas / redes privadas',
+        countTitlePt: 'Reservas / redes privadas',
+      };
+    case 'money_rain':
+      return {
+        stanceLabelPt: 'Reservas privadas',
+        countLabelPt: 'reservas / poupança privada',
+        countTitlePt: 'Reservas / poupança privada',
+      };
+    case 'city_wall':
+      return {
+        stanceLabelPt: 'Rotas / redes privadas',
+        countLabelPt: 'redes / rotas privadas',
+        countTitlePt: 'Redes / rotas privadas',
+      };
+    case 'longevity_boom':
+      return {
+        stanceLabelPt: 'Cuidados privados',
+        countLabelPt: 'reservas / cuidados privados',
+        countTitlePt: 'Reservas / cuidados privados',
+      };
+  }
+}
 
 export interface ChallengeCatalogEntry {
   type: SocietyChallengeType;
@@ -320,6 +361,7 @@ export function processChallengesStep(params: {
     const state: ActiveChallengeState = prev
       ? {
           ...prev,
+          preImpactProgress: prev.preImpactProgress ?? prev.collectiveProgress,
           stanceCounts: { ...prev.stanceCounts },
         }
       : {
@@ -331,6 +373,7 @@ export function processChallengesStep(params: {
           targetYear: ch.targetYear,
           endYear,
           severity: ch.severity,
+          preImpactProgress: 0,
           collectiveProgress: 0,
           privatePreparedCount: 0,
           stanceCounts: emptyStances(),
@@ -367,6 +410,17 @@ export function processChallengesStep(params: {
     }
 
     // Evaluate living citizens' stances during warning or active phase
+    const warningSpan = Math.max(1, ch.targetYear - ch.announceYear);
+    const activeSpan = Math.max(1, ch.durationYears);
+    const driftScale =
+      year < ch.targetYear
+        ? warningSpan > 20
+          ? 20 / warningSpan
+          : 1
+        : activeSpan > 20
+          ? 20 / activeSpan
+          : 1;
+
     const counts = emptyStances();
     const adultsOrYouth = living.filter((p) => year - p.birthYear >= 14);
     for (const p of adultsOrYouth) {
@@ -375,7 +429,9 @@ export function processChallengesStep(params: {
       personStances.set(p.id, stance);
 
       if (stance === 'mobilize') {
-        p.values.collectivism = Number(clamp(p.values.collectivism + 0.006, -1, 1).toFixed(3));
+        p.values.collectivism = Number(
+          clamp(p.values.collectivism + 0.006 * driftScale, -1, 1).toFixed(3)
+        );
         p.stress = clamp(p.stress + 1.1, 0, 100);
       } else if (stance === 'hoard') {
         if (!p.hasPrivateShelter && (p.wealth >= 3500 || p.annualIncome >= 5500)) {
@@ -384,12 +440,14 @@ export function processChallengesStep(params: {
           city.priceIndex = Math.min(3.5, city.priceIndex + 0.0025);
         }
       } else if (stance === 'spiritual') {
-        p.religiosity = clamp(p.religiosity + 0.022, 0, 1);
+        p.religiosity = clamp(p.religiosity + 0.022 * driftScale, 0, 1);
         p.stress = clamp(p.stress - 2.0, 0, 100);
       } else if (stance === 'protest') {
         p.stress = clamp(p.stress + 2.8, 0, 100);
       } else {
-        p.values.pragmatism = Number(clamp(p.values.pragmatism + 0.005, 0, 1).toFixed(3));
+        p.values.pragmatism = Number(
+          clamp(p.values.pragmatism + 0.005 * driftScale, 0, 1).toFixed(3)
+        );
       }
     }
 
@@ -434,15 +492,27 @@ export function processChallengesStep(params: {
       }
       state.phase = 'warning';
 
-      const warningSpan = Math.max(1, ch.targetYear - ch.announceYear);
-      const citizenDrive = mobilizeShare * 11 + adaptShare * 4.5;
-      const stateDrive = gov.stateCapacity * 7.5 + gov.infraSpending * 3.5 + Math.min(2, city.technology * 0.7);
-      const annualGain =
-        ((citizenDrive * 0.55 + stateDrive * 0.45) * regimeInfo.multiplier) /
-        (Math.sqrt(warningSpan / 10) * Math.sqrt(ch.severity));
+      let annualGain: number;
+      if (ch.type === 'city_wall') {
+        const popularWallShare = mobilizeShare + protestShare;
+        const popularDrive = mobilizeShare * 11 + protestShare * 9.5;
+        const civilDrive = gov.civilLiberty * 2.0;
+        const rawGain =
+          ((popularDrive * 0.8 + civilDrive * 0.2) * regimeInfo.multiplier) /
+          (Math.sqrt(warningSpan / 10) * Math.sqrt(ch.severity));
+        annualGain = popularWallShare < 0.08 ? Math.min(0.4, rawGain) : rawGain;
+      } else {
+        const citizenDrive = mobilizeShare * 11 + adaptShare * 4.5;
+        const stateDrive =
+          gov.stateCapacity * 7.5 + gov.infraSpending * 3.5 + Math.min(2, city.technology * 0.7);
+        annualGain =
+          ((citizenDrive * 0.55 + stateDrive * 0.45) * regimeInfo.multiplier) /
+          (Math.sqrt(warningSpan / 10) * Math.sqrt(ch.severity));
+      }
       state.collectiveProgress = Number(
         clamp(state.collectiveProgress + annualGain, 0, 100).toFixed(1)
       );
+      state.preImpactProgress = state.collectiveProgress;
       nextActiveList.push(state);
       continue;
     }
@@ -454,7 +524,7 @@ export function processChallengesStep(params: {
       logs.push({
         year,
         type: 'global_event',
-        descriptionPt: `${meta.namePt} atingiu a cidade no Ano ${year} (Preparação coletiva: ${Math.round(state.collectiveProgress)}%).`,
+        descriptionPt: `${meta.namePt} atingiu a cidade no Ano ${year} (Preparação prévia: ${Math.round(state.preImpactProgress)}%).`,
         metadata: {
           subtype: 'challenge_impact',
           challengeType: ch.type,
@@ -464,9 +534,15 @@ export function processChallengesStep(params: {
     }
 
     // Ongoing collective response during multi-year challenges
+    const popularWallPressure = mobilizeShare + protestShare;
     const ongoingGain =
-      ((mobilizeShare * 8 + adaptShare * 3 + gov.stateCapacity * 5) * regimeInfo.multiplier) /
-      Math.max(1, ch.durationYears * 0.55);
+      ch.type === 'city_wall'
+        ? popularWallPressure < 0.12
+          ? 0
+          : ((mobilizeShare * 10 + protestShare * 9) * regimeInfo.multiplier) /
+            Math.max(1, ch.durationYears * 0.65)
+        : ((mobilizeShare * 8 + adaptShare * 3 + gov.stateCapacity * 5) * regimeInfo.multiplier) /
+          Math.max(1, ch.durationYears * 0.55);
     if (ch.type !== 'meteor_impact') {
       state.collectiveProgress = Number(
         clamp(state.collectiveProgress + ongoingGain, 0, 100).toFixed(1)
@@ -491,7 +567,7 @@ export function processChallengesStep(params: {
           for (const p of living) {
             if (p.hasPrivateShelter) p.health = clamp(p.health + 4, 0, 100);
           }
-          state.outcomeSummaryPt = `Impacto parcialmente mitigado (${Math.round(state.collectiveProgress)}% de preparo; ${state.privatePreparedCount} moradores com abrigo privado).`;
+          state.outcomeSummaryPt = `Impacto parcialmente mitigado (${Math.round(state.collectiveProgress)}% de preparo; ${state.privatePreparedCount} moradores com ${getChallengePrivatePrepLabels(ch.type).countLabelPt}).`;
         } else {
           state.outcome = 'catastrophe';
           neutralEffects.mortalityMultiplier *= 1 + 1.55 * ch.severity;
@@ -545,7 +621,7 @@ export function processChallengesStep(params: {
       }
 
       case 'city_wall': {
-        if (state.collectiveProgress >= 100) {
+        if (state.collectiveProgress >= 100 && popularWallPressure >= 0.15) {
           state.outcome = 'averted';
           state.phase = 'resolved';
           state.outcomeSummaryPt =
@@ -589,7 +665,7 @@ export function processChallengesStep(params: {
         city.soilFertility = clamp(
           city.soilFertility - 0.022 * ch.severity * (1 - greenhouseMitigation),
           0.35,
-          1.25
+          getCityEnvironment(city.environmentId).maxSoilFertility
         );
         neutralEffects.stressAdd += 5.5 * ch.severity;
         if (year === endYear) {

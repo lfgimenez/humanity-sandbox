@@ -4,6 +4,7 @@ import { computePerceivedFreedom } from './institutions';
 import type { SeededPRNG } from './prng';
 import type {
   CityState,
+  EconomicPresetId,
   EconomicSystemModule,
   GovernmentModule,
   HappinessBreakdown,
@@ -155,16 +156,19 @@ export function runCultureAndBeliefsStep(
   let sumAuth = 0;
   let sumTrad = 0;
   let sumColl = 0;
+  let sumRelig = 0;
   for (const p of living) {
     byId.set(p.id, p);
     religionCounts[p.religion] += 1;
     sumAuth += p.values.authority;
     sumTrad += p.values.tradition;
     sumColl += p.values.collectivism;
+    sumRelig += p.religiosity;
   }
   const meanAuth = sumAuth / living.length;
   const meanTrad = sumTrad / living.length;
   const meanColl = sumColl / living.length;
+  const meanRelig = sumRelig / living.length;
 
   // Evolve living social network organically
   evolveSocialTies(year, living, byId, prng);
@@ -284,6 +288,18 @@ export function runCultureAndBeliefsStep(
     nextReligiosityMap.set(p.id, clamp(relig, 0.02, 0.98));
 
     const partner = p.partnerId !== null ? byId.get(p.partnerId) ?? null : null;
+    const secularShare = religionCounts['sem religião'] / Math.max(1, living.length);
+    const minMinorityGroupSize = Math.max(3, Math.floor(living.length * 0.04));
+    const pluralismCap = 0.64;
+    const canDisaffiliateToSecular =
+      p.religion !== 'sem religião' &&
+      relPolicy.laicity > 0.6 &&
+      secularShare < pluralismCap &&
+      religionCounts[p.religion] > minMinorityGroupSize;
+    const disaffRoom = canDisaffiliateToSecular
+      ? clamp((pluralismCap - secularShare) / 0.35, 0.15, 1)
+      : 0;
+
     const regimePressure =
       relPolicy.officialReligion && p.religion !== relPolicy.officialReligion
         ? (1 - relPolicy.tolerance) * 0.012
@@ -291,33 +307,59 @@ export function runCultureAndBeliefsStep(
     const mixedMarriagePush = partner && partner.religion !== p.religion ? 0.008 : 0;
     const inSpiritualCrisis = p.stress > 60 || p.happiness < 45 || city.security < 0.48;
     const policyRevivalMult = 0.6 + 0.8 * relPolicy.tolerance;
+    const revivalCapBoost = secularShare > 0.54 ? 1 + (secularShare - 0.54) * 3.0 : 1;
     const secularRevivalBoost =
       p.religion === 'sem religião' && relPolicy.id !== 'state_atheism'
-        ? (inSpiritualCrisis ? 0.012 : 0.0025) * policyRevivalMult
+        ? (inSpiritualCrisis ? 0.012 : 0.0025) * policyRevivalMult * revivalCapBoost
         : 0;
+    const lowReligiosityDisaffBoost =
+      canDisaffiliateToSecular && p.religiosity < 0.12 ? 0.015 * disaffRoom : 0;
     const convProb = clamp(
-      cCfg.minConversionProb + regimePressure + mixedMarriagePush + secularRevivalBoost,
+      cCfg.minConversionProb +
+        regimePressure +
+        mixedMarriagePush +
+        secularRevivalBoost +
+        lowReligiosityDisaffBoost,
       cCfg.minConversionProb,
       cCfg.maxConversionProb
     );
 
     if (year >= 1 && prng.chance(convProb)) {
       let targetReligion: Religion = dominantFaithReligion;
+      const isLowReligSecularCity = relPolicy.laicity > 0.6 && meanRelig < 0.25;
       if (relPolicy.officialReligion && prng.chance(0.65)) {
         targetReligion = relPolicy.officialReligion;
-      } else if (partner && partner.religion !== p.religion && prng.chance(0.65)) {
+      } else if (
+        partner &&
+        partner.religion !== p.religion &&
+        (!isLowReligSecularCity || partner.religiosity >= 0.18 || secularShare > 0.46) &&
+        prng.chance(0.65)
+      ) {
         targetReligion = partner.religion;
-      } else if (p.religion === 'sem religião' && relPolicy.id !== 'state_atheism') {
-        const livingFaiths = faithReligions.filter((r) => religionCounts[r] > 0);
-        targetReligion =
-          livingFaiths.length > 0 ? prng.pick(livingFaiths) : dominantFaithReligion;
-      } else if (p.education >= 4 && relPolicy.laicity > 0.7 && prng.chance(0.5)) {
+      } else if (p.religion === 'sem religião') {
+        if (
+          relPolicy.id !== 'state_atheism' &&
+          (!isLowReligSecularCity || inSpiritualCrisis || secularShare > 0.46 || p.religiosity >= 0.15)
+        ) {
+          const livingFaiths = faithReligions.filter((r) => religionCounts[r] > 0);
+          targetReligion =
+            livingFaiths.length > 0 ? prng.pick(livingFaiths) : dominantFaithReligion;
+        } else {
+          targetReligion = 'sem religião';
+        }
+      } else if (
+        canDisaffiliateToSecular &&
+        (p.religiosity < 0.12 || (p.education >= 4 && relPolicy.laicity > 0.7)) &&
+        prng.chance(0.62 * disaffRoom)
+      ) {
         targetReligion = 'sem religião';
       }
 
       if (targetReligion !== p.religion) {
         const oldRel = p.religion;
         p.religion = targetReligion;
+        religionCounts[oldRel] = Math.max(0, religionCounts[oldRel] - 1);
+        religionCounts[targetReligion] += 1;
         if (targetReligion === 'sem religião') {
           nextReligiosityMap.set(p.id, 0.08);
         } else {
@@ -406,7 +448,7 @@ export function runHappinessStep(
   let sumFairnessC = 0;
   let sumPenalty = 0;
 
-  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
   for (const p of living) {
     const age = year - p.birthYear;
     const dAvgIncome = Math.max(
@@ -520,7 +562,8 @@ export function runMigrationStep(
   city: CityState,
   nextHouseholdIdRef: { value: number },
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  econId?: EconomicPresetId
 ): void {
   const resDistricts: ResidentialDistrictId[] = [
     'center',
@@ -550,7 +593,7 @@ export function runMigrationStep(
     const head = byId.get(hh.headId) ?? members[0]!;
     const totalIncome = members.reduce((s, m) => s + m.annualIncome, 0);
     const totalWealth = members.reduce((s, m) => s + m.wealth, 0);
-    const costIdx = computeLivingCostIndex(city.technology, city.priceIndex);
+    const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econId);
     const centerIncomeThreshold = 6500 * costIdx;
     const upscaleIncomeThreshold = 32000 * Math.max(costIdx, city.technology * 0.75);
     const upscaleWealthThreshold = 320000 * Math.max(costIdx, city.technology * 0.75);
