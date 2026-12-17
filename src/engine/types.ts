@@ -156,6 +156,8 @@ export interface CityState {
   /** 0 to 1 effective public security index */
   security: number;
   capital: number;
+  /** Public infrastructure and state/communal capital stock part of total capital K (M-14) */
+  publicCapital: number;
   initialCapital: number;
   /** Reference capital per capita from balanced environment before multipliers (M-11) */
   referenceCapitalPerCapita: number;

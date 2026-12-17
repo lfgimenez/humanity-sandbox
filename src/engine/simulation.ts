@@ -125,10 +125,18 @@ export function createSimulation(
   if (envPreset.id !== 'balanced') {
     loaded.city.environmentHealth = envPreset.initialEnvironmentHealth;
     loaded.city.technology = envPreset.initialTechnology;
-    loaded.city.capital = Math.max(
-      100000,
-      Math.round(loaded.city.capital * envPreset.initialCapitalMultiplier)
-    );
+    if (envPreset.initialCapitalMultiplier !== 1) {
+      for (const p of loaded.persons) {
+        if (p.wealth > 0) {
+          p.wealth = Math.round(p.wealth * envPreset.initialCapitalMultiplier);
+        }
+      }
+      loaded.city.publicCapital = Math.round(
+        loaded.city.publicCapital * envPreset.initialCapitalMultiplier
+      );
+      const privCap = loaded.persons.reduce((s, p) => s + Math.max(0, p.wealth), 0);
+      loaded.city.capital = Math.max(100000, Math.round(privCap + loaded.city.publicCapital));
+    }
     loaded.city.initialCapital = loaded.city.capital;
     loaded.city.security = Math.max(
       0.1,
@@ -182,7 +190,11 @@ export function createSimulation(
     skipEnvironmentUpdate: true,
     isYear0Init: true,
   });
+  beginRegimeTransition(loaded.city, 10);
   const initialGdp = year0Prod.gdp;
+  // Evaluate disposable Year-0 income/transfers on a shallow copy of city so Year-0 Gini & poverty
+  // align consistently with Years 1..N without altering Year-0 treasury or security stocks.
+  runTaxationAndBudgetStep(0, loaded.persons, { ...loaded.city }, gov, econ, initialGdp, neutralEvents);
   const initialIncomeGini = computeAdultIncomeGini(0, loaded.persons);
   const initialLeaders = identifyOpinionLeaders(0, loaded.persons);
   const initialRuler = initializeActiveRuler(0, loaded.persons, initialLeaders, gov, econ);
@@ -326,6 +338,15 @@ export function stepYear(
   });
   state.activeChallenges = challengeResult.activeChallenges;
   const capitalDisasterLoss = Math.max(0, capitalStart - state.city.capital);
+  if (capitalDisasterLoss > 0 && capitalStart > 0) {
+    const capRatioAfterDisaster = Math.max(0, Math.min(1, state.city.capital / capitalStart));
+    state.city.publicCapital *= capRatioAfterDisaster;
+    for (const p of state.persons) {
+      if (p.alive && p.wealth > 0) {
+        p.wealth *= capRatioAfterDisaster;
+      }
+    }
+  }
   const eventEffects = {
     foodMultiplier: rawEffects.foodMultiplier * challengeResult.effects.foodMultiplier,
     mortalityMultiplier:

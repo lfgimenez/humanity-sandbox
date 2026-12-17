@@ -100,9 +100,18 @@ export function beginRegimeTransition(city: CityState, durationYears = 10): void
 }
 
 /**
+ * Reference institutional productivity multiplier at Year 0 (liberal_democracy + mixed_economy) (M-11).
+ */
+function computeReferenceMacroProdMult(): number {
+  const refGov = GOVERNMENT_PRESETS.liberal_democracy;
+  const refEcon = ECONOMY_PRESETS.mixed_economy;
+  return Math.max(0.25, computeInstitutionalEfficiency(refGov, refEcon) * refEcon.productiveEfficiency);
+}
+
+/**
  * Step 2 helper (Year 0 auto-calibration):
  * Calibrates A_sector, roleTier, and foodPerFarmerBase ONCE against the reference baseline
- * (liberal_democracy + mixed_economy + balanced), so scenario parameters differentiate Year 0 output (M-11).
+ * (liberal_democracy + mixed_economy + balanced), accounting for M-14 labor/capital split.
  */
 export function calibrateEconomyBaseline(
   persons: Person[],
@@ -127,10 +136,12 @@ export function calibrateEconomyBaseline(
   let totalFactorSum = 0;
   let totalEmployedIncome = 0;
   let totalWealth = 0;
+  let livingInitCount = 0;
   let foodDemand = 0;
 
   for (const p of persons) {
     if (!p.alive) continue;
+    livingInitCount += 1;
     totalWealth += Math.max(0, p.wealth);
     const age = -p.birthYear;
     foodDemand +=
@@ -161,34 +172,54 @@ export function calibrateEconomyBaseline(
   }
 
   // Reference regime + balanced environment calibration (performed once, invariant across scenarios)
-  const refGov = GOVERNMENT_PRESETS.liberal_democracy;
   const refEcon = ECONOMY_PRESETS.mixed_economy;
   const refEnv = getCityEnvironment('balanced');
-  const { roleTierMin, roleTierMax } = SIMULATION_CONFIG.economy;
+  const { roleTierMin, roleTierMax, capitalShareAlpha } = SIMULATION_CONFIG.economy;
   const refNaturalInequality = refEcon.naturalInequality;
   const refTierExponent = 0.35 + 1.85 * refNaturalInequality;
   const refProdTech = computeEffectiveEconomyTech(refEnv.initialTechnology, refEcon.id);
-  const refInstEff = computeInstitutionalEfficiency(refGov, refEcon);
   const refEnvProdDrag =
     refEnv.initialEnvironmentHealth < 35
       ? 1 - ((35 - refEnv.initialEnvironmentHealth) / 35) * 0.22
       : 1;
-  const refMacroProdMult =
-    refProdTech * refInstEff * refEcon.productiveEfficiency * refEnvProdDrag;
+  const refMacroProdMult = computeReferenceMacroProdMult() * refProdTech * refEnvProdDrag;
 
-  let refYear1CapMult = 1;
-  if (refEcon.privateProperty > 0.15 && totalWealth > 0 && totalEmployedIncome > 0) {
-    const rawRate =
-      SIMULATION_CONFIG.economy.capitalReturnRate * refEcon.privateProperty * refNaturalInequality;
-    const rawTotalCapIncome = totalWealth * rawRate;
-    const capCeiling =
-      Math.max(1000, totalEmployedIncome) * (0.38 + 0.22 * refEcon.privateProperty);
-    const effectiveTotalCapIncome =
-      rawTotalCapIncome > 0 ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling) : 0;
-    refYear1CapMult = Math.max(0.45, 1 + effectiveTotalCapIncome / totalEmployedIncome);
+  const refCapital = Math.max(
+    1000,
+    (city.referenceCapitalPerCapita || city.initialCapital / 100) * Math.max(1, livingInitCount)
+  );
+  const refPubCapital = Math.max(0, refCapital - totalWealth);
+  const refPrivCapitalShare = refCapital > 0 ? totalWealth / refCapital : 0.8;
+  const refPrivCapFrac =
+    totalWealth > 0 ? clamp(refEcon.privateProperty * refPrivCapitalShare, 0, 1) : 0;
+  const refTotalCapIncome = totalEmployedIncome * capitalShareAlpha;
+  const refPrivCapPool = refTotalCapIncome * refPrivCapFrac;
+  const refPubCapPool = refTotalCapIncome - refPrivCapPool;
+  const laborShare = 1 - capitalShareAlpha;
+
+  // Estimate residual labor income net of expected Year-0 capital returns so bottom workers keep their baseline wage
+  const residualLaborById = new Map<number, number>();
+  let residualLaborTotal = 0;
+  for (const p of persons) {
+    if (!p.alive || !p.employed || p.sector === 'none') continue;
+    const estCapReturn =
+      (totalWealth > 0 && p.wealth > 0 ? (p.wealth / totalWealth) * refPrivCapPool : 0) +
+      (totalEmployedIncome > 0 ? (p.annualIncome / totalEmployedIncome) * refPubCapPool : 0);
+    const residual = Math.max(p.annualIncome * 0.08, p.annualIncome - estCapReturn);
+    residualLaborById.set(p.id, residual);
+    residualLaborTotal += residual;
   }
+  const laborScaleNorm =
+    residualLaborTotal > 0 ? (totalEmployedIncome * laborShare) / residualLaborTotal : 1;
+  void refPubCapital;
 
-  const totalRefScale = Math.max(0.25, refMacroProdMult * refYear1CapMult);
+  const targetTotalOutputBySector: Record<ProductiveSector, number> = {
+    agriculture: 0,
+    industry: 0,
+    services: 0,
+    informal: 0,
+  };
+
   const weightedFactorSum: Record<ProductiveSector, number> = {
     agriculture: 0,
     industry: 0,
@@ -211,8 +242,11 @@ export function calibrateEconomyBaseline(
     if (p.employed && p.sector !== 'none') {
       const f = workerProductivityFactor(p);
       const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * refNaturalInequality, 0.45, 2.2);
+      const impliedTotalOutput =
+        ((residualLaborById.get(p.id) ?? p.annualIncome * laborShare) * laborScaleNorm) / laborShare;
+      targetTotalOutputBySector[p.sector] += impliedTotalOutput;
       const baseExpected = Math.max(1, city.sectorProductivityA[p.sector] * f * skillPremium);
-      const rawRatio = Math.max(0.05, p.annualIncome / baseExpected);
+      const rawRatio = Math.max(0.05, impliedTotalOutput / baseExpected);
       p.roleTier = clamp(
         Math.pow(rawRatio, 1 / Math.max(0.25, refTierExponent)),
         roleTierMin,
@@ -229,6 +263,15 @@ export function calibrateEconomyBaseline(
   }
 
   const initJensenNorm = sumInitRawEffTier > 0 ? sumInitLinearTier / sumInitRawEffTier : 1;
+  let refLaborTotal = 0;
+  for (const w of initWorkers) {
+    const normalizedTier = w.rawEffTier * initJensenNorm;
+    refLaborTotal += w.f * normalizedTier * w.skillPremium;
+  }
+  const refKOverLFactor =
+    refLaborTotal > 0 ? Math.pow(refCapital / refLaborTotal, capitalShareAlpha) : 1;
+  const totalRefScale = Math.max(0.25, refMacroProdMult * refKOverLFactor);
+
   for (const w of initWorkers) {
     const normalizedTier = w.rawEffTier * initJensenNorm;
     weightedFactorSum[w.person.sector as ProductiveSector] +=
@@ -239,9 +282,9 @@ export function calibrateEconomyBaseline(
   let formalIncomeSumTotal = 0;
   for (const s of sectors) {
     if (s !== 'informal' && weightedFactorSum[s] > 0) {
-      city.sectorProductivityA[s] = incomeSum[s] / weightedFactorSum[s];
+      city.sectorProductivityA[s] = targetTotalOutputBySector[s] / weightedFactorSum[s];
       formalWeightedSumTotal += weightedFactorSum[s];
-      formalIncomeSumTotal += incomeSum[s];
+      formalIncomeSumTotal += targetTotalOutputBySector[s];
     }
   }
   const normalizedFormalMeanA =
@@ -262,7 +305,7 @@ export function calibrateEconomyBaseline(
       refEcon.productiveEfficiency *
       refEnv.foodMultiplier
   );
-  city.foodPerFarmerBase = (foodDemand * 1.45) / (Math.max(1, initFarmEffort) * refFoodProdMult);
+  city.foodPerFarmerBase = (foodDemand * 1.6) / (Math.max(1, initFarmEffort) * refFoodProdMult);
   city.foodDemand = foodDemand;
   city.food = Math.max(1, initFarmEffort) * city.foodPerFarmerBase * refFoodProdMult;
 }
@@ -309,14 +352,6 @@ export function runProductionStep(
   const instEff = computeInstitutionalEfficiency(gov, econ);
   const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
   const ruleOfLawProdMult = statelessMarket ? clamp(0.46 + 0.22 * city.security, 0.48, 0.65) : 1;
-  const livingTotal = persons.reduce((s, p) => (p.alive ? s + 1 : s), 0);
-  const capitalPerCapita = city.capital / Math.max(1, livingTotal);
-  const referenceCapitalPerCapita = Math.max(
-    1,
-    city.referenceCapitalPerCapita || city.initialCapital / 100
-  );
-  const capitalRatio = Math.max(0.25, capitalPerCapita / referenceCapitalPerCapita);
-  const capitalFactor = Math.pow(capitalRatio, 0.22);
   const envProdDrag =
     city.environmentHealth < 35
       ? 1 - ((35 - city.environmentHealth) / 35) * 0.22
@@ -355,7 +390,15 @@ export function runProductionStep(
   let effectiveNaturalInequality = targetNaturalInequality;
   let effectivePrivateProperty = targetPrivateProperty;
 
-  if (!options?.isYear0Init) {
+  if (options?.isYear0Init) {
+    const refProd = computeReferenceMacroProdMult();
+    const refNatIneq = ECONOMY_PRESETS.mixed_economy.naturalInequality;
+    const refPrivProp = ECONOMY_PRESETS.mixed_economy.privateProperty;
+    effectiveRegimeProdMult =
+      refProd * Math.pow(Math.max(0.05, targetRegimeProdMult) / Math.max(0.05, refProd), 0.4);
+    effectiveNaturalInequality = refNatIneq + (targetNaturalInequality - refNatIneq) * 0.4;
+    effectivePrivateProperty = refPrivProp + (targetPrivateProperty - refPrivProp) * 0.4;
+  } else {
     const prevProd = city.lastAppliedProdMult ?? targetRegimeProdMult;
     const prevCapScale = city.lastAppliedCapScale ?? targetCapScale;
     const prevCapShare = city.lastAppliedCapContributionShare ?? targetCapContributionShare;
@@ -428,9 +471,14 @@ export function runProductionStep(
   let industryWorkerCount = 0;
   let livingCount = 0;
 
-  const { roleTierMin } = SIMULATION_CONFIG.economy;
+  const { roleTierMin, capitalShareAlpha } = SIMULATION_CONFIG.economy;
   const tierExponent = 0.35 + 1.85 * effectiveNaturalInequality;
-  const activeWorkers: Array<{ person: Person; prodFactor: number; rawEffectiveTier: number }> = [];
+  const activeWorkers: Array<{
+    person: Person;
+    prodFactor: number;
+    rawEffectiveTier: number;
+    skillPremium: number;
+  }> = [];
   let sumRawEffectiveTier = 0;
   let sumLinearTier = 0;
 
@@ -446,39 +494,44 @@ export function runProductionStep(
     const prodFactor = workerProductivityFactor(p);
     const linearTier = Math.max(roleTierMin, p.roleTier);
     const rawEffectiveTier = Math.pow(linearTier, tierExponent);
+    const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * effectiveNaturalInequality, 0.45, 2.2);
     sumRawEffectiveTier += rawEffectiveTier;
     sumLinearTier += linearTier;
-    activeWorkers.push({ person: p, prodFactor, rawEffectiveTier });
+    activeWorkers.push({ person: p, prodFactor, rawEffectiveTier, skillPremium });
   }
 
   // Neutralize Jensen's inequality (E[tier^p] > E[tier]^p) so naturalInequality scales dispersion only, not aggregate GDP
   const tierMeanNorm = sumRawEffectiveTier > 0 ? sumLinearTier / sumRawEffectiveTier : 1;
+  let totalEffectiveLabor = 0;
+  const workerEffLabor = new Map<number, number>();
+  for (const w of activeWorkers) {
+    const effectiveTier = w.rawEffectiveTier * tierMeanNorm;
+    const effLabor = w.prodFactor * effectiveTier * w.skillPremium;
+    workerEffLabor.set(w.person.id, effLabor);
+    totalEffectiveLabor += effLabor;
+  }
 
-  for (const { person: p, prodFactor, rawEffectiveTier } of activeWorkers) {
+  // Single capital stock Cobb-Douglas intensity: (K / L_eff)^alpha (Y = A * T * K^alpha * L_eff^(1-alpha))
+  const totalCapitalStock = Math.max(1000, city.capital);
+  const klFactor =
+    totalEffectiveLabor > 0 ? Math.pow(totalCapitalStock / totalEffectiveLabor, capitalShareAlpha) : 1;
+  const tfpMult =
+    effectiveProdTech * effectiveRegimeProdMult * envProdDrag * eventEffects.productionMultiplier;
+
+  const workerOutputs: Array<{ person: Person; output: number }> = [];
+  for (const { person: p, prodFactor } of activeWorkers) {
     const baseA = city.sectorProductivityA[p.sector as ProductiveSector];
-    const effectiveTier = rawEffectiveTier * tierMeanNorm;
-    const skillPremium = 1 + (p.education - 2.3) * 0.18 * effectiveNaturalInequality;
+    const effLabor = workerEffLabor.get(p.id) ?? 0;
 
     const foodPriceBonus =
       p.sector === 'agriculture' && city.priceIndex > 1.05
         ? 1 + Math.min(0.6, (city.priceIndex - 1) * 0.45)
         : 1;
 
-    let output =
-      baseA *
-      prodFactor *
-      effectiveTier *
-      effectiveProdTech *
-      effectiveRegimeProdMult *
-      capitalFactor *
-      envProdDrag *
-      eventEffects.productionMultiplier *
-      foodPriceBonus;
-
-    output = Math.max(250, output * clamp(skillPremium, 0.45, 2.2));
+    const output = Math.max(0, baseA * effLabor * klFactor * tfpMult * foodPriceBonus);
 
     employedOutputByPersonId.set(p.id, output);
-    p.annualIncome = output;
+    workerOutputs.push({ person: p, output });
     gdp += output;
 
     if (p.sector === 'agriculture') {
@@ -488,53 +541,64 @@ export function runProductionStep(
     }
   }
 
-  laborIncomeGross = gdp;
+  const rentShare = 1 - effectiveCapContributionShare;
+  const cronyRentRate = rentShare > 0 ? clamp(0.08 * rentShare, 0, 0.08) : 0;
+  const effectiveCapitalShare = capitalShareAlpha + cronyRentRate;
+  const effectiveLaborShare = 1 - effectiveCapitalShare;
 
-  // Private capital return (smoothed across regime transitions via effectiveCapScale & effectiveCapContributionShare)
-  if (effectiveCapScale > 0.01) {
+  laborIncomeGross = gdp * effectiveLaborShare;
+  capitalIncomeGross = gdp * effectiveCapitalShare;
+
+  for (const { person: p, output } of workerOutputs) {
+    p.annualIncome = output * effectiveLaborShare;
+  }
+
+  // Capital income 0.30*Y (+ any crony extraction within 40% ceiling) distributed over single capital ownership
+  if (capitalIncomeGross > 0) {
     const totalWealth = persons.reduce((s, p) => (p.alive ? s + Math.max(0, p.wealth) : s), 0);
-    if (totalWealth > 0) {
-      const laborGdp = gdp;
-      const rawRate =
-        SIMULATION_CONFIG.economy.capitalReturnRate *
-        effectiveCapScale *
-        eventEffects.productionMultiplier;
-      const rawTotalCapIncome = totalWealth * rawRate;
-      const propShare = clamp(effectivePrivateProperty, 0.15, 1.0);
-      const capCeiling =
-        Math.max(1000, laborGdp) *
-        (0.38 + 0.22 * propShare) *
-        (effectiveCapContributionShare < 0.5 ? 0.8 : 1.0);
-      const effectiveTotalCapIncome =
-        rawTotalCapIncome > 0
-          ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling)
-          : 0;
+    const privCapitalStockShare =
+      totalWealth > 0 ? totalWealth / Math.max(1, totalWealth + city.publicCapital) : 0;
+    const privCapFrac =
+      totalWealth > 0
+        ? effectivePrivateProperty <= 0.05
+          ? 0
+          : clamp(effectivePrivateProperty * privCapitalStockShare, 0, 1)
+        : 0;
+    const privCapPool = capitalIncomeGross * privCapFrac;
+    const pubCapPool = capitalIncomeGross - privCapPool;
 
-      const addedCapIncome = effectiveTotalCapIncome * effectiveCapContributionShare;
-      const rentShare = 1 - effectiveCapContributionShare;
-      const rentTransfer =
-        laborGdp > 0 && rentShare > 0
-          ? Math.min(laborGdp * 0.18, effectiveTotalCapIncome * 0.65 * rentShare)
-          : 0;
-
-      const extractionRatio = laborGdp > 0 ? rentTransfer / laborGdp : 0;
-      if (extractionRatio > 0) {
-        for (const p of persons) {
-          if (!p.alive || p.annualIncome <= 0) continue;
-          p.annualIncome *= 1 - extractionRatio;
-        }
-      }
-
-      const totalDistributedToWealth = addedCapIncome + rentTransfer;
-      const wealthRate = totalDistributedToWealth / totalWealth;
+    if (privCapPool > 0 && totalWealth > 0) {
+      const wealthRate = privCapPool / totalWealth;
       for (const p of persons) {
         if (!p.alive || p.wealth <= 0) continue;
         p.annualIncome += p.wealth * wealthRate;
       }
+    }
 
-      laborIncomeGross = laborGdp - rentTransfer;
-      capitalIncomeGross = totalDistributedToWealth;
-      gdp = laborGdp + addedCapIncome;
+    if (pubCapPool > 0) {
+      const isCommonEgalitarian = effectivePrivateProperty < 0.25 && econ.planning < 0.5;
+      const citizenDividendFrac = isCommonEgalitarian ? 1 - clamp(econ.planning, 0, 1) : 0;
+      const citizenDividendPool = pubCapPool * citizenDividendFrac;
+      const workerBonusPool = pubCapPool - citizenDividendPool;
+
+      if (workerBonusPool > 0 && gdp > 0) {
+        for (const { person: p, output } of workerOutputs) {
+          p.annualIncome += workerBonusPool * (output / gdp);
+        }
+      } else if (workerBonusPool > 0) {
+        const recipients = persons.filter((p) => p.alive);
+        const perPerson = recipients.length > 0 ? workerBonusPool / recipients.length : 0;
+        for (const p of recipients) p.annualIncome += perPerson;
+      }
+
+      if (citizenDividendPool > 0) {
+        const adults = persons.filter((p) => p.alive && p.birthYear < 0);
+        const poolTargets = adults.length > 0 ? adults : persons.filter((p) => p.alive);
+        if (poolTargets.length > 0) {
+          const dividend = citizenDividendPool / poolTargets.length;
+          for (const p of poolTargets) p.annualIncome += dividend;
+        }
+      }
     }
   }
 
@@ -1000,26 +1064,53 @@ export function runCapitalAndInfrastructureStep(
   }
 
   const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
+  const delta = SIMULATION_CONFIG.economy.capitalDepreciationRate;
+  const grossReturn =
+    (SIMULATION_CONFIG.economy.capitalShareAlpha * Math.max(0, gdp)) / Math.max(1, city.capital);
+  const netReturnRate = grossReturn - delta;
   const netPrivateSavings = Math.max(
     0,
     consumptionRes.privateHouseholdSavings - consumptionRes.householdDissaving
   );
-  const desiredPrivateInvestment =
-    Math.max(0, gdp) *
-    0.14 *
-    clamp(econ.privateProperty, 0, 1) *
-    (1 - 0.25 * gov.taxRate) *
+  // Private investment equals effective net savings scaled by property rights and endogenous return r = αY/K - δ
+  const returnIncentive = clamp(0.84 + netReturnRate * 2.5, 0.45, 1.0);
+  const propertySecurity = clamp(0.35 + 0.65 * econ.privateProperty, 0.25, 1.0);
+  const investmentShareOfSavings =
+    propertySecurity *
+    returnIncentive *
+    (1 - 0.1 * gov.taxRate) *
     (statelessMarket ? 0.35 : 1) *
     Math.min(1, eventEffects.productionMultiplier);
-  const privateInvestment = clamp(desiredPrivateInvestment, 0, netPrivateSavings);
+  const privateInvestment = clamp(
+    netPrivateSavings * clamp(investmentShareOfSavings, 0, 1),
+    0,
+    netPrivateSavings
+  );
   const totalInvestment = Math.max(0, fiscal.infraBudget + privateInvestment);
   const capitalInvestmentAllocated =
     totalInvestment * SIMULATION_CONFIG.economy.investmentToCapitalShare;
   const urbanExpansionAllocated = totalInvestment - capitalInvestmentAllocated;
 
-  const capitalDepreciation =
-    city.capital * SIMULATION_CONFIG.economy.capitalDepreciationRate;
+  const publicCapInvestment =
+    fiscal.infraBudget * SIMULATION_CONFIG.economy.investmentToCapitalShare;
+  const publicCapDepreciation = city.publicCapital * delta;
+  city.publicCapital = Math.max(
+    0,
+    city.publicCapital - publicCapDepreciation + publicCapInvestment
+  );
+
+  const capitalDepreciation = city.capital * delta;
   city.capital = Math.max(0, city.capital - capitalDepreciation + capitalInvestmentAllocated);
+
+  // Physical maintenance/depreciation on durable household capital holdings prevents wealth/GDP divergence
+  const personalBuffer =
+    1000 * computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const wealthWearRate = delta * clamp(0.25 + 0.75 * econ.privateProperty, 0.25, 1.0);
+  for (const p of living) {
+    if (p.wealth > personalBuffer) {
+      p.wealth -= (p.wealth - personalBuffer) * wealthWearRate;
+    }
+  }
 
   // Urban capacity expansion (household housing units, jobs, health beds, school seats)
   const expansionBudget = urbanExpansionAllocated;
@@ -1235,15 +1326,11 @@ export function runCapitalAndInfrastructureStep(
 
   // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling
   const avgEducation = fiscal.avgEducation;
-  const refCapPerCapita = Math.max(
-    1,
-    city.referenceCapitalPerCapita || city.initialCapital / 100
-  );
-  const capPerCapitaRatio = clamp((city.capital / pop) / refCapPerCapita, 0.3, 2.0);
+  const capitalIntensityRatio = clamp((city.capital / Math.max(1, gdp)) / 4.2, 0.25, 1.0);
   const techDriver = clamp(
     0.45 * (avgEducation / 5) +
       0.35 * econ.innovationIncentive +
-      0.2 * clamp(capPerCapitaRatio / 1.5, 0, 1),
+      0.2 * capitalIntensityRatio,
     0,
     1
   );

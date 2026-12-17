@@ -21,10 +21,10 @@ export const SIMULATION_CONFIG = {
       high: 45000,
     } satisfies Record<IncomeBracket, number>,
     wealthMultiplierByBracket: {
-      extreme: 0.3,
-      moderate: 1.0,
-      middle: 4.0,
-      high: 15.0,
+      extreme: 0.1,
+      moderate: 0.32,
+      middle: 0.78,
+      high: 1.55,
     } satisfies Record<IncomeBracket, number>,
     /** Top 1% person holds ~40% of total city wealth */
     topOnePercentWealthShare: 0.4,
@@ -63,16 +63,18 @@ export const SIMULATION_CONFIG = {
     subsistenceCostChild: 500,
     childFoodUnitRequirement: 0.6,
     adultFoodUnitRequirement: 1.0,
-    capitalDepreciationRate: 0.05,
+    /** Aggregate Cobb-Douglas capital income share α in Y = A·T·K^α·L^(1-α) (M-14) */
+    capitalShareAlpha: 0.3,
+    capitalDepreciationRate: 0.038,
     minTechGrowthRate: 0.005,
     maxTechGrowthRate: 0.03,
     /** Share of net investment allocated to physical productive capital vs urban expansion */
-    investmentToCapitalShare: 0.55,
+    investmentToCapitalShare: 0.78,
     /** Housing units are households (avg ~2 people), so unit cost reflects a family dwelling */
-    housingExpansionCostPerUnit: 11500,
-    jobExpansionCostPerSlot: 7500,
-    bedExpansionCostPerSlot: 9000,
-    schoolSeatExpansionCostPerSlot: 5500,
+    housingExpansionCostPerUnit: 5600,
+    jobExpansionCostPerSlot: 3700,
+    bedExpansionCostPerSlot: 4400,
+    schoolSeatExpansionCostPerSlot: 2700,
     povertyThresholdsUsd: {
       extremeMax: 785,
       moderateMax: 2500,

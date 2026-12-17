@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
 import { ECONOMY_PRESETS, GOVERNMENT_PRESETS } from '../src/engine/institutions';
+import { runProductionStep } from '../src/engine/economy';
 import { createSimulation, forkSimulationAtYear, runSimulation, stepYear } from '../src/engine/simulation';
 import { BASELINE_SCENARIO, SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 
@@ -82,7 +83,12 @@ describe('Pacote B — M-11: calibração única no Ano 0 e transição suave na
     expect(rc).toBeDefined();
     if (rc) {
       const y = rc.year;
-      const before = olig.metrics[y]!.gdpPerCapita;
+      // Caso haja internal_conflict ativo no ano da crise de legitimidade, usa o último ano pré-conflito como base institucional
+      let refIdx = y;
+      while (refIdx > 0 && olig.metrics[refIdx]!.activeEventTypes.includes('internal_conflict')) {
+        refIdx -= 1;
+      }
+      const before = olig.metrics[refIdx]!.gdpPerCapita;
       const after = olig.metrics[y + 1]!.gdpPerCapita;
       expect(Math.abs(after - before) / before).toBeLessThanOrEqual(0.1);
     }
@@ -134,5 +140,105 @@ describe('Pacote B — M-11: calibração única no Ano 0 e transição suave na
     stepYear(arid);
     const soilY1 = arid.metrics[1]!.soilFertility;
     expect(Math.abs(soilY1 - soilY0)).toBeLessThan(0.02);
+  });
+});
+
+describe('Pacote B — M-14: função de produção Cobb-Douglas com estoque único de capital', () => {
+  it('M-14: razão capital/produto (K/Y) fica entre 2 e 5 no Ano 0 e no Ano 100 em baseline', () => {
+    const sim = runSimulation(
+      cohortData,
+      { ...BASELINE_SCENARIO, seed: 42, durationYears: 100 },
+      100,
+      { lightMode: true }
+    );
+    const ky0 = sim.city.initialCapital / sim.metrics[0]!.gdp;
+    const ky100 = sim.city.capital / sim.metrics[100]!.gdp;
+    expect(ky0).toBeGreaterThanOrEqual(2);
+    expect(ky0).toBeLessThanOrEqual(5);
+    expect(ky100).toBeGreaterThanOrEqual(2);
+    expect(ky100).toBeLessThanOrEqual(5);
+  });
+
+  it('M-14: fatia do capital na renda fica entre 25% e 40% e PIB fecha com soma das rendas', () => {
+    for (const id of ['baseline', 'free_market_minarchist', 'oligarchy_extractivist'] as const) {
+      const sim = runSimulation(
+        cohortData,
+        { ...SCENARIO_PRESETS[id]!, seed: 42, durationYears: 50 },
+        50,
+        { lightMode: true }
+      );
+      for (const l of sim.ledgers) {
+        const capShare = l.capitalIncomeGross / Math.max(1, l.gdp);
+        expect(capShare, `${id} ano ${l.year}`).toBeGreaterThanOrEqual(0.25);
+        expect(capShare, `${id} ano ${l.year}`).toBeLessThanOrEqual(0.4);
+        expect(l.primaryIncomeSum).toBeCloseTo(l.gdp, 2);
+      }
+      // Confirma que a renda primária bruta de produção (antes dos impostos) fecha exatamente com o PIB
+      const prodOut = runProductionStep(
+        sim.persons,
+        sim.city,
+        sim.activeGovernment,
+        sim.activeEconomy,
+        { foodMultiplier: 1, mortalityMultiplier: 1, productionMultiplier: 1, unemploymentShock: 0, stressAdd: 0 }
+      );
+      const totalPrimaryIncome = sim.persons
+        .filter((p) => p.alive)
+        .reduce((s, p) => s + p.annualIncome, 0);
+      expect(totalPrimaryIncome).toBeCloseTo(prodOut.gdp, 2);
+    }
+  });
+
+  it('M-14: razão riqueza privada / PIB não explode para >10 no longo prazo (achado inferido)', () => {
+    const sim = runSimulation(
+      cohortData,
+      { ...BASELINE_SCENARIO, seed: 42, durationYears: 500 },
+      500,
+      { lightMode: true }
+    );
+    const totalWealth = sim.persons.filter((p) => p.alive).reduce((s, p) => s + Math.max(0, p.wealth), 0);
+    const wealthToGdp = totalWealth / sim.metrics[500]!.gdp;
+    expect(wealthToGdp).toBeLessThan(8);
+    expect(wealthToGdp).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('M-14: produção obedece Cobb-Douglas (α=0,3, elasticidade ao capital ≈ 0,30) e não aplica piso forçado de US$ 250', () => {
+    const s1 = createSimulation(cohortData, { ...BASELINE_SCENARIO, seed: 42 });
+    const weakWorker = s1.persons.find((p) => p.alive && p.employed)!;
+    weakWorker.sector = 'informal';
+    weakWorker.education = 0;
+    weakWorker.health = 10;
+    weakWorker.roleTier = 0.2;
+    weakWorker.wealth = 0;
+    const prodWeak = runProductionStep(
+      s1.persons,
+      s1.city,
+      s1.activeGovernment,
+      s1.activeEconomy,
+      { foodMultiplier: 1, mortalityMultiplier: 1, productionMultiplier: 0.5, unemploymentShock: 0, stressAdd: 0 }
+    );
+    expect(prodWeak.employedOutputByPersonId.get(weakWorker.id)!).toBeLessThan(250);
+    expect(weakWorker.annualIncome).toBeLessThan(250);
+
+    // Dobrar estoque de capital com mesma população trabalhadora aumenta PIB em ~2^0.3 - 1 (~23.1%)
+    const a = createSimulation(cohortData, createScenario({
+      ...BASELINE_SCENARIO,
+      seed: 42,
+      eventProbabilities: { drought: 0, pandemic: 0, economic_crisis: 0, tech_boom: 0, medical_advance: 0, natural_disaster: 0 },
+    }));
+    const b = createSimulation(cohortData, createScenario({
+      ...BASELINE_SCENARIO,
+      seed: 42,
+      eventProbabilities: { drought: 0, pandemic: 0, economic_crisis: 0, tech_boom: 0, medical_advance: 0, natural_disaster: 0 },
+    }));
+    b.city.capital *= 2;
+    b.city.publicCapital *= 2;
+    for (const p of b.persons) {
+      if (p.alive) p.wealth *= 2;
+    }
+    stepYear(a);
+    stepYear(b);
+    const ratio = b.metrics[1]!.gdp / a.metrics[1]!.gdp;
+    expect(ratio).toBeGreaterThan(1.19);
+    expect(ratio).toBeLessThan(1.27);
   });
 });
