@@ -390,7 +390,7 @@ export function stepYear(
     gdp,
     eventEffects
   );
-  const { healthBudgetPerCapita } = fiscalRes;
+  const { healthBudgetPerCapita, educationBudgetPerStudent } = fiscalRes;
 
   // 5. Prices & consumption (by household) and savings-backed capital formation
   const consumptionRes = runPricesAndConsumptionStep(
@@ -432,6 +432,7 @@ export function stepYear(
     state.city,
     state.activeGovernment,
     state.activeEconomy,
+    educationBudgetPerStudent,
     prng
   );
 

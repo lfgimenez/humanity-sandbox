@@ -109,11 +109,19 @@ export function runEducationStep(
   city: CityState,
   gov: GovernmentModule,
   econ: EconomicSystemModule,
+  educationBudgetPerStudent: number,
   prng: SeededPRNG
 ): void {
   const living = persons.filter((p) => p.alive);
   let remainingSeats = city.schoolSeats;
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const refEduCostPerStudent = 3800 * costIdx;
+  const eduRatio = Math.max(0, educationBudgetPerStudent) / Math.max(1, refEduCostPerStudent);
+  const eduFundingAccess = clamp(
+    (eduRatio / (0.55 + eduRatio)) * 1.15 * (0.45 + 0.55 * gov.stateCapacity),
+    0,
+    1
+  );
   const avgWealth = Math.max(
     1000,
     living.reduce((s, p) => s + Math.max(0, p.wealth), 0) / Math.max(1, living.length)
@@ -141,7 +149,7 @@ export function runEducationStep(
     const age = year - child.birthYear;
     const targetLevel = age <= 10 ? 1 : age <= 14 ? 2 : 3;
     if (child.education < targetLevel) {
-      child.educationProgress += 0.34 + 0.16 * gov.educationSpending;
+      child.educationProgress += 0.03 + 0.48 * eduFundingAccess + 0.06 * econ.market;
       if (child.educationProgress >= 1) {
         child.education = Math.min(3, child.education + 1);
         child.educationProgress = 0;
@@ -156,14 +164,18 @@ export function runEducationStep(
     });
     for (const adult of adults) {
       if (remainingSeats <= 0) break;
+      const canAffordPrivateTuition = adult.annualIncome > 12000 * costIdx;
       const prob = clamp(
-        0.058 + 0.17 * gov.educationSpending + (adult.annualIncome > 5000 * costIdx ? 0.065 : 0),
+        0.015 +
+          0.24 * eduFundingAccess +
+          (canAffordPrivateTuition ? 0.07 * econ.market : 0),
         0,
         0.36
       );
       if (prng.chance(prob)) {
         remainingSeats -= 1;
-        adult.educationProgress += 0.41 + 0.19 * gov.educationSpending;
+        adult.educationProgress +=
+          0.12 + 0.48 * eduFundingAccess + (canAffordPrivateTuition ? 0.08 * econ.market : 0);
         if (adult.educationProgress >= 1) {
           adult.education = Math.min(5, adult.education + 1);
           adult.educationProgress = 0;
@@ -202,9 +214,14 @@ export function runHealthStep(
 
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
   const bedCoverage = clamp(city.healthBeds / (living.length * 0.14), 0.25, 1.3);
-  const publicHealthAccess =
-    (gov.healthSpending * gov.stateCapacity * 0.7 + clamp(healthBudgetPerCapita / (1800 * costIdx), 0, 1) * 0.3) *
-    bedCoverage;
+  const refHealthCost = 1400 * costIdx;
+  const healthRatio = Math.max(0, healthBudgetPerCapita) / Math.max(1, refHealthCost);
+  const healthFundingAccess = clamp(
+    (healthRatio / (0.55 + healthRatio)) * 1.15 * (0.4 + 0.6 * gov.stateCapacity),
+    0,
+    1
+  );
+  const publicHealthAccess = healthFundingAccess * bedCoverage;
 
   const envBaseLinear =
     city.environmentHealth < 55 ? ((55 - city.environmentHealth) / 55) * 2.2 : 0;
@@ -236,7 +253,7 @@ export function runHealthStep(
     p.stress = clamp(0.6 * p.stress + 0.4 * targetStress, 0, 100);
 
     const privateAccess =
-      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
+      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (30000 * costIdx), 0, 1) * 0.55;
     const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
     const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
     const effectiveCareAccess = clamp(careLevel, 0.2, 1.0);

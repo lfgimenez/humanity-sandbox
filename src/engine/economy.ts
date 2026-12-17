@@ -804,20 +804,17 @@ export function runTaxationAndBudgetStep(
     gov.infraSpending +
     redistrWeight;
 
-  // M-12: communal public budget is deducted from product BEFORE personal income pooling (never created from thin air)
-  let communalProductShare = 0;
-  if (gov.taxRate === 0 && isCommunalCommon && weightSum > 0) {
-    const communalRate = 0.18;
-    for (const p of living) {
-      if (p.annualIncome <= 0) continue;
-      const contrib = p.annualIncome * communalRate;
-      p.annualIncome -= contrib;
-      communalProductShare += contrib;
-    }
-  }
+  // M-13: No budget is ever created at 0% tax; communal systems rely strictly on saved treasury draws.
+  const communalProductShare = 0;
 
+  const treasuryDrawRate =
+    gov.taxRate <= 0.01 && isCommunalCommon ? 0.5 : 0.04;
+  const treasuryDrawGdpCap =
+    gov.taxRate <= 0.01 && isCommunalCommon ? 0.26 : 0.03;
   const treasuryDraw =
-    weightSum > 0 && city.treasury > 0 ? Math.min(city.treasury * 0.03, gdp * 0.02) : 0;
+    weightSum > 0 && city.treasury > 0
+      ? Math.min(city.treasury * treasuryDrawRate, gdp * treasuryDrawGdpCap)
+      : 0;
   if (treasuryDraw > 0) {
     city.treasury = Math.max(0, city.treasury - treasuryDraw);
   }
@@ -974,9 +971,9 @@ export function runTaxationAndBudgetStep(
     }
   }
 
-  // Public security index (0..1)
+  // Public security index (0..1) driven by funded per-capita security budget & state execution capacity
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
-  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 1200 * costIdx), 0, 1);
+  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 520 * costIdx), 0, 1);
   const unemployedShare =
     living.filter((p) => {
       const age = year - p.birthYear;
@@ -995,9 +992,8 @@ export function runTaxationAndBudgetStep(
       )
     : 0;
   city.security = clamp(
-    0.35 +
-      0.4 * gov.securitySpending * gov.stateCapacity +
-      0.15 * secFundingNorm +
+    0.34 +
+      0.46 * secFundingNorm * (0.42 + 0.58 * gov.stateCapacity) +
       communalCohesionBonus -
       0.35 * unemployedShare -
       (eventEffects.stressAdd > 0 ? 0.12 : 0),

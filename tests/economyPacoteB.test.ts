@@ -242,3 +242,98 @@ describe('Pacote B — M-14: função de produção Cobb-Douglas com estoque ún
     expect(ratio).toBeLessThan(1.27);
   });
 });
+
+describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () => {
+  it('M-13: reduzir taxRate de 0,40 para 0,10 na social-democracia derruba saúde, escolaridade e e0 em 50 anos', () => {
+    const highTax = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.social_democracy!,
+        id: 'socdem_tax40',
+        seed: 42,
+        durationYears: 50,
+        government: {
+          ...SCENARIO_PRESETS.social_democracy!.government,
+          politicalParticipation: 0,
+        },
+      }),
+      50
+    );
+    const lowTax = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.social_democracy!,
+        id: 'socdem_tax10',
+        seed: 42,
+        durationYears: 50,
+        government: {
+          ...SCENARIO_PRESETS.social_democracy!.government,
+          taxRate: 0.1,
+          politicalParticipation: 0,
+        },
+      }),
+      50
+    );
+
+    expect(lowTax.metrics[50]!.avgHealth).toBeLessThan(highTax.metrics[50]!.avgHealth - 4);
+    expect(lowTax.metrics[50]!.avgEducation).toBeLessThan(highTax.metrics[50]!.avgEducation - 0.8);
+    expect(lowTax.metrics[50]!.lifeExpectancy).toBeLessThan(highTax.metrics[50]!.lifeExpectancy - 2);
+  });
+
+  it('M-13: imposto 0% remove criação comunal de 18%, e 1% de imposto com controles em 1,0 não entrega serviço gratuito', () => {
+    const utopia = runSimulation(
+      cohortData,
+      { ...SCENARIO_PRESETS.utopian_communism!, seed: 42, durationYears: 20 },
+      20,
+      { lightMode: true }
+    );
+    for (const l of utopia.ledgers) {
+      expect(l.communalProductShare).toBe(0);
+      expect(l.incomeTaxes).toBe(0);
+    }
+
+    const freeLunchMyth = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.social_democracy!,
+        id: 'tax_1pct_sliders_max',
+        seed: 42,
+        durationYears: 50,
+        government: {
+          ...SCENARIO_PRESETS.social_democracy!.government,
+          taxRate: 0.01,
+          healthSpending: 1.0,
+          educationSpending: 1.0,
+          securitySpending: 0.2,
+          infraSpending: 0.2,
+          redistribution: 0.1,
+          politicalParticipation: 0,
+        },
+      }),
+      50
+    );
+    const funded = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.social_democracy!,
+        id: 'tax_40pct_sliders_mid',
+        seed: 42,
+        durationYears: 50,
+        government: {
+          ...SCENARIO_PRESETS.social_democracy!.government,
+          taxRate: 0.4,
+          healthSpending: 0.5,
+          educationSpending: 0.5,
+          securitySpending: 0.2,
+          infraSpending: 0.2,
+          redistribution: 0.1,
+          politicalParticipation: 0,
+        },
+      }),
+      50
+    );
+
+    expect(freeLunchMyth.metrics[50]!.avgHealth).toBeLessThan(funded.metrics[50]!.avgHealth - 8);
+    expect(freeLunchMyth.metrics[50]!.avgEducation).toBeLessThan(funded.metrics[50]!.avgEducation - 1.2);
+  });
+});
