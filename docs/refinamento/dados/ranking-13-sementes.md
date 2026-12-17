@@ -1,0 +1,32 @@
+| # | Cenário | Nota mediana | Mín.–máx. | Pop. final mín.–máx. | Extinções | Sementes com troca de regime | Trocas (máx.) |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | `baseline` | 7,87 | 7,71–7,96 | 95–393 | 0 | 0 de 13 | 0 |
+| 2 | `social_democracy` | 8,24 | 8,09–8,32 | 105–157 | 0 | 0 de 13 | 0 |
+| 3 | `free_market_minarchist` | 7,87 | 7,70–7,96 | 139–783 | 0 | 0 de 13 | 0 |
+| 4 | `constitutional_monarchy` | 7,83 | 7,57–8,04 | 487–2020 | 0 | 0 de 13 | 0 |
+| 5 | `eco_democracy_arid` | 8,13 | 7,98–8,28 | 85–166 | 0 | 0 de 13 | 0 |
+| 6 | `minarchy_libertarian` | 7,45 | 7,05–7,74 | 228–2023 | 0 | 0 de 13 | 0 |
+| 7 | `left_populism` | 6,88 | 6,43–7,20 | 155–1425 | 0 | 0 de 13 | 0 |
+| 8 | `right_populism` | 5,95 | 5,47–6,08 | 2190–2524 | 0 | 0 de 13 | 0 |
+| 9 | `military_dictatorship` | 4,71 | 4,16–4,88 | 2072–2323 | 0 | 0 de 13 | 0 |
+| 10 | `totalitarian_dictatorship` | 5,70 | 5,47–5,77 | 81–168 | 0 | 0 de 13 | 0 |
+| 11 | `absolute_monarchy` | 5,43 | 5,17–5,51 | 2377–2670 | 0 | 0 de 13 | 0 |
+| 12 | `autocracy` | 5,49 | 4,64–7,55 | 527–2690 | 0 | 13 de 13 | 1 |
+| 13 | `oligarchy_extractivist` | 6,68 | 4,15–7,39 | 137–661 | 0 | 13 de 13 | 1 |
+| 14 | `theocracy` | 5,29 | 4,62–5,38 | 2437–2990 | 0 | 0 de 13 | 0 |
+| 15 | `utopian_communism` | 8,45 | 8,38–8,57 | 101–479 | 0 | 0 de 13 | 0 |
+| 16 | `central_planning_socialism` | 6,96 | 6,86–7,10 | 100–150 | 0 | 0 de 13 | 0 |
+| 17 | `communitarianism` | 7,76 | 7,58–8,18 | 183–2360 | 0 | 0 de 13 | 0 |
+| 18 | `state_capitalism_tech` | 7,55 | 7,33–7,70 | 71–115 | 0 | 0 de 13 | 0 |
+| 19 | `technocracy` | 7,68 | 7,37–7,82 | 76–158 | 0 | 0 de 13 | 0 |
+| 20 | `anarchy` | 3,37 | 1,93–4,06 | 390–626 | 0 | 0 de 13 | 0 |
+| 21 | `post_crisis_reconstruction` | 7,73 | 7,61–7,83 | 90–163 | 0 | 0 de 13 | 0 |
+| 22 | `agrarian_commune` | 7,90 | 7,80–7,98 | 2343–2689 | 0 | 0 de 13 | 0 |
+| 23 | `custom_anarchy_arid` | 2,32 | 1,76–4,02 | 378–524 | 0 | 0 de 13 | 0 |
+| 24 | `custom_anarchy_fm_arid` | 3,17 | 0,73–4,64 | 26–160 | 0 | 1 de 13 | 1 |
+| 25 | `custom_tot_crony_arid` | 4,62 | 4,32–4,72 | 208–1272 | 0 | 0 de 13 | 0 |
+| 26 | `custom_catastrophe_ext` | 3,45 | 1,70–3,97 | 215–529 | 0 | 1 de 13 | 1 |
+| 27 | `custom_eco_balanced` | 8,38 | 8,26–8,49 | 99–187 | 0 | 0 de 13 | 0 |
+| 28 | `custom_theocracy_arid` | 4,72 | 2,35–4,97 | 2166–2583 | 0 | 0 de 13 | 0 |
+| 29 | `custom_minarchy_ind` | 7,27 | 6,96–7,35 | 133–748 | 0 | 0 de 13 | 0 |
+| 30 | `custom_socdem_aging` | 8,04 | 7,75–8,23 | 60–114 | 0 | 0 de 13 | 0 |

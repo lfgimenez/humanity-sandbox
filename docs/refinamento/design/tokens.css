@@ -1,0 +1,133 @@
+/*
+ * Tokens do redesign do Sandbox da Humanidade.
+ * Cole no topo de src/ui/styles.css, logo depois de `@import "tailwindcss";`.
+ * Tema claro em :root, tema escuro em .dark (classe no <html>).
+ * Os valores são os mesmos do protótipo em design/prototipo/.
+ */
+
+:root {
+  /* Superfícies: neutros com leve viés para o azul-petróleo do destaque */
+  --color-bg: #f4f6f7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #eef2f3;
+  --color-border: #d3dbde;
+  --color-text: #14212a;
+  --color-text-muted: #4d5f6b; /* 6,4:1 sobre --color-surface */
+
+  /* Destaque único: ação principal, seleção, ano atual */
+  --color-accent: #0b6e7f;
+  --color-accent-contrast: #ffffff;
+
+  /* Estado: nunca usar o destaque para estado */
+  --color-good: #1d7a4f;
+  --color-warn: #a86400;
+  --color-bad: #b3324a;
+
+  /* Rampa sequencial de 5 passos (lentes de renda, felicidade, idade). Do menor para o maior. */
+  --color-seq-1: #bfe3e8;
+  --color-seq-2: #7cc3cd;
+  --color-seq-3: #2f97a8;
+  --color-seq-4: #0b6e7f;
+  --color-seq-5: #073f49;
+
+  /* Forma */
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+
+  /* Tipo */
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, monospace;
+  --text-label: 11px; /* caixa alta, letter-spacing .06em */
+  --text-small: 12px; /* só para variação e legenda */
+  --text-body: 13px;
+  --text-strong: 15px;
+  --text-value: 20px; /* valor de indicador */
+  --text-title: 24px; /* um por tela */
+
+  /* Espaço: escala de 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Alvos */
+  --target-min: 36px; /* controle em tela com mouse */
+  --target-touch: 44px; /* controle em tela de toque */
+}
+
+.dark {
+  --color-bg: #0c1418;
+  --color-surface: #131e24;
+  --color-surface-raised: #1a2830;
+  --color-border: #2a3b45;
+  --color-text: #e6edf0;
+  --color-text-muted: #9db0ba; /* 7,9:1 sobre --color-surface */
+  --color-accent: #3fb6c8;
+  --color-accent-contrast: #06181c;
+  --color-good: #4cc38a;
+  --color-warn: #e0a030;
+  --color-bad: #ef6b85;
+  --color-seq-1: #1f5560;
+  --color-seq-2: #2b7d8c;
+  --color-seq-3: #3fb6c8;
+  --color-seq-4: #8fd6e0;
+  --color-seq-5: #dff4f7;
+}
+
+/* Expõe os tokens como utilitários do Tailwind 4: bg-surface, text-muted, border-border, rounded-card... */
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-raised: var(--color-surface-raised);
+  --color-border: var(--color-border);
+  --color-ink: var(--color-text);
+  --color-muted: var(--color-text-muted);
+  --color-accent: var(--color-accent);
+  --color-on-accent: var(--color-accent-contrast);
+  --color-good: var(--color-good);
+  --color-warn: var(--color-warn);
+  --color-bad: var(--color-bad);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-data);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+/* Todo número usa esta classe: indicadores, eixos, tabelas, anos. */
+.num {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rótulo de campo e de indicador. */
+.label {
+  font-size: var(--text-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

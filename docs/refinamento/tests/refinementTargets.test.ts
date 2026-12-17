@@ -1,0 +1,71 @@
+// Testes-alvo do refinamento. Copie para tests/ na raiz do repositório.
+//
+// Cada teste descreve um comportamento que o motor ainda NÃO tem. Por isso usa `it.fails`:
+// hoje a suíte passa porque a asserção falha. Quando o pacote indicado corrigir o motor,
+// o Vitest acusa "expected to fail, but passed". Nesse momento troque `it.fails` por `it`.
+// Não apague o teste nem afrouxe o limite para fazê-lo passar.
+import { describe, expect, it } from 'vitest';
+import rawData from '../humanidade_100.json';
+import { runSimulation } from '../src/engine/simulation';
+import { computeScenarioScore } from '../src/engine/scoring';
+import { BATTERY_SCENARIOS, CATASTROPHE_PAIR } from '../scripts/battery-scenarios';
+
+const SEED = 42;
+const LONG = 120_000;
+
+function run(id: string, years: number, seed = SEED) {
+  const sc = BATTERY_SCENARIOS.find((s) => s.id === id);
+  if (!sc) throw new Error(`cenário desconhecido: ${id}`);
+  const st: any = runSimulation(rawData as any, { ...sc, seed, durationYears: years }, years, { lightMode: true });
+  const score: any = computeScenarioScore(st.metrics, st.events);
+  return { st, metrics: st.metrics as any[], last: st.metrics[st.metrics.length - 1] as any, score: score.overall as number };
+}
+
+describe('alvos do refinamento (motor)', () => {
+  // Pacote B, item M-11
+  it.fails('M-11: o PIB do Ano 0 depende do sistema econômico', () => {
+    const a = run('free_market_minarchist', 1).metrics[0].gdpPerCapita;
+    const b = run('central_planning_socialism', 1).metrics[0].gdpPerCapita;
+    expect(Math.abs(a - b) / a).toBeGreaterThan(0.05);
+  });
+
+  // Pacote B, item M-17
+  it.fails('M-17: o planejamento central não termina com Gini de renda abaixo de 0,15', () => {
+    expect(run('central_planning_socialism', 200).last.incomeGini).toBeGreaterThanOrEqual(0.15);
+  }, LONG);
+
+  // Pacote D, item M-02
+  it.fails('M-02: a população da anarquia não converge para autoridade máxima', () => {
+    expect(run('anarchy', 150).last.meanValues.authority).toBeLessThan(0.8);
+  }, LONG);
+
+  // Pacote D, item M-01
+  it.fails('M-01: a autocracia troca de regime mais de uma vez em 500 anos', () => {
+    const changes = run('autocracy', 500).st.events.filter((e: any) => e.type === 'regime_change');
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+  }, LONG);
+
+  // Pacote F, item S-03
+  it.fails('S-03: a catástrofe composta não melhora a nota', () => {
+    expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
+  }, LONG);
+
+  // Pacote F, item S-04
+  it.fails('S-04: o comunismo utópico não vence a social-democracia só por parâmetro declarado', () => {
+    expect(run('utopian_communism', 500).score).toBeLessThanOrEqual(run('social_democracy', 500).score);
+  }, LONG);
+});
+
+describe('garantias que não podem quebrar', () => {
+  it('a mesma semente repete a mesma história', () => {
+    const a = run('baseline', 60);
+    const b = run('baseline', 60);
+    expect(a.last.population).toBe(b.last.population);
+    expect(a.last.gdpPerCapita).toBe(b.last.gdpPerCapita);
+    expect(a.score).toBe(b.score);
+  }, LONG);
+
+  it('sementes diferentes contam histórias diferentes', () => {
+    expect(run('baseline', 60, 1).last.gdpPerCapita).not.toBe(run('baseline', 60, 2).last.gdpPerCapita);
+  }, LONG);
+});
