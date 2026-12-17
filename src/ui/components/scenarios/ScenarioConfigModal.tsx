@@ -24,7 +24,7 @@ import type {
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { useAccessibleModal } from '../../hooks/useAccessibleModal';
 import { DISTRICT_LABELS } from '../../utils/format';
-import { parseImportedScenarioJson } from '../../utils/scenarioIO';
+import { MAX_IMPORT_JSON_BYTES, parseImportedScenarioJson } from '../../utils/scenarioIO';
 
 interface ScenarioConfigModalProps {
   open: boolean;
@@ -162,6 +162,10 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
     const file = input.files?.[0];
     if (!file) return;
     try {
+      if (file.size > MAX_IMPORT_JSON_BYTES) {
+        setImportFeedback('Erro: Arquivo JSON excede o limite máximo de 2 MB.');
+        return;
+      }
       const text = await file.text();
       const res = parseImportedScenarioJson(text);
       if (!res.ok) {
