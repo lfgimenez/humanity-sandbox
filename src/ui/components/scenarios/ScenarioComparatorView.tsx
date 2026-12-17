@@ -27,8 +27,11 @@ import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
 import { formatNum, formatPct, formatUsd } from '../../utils/format';
+import { LruCache } from '../../utils/lruCache';
 import { CivilizationStage, type StageViewMode } from '../views/CivilizationStage';
 import { ComparatorReportModal } from './ComparatorReportModal';
+
+export const COMPARATOR_SNAPSHOT_CACHE_CAPACITY = 60;
 
 export interface ForkComparatorSpec {
   baseScenario: ScenarioConfig;
@@ -52,7 +55,8 @@ interface SideState {
   scenario: ScenarioConfig | null;
   metrics: YearMetrics[];
   events: SimulationEvent[];
-  snapshotsByYear: Map<number, PersonYearSnapshot[]>;
+  currentSnapshot: PersonYearSnapshot[];
+  currentSnapshotYear: number;
   metaMap: Map<number, PersonStaticMeta>;
   civilizationEnded: boolean;
   endYear: number | null;
@@ -64,7 +68,8 @@ const EMPTY_SIDE: SideState = {
   scenario: null,
   metrics: [],
   events: [],
-  snapshotsByYear: new Map(),
+  currentSnapshot: [],
+  currentSnapshotYear: 0,
   metaMap: new Map(),
   civilizationEnded: false,
   endYear: null,
@@ -82,6 +87,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
 }) => {
   const clientARef = useRef<SimulationWorkerClient | null>(null);
   const clientBRef = useRef<SimulationWorkerClient | null>(null);
+  const cacheARef = useRef<LruCache<number, PersonYearSnapshot[]>>(
+    new LruCache<number, PersonYearSnapshot[]>(COMPARATOR_SNAPSHOT_CACHE_CAPACITY)
+  );
+  const cacheBRef = useRef<LruCache<number, PersonYearSnapshot[]>>(
+    new LruCache<number, PersonYearSnapshot[]>(COMPARATOR_SNAPSHOT_CACHE_CAPACITY)
+  );
+  const seekSeqRef = useRef(0);
   const inFlightRef = useRef(false);
 
   const [presetAId, setPresetAId] = useState<string>('__current__');
@@ -144,6 +156,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       setBusy(true);
       setError(null);
       inFlightRef.current = true;
+      seekSeqRef.current += 1;
+      cacheARef.current.clear();
+      cacheBRef.current.clear();
       try {
         if (forkSpec) {
           const base = cloneScenario(forkSpec.baseScenario);
@@ -176,12 +191,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           const aState = await cA.run(forkSpec.forkYear);
           const bForked = await cB.fork(forkSpec.forkYear, forkSpec.branchOverrides);
 
-          const snapMapA = new Map<number, PersonYearSnapshot[]>([
-            [aState.year, aState.latestSnapshot],
-          ]);
-          const snapMapB = new Map<number, PersonYearSnapshot[]>([
-            [bForked.year, bForked.latestSnapshot],
-          ]);
+          cacheARef.current.set(aState.year, aState.latestSnapshot);
+          cacheBRef.current.set(bForked.year, bForked.latestSnapshot);
 
           const forkedDurationB = forkSpec.branchOverrides.durationYears ?? base.durationYears;
           const maxForkDur = Math.max(base.durationYears, forkedDurationB);
@@ -195,7 +206,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             scenario: base,
             metrics: aState.metrics,
             events: aState.events,
-            snapshotsByYear: snapMapA,
+            currentSnapshot: aState.latestSnapshot,
+            currentSnapshotYear: aState.year,
             metaMap: new Map(aState.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: aState.civilizationEnded,
             endYear: aState.endYear,
@@ -206,7 +218,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             scenario: forkedScen,
             metrics: bForked.metrics,
             events: bForked.events,
-            snapshotsByYear: snapMapB,
+            currentSnapshot: bForked.latestSnapshot,
+            currentSnapshotYear: bForked.year,
             metaMap: new Map(bForked.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: bForked.civilizationEnded,
             endYear: bForked.endYear,
@@ -220,6 +233,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           const scenB = resolveScenario(presetBId);
           const [resA, resB] = await Promise.all([cA.reset(scenA), cB.reset(scenB)]);
 
+          cacheARef.current.set(0, resA.latestSnapshot);
+          cacheBRef.current.set(0, resB.latestSnapshot);
+
           setDurationA(scenA.durationYears);
           setDurationB(scenB.durationYears);
           setSideA({
@@ -227,7 +243,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             scenario: scenA,
             metrics: resA.metrics,
             events: resA.events,
-            snapshotsByYear: new Map([[0, resA.latestSnapshot]]),
+            currentSnapshot: resA.latestSnapshot,
+            currentSnapshotYear: 0,
             metaMap: new Map(resA.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: resA.civilizationEnded,
             endYear: resA.endYear,
@@ -238,7 +255,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             scenario: scenB,
             metrics: resB.metrics,
             events: resB.events,
-            snapshotsByYear: new Map([[0, resB.latestSnapshot]]),
+            currentSnapshot: resB.latestSnapshot,
+            currentSnapshotYear: 0,
             metaMap: new Map(resB.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: resB.civilizationEnded,
             endYear: resB.endYear,
@@ -328,6 +346,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       const cB = clientBRef.current;
       if (!cA || !cB || inFlightRef.current || bothReachedHorizon) return;
       inFlightRef.current = true;
+      seekSeqRef.current += 1;
       setError(null);
       try {
         const [dA, dB] = await Promise.all([
@@ -337,9 +356,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         const targetYear = Math.max(dA?.year ?? sideAYear, dB?.year ?? sideBYear);
 
         if (dA) {
+          cacheARef.current.set(dA.year, dA.latestSnapshot);
           setSideA((prev) => {
-            const nextSnaps = new Map(prev.snapshotsByYear);
-            nextSnaps.set(dA.year, dA.latestSnapshot);
             const nextMeta = new Map(prev.metaMap);
             for (const m of dA.newPersonsMeta) nextMeta.set(m.id, m);
             return {
@@ -347,18 +365,26 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               city: dA.city,
               metrics: [...prev.metrics, ...dA.newMetrics],
               events: [...prev.events, ...dA.newEvents],
-              snapshotsByYear: nextSnaps,
+              currentSnapshot: dA.latestSnapshot,
+              currentSnapshotYear: dA.year,
               metaMap: nextMeta,
               civilizationEnded: dA.civilizationEnded,
               endYear: dA.endYear,
             };
           });
+        } else if (sideA.currentSnapshotYear !== sideAYear) {
+          const snapA = cacheARef.current.get(sideAYear) ?? (await cA.getSnapshot(sideAYear));
+          cacheARef.current.set(sideAYear, snapA);
+          setSideA((prev) => ({
+            ...prev,
+            currentSnapshot: snapA,
+            currentSnapshotYear: sideAYear,
+          }));
         }
 
         if (dB) {
+          cacheBRef.current.set(dB.year, dB.latestSnapshot);
           setSideB((prev) => {
-            const nextSnaps = new Map(prev.snapshotsByYear);
-            nextSnaps.set(dB.year, dB.latestSnapshot);
             const nextMeta = new Map(prev.metaMap);
             for (const m of dB.newPersonsMeta) nextMeta.set(m.id, m);
             return {
@@ -366,12 +392,21 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               city: dB.city,
               metrics: [...prev.metrics, ...dB.newMetrics],
               events: [...prev.events, ...dB.newEvents],
-              snapshotsByYear: nextSnaps,
+              currentSnapshot: dB.latestSnapshot,
+              currentSnapshotYear: dB.year,
               metaMap: nextMeta,
               civilizationEnded: dB.civilizationEnded,
               endYear: dB.endYear,
             };
           });
+        } else if (sideB.currentSnapshotYear !== sideBYear) {
+          const snapB = cacheBRef.current.get(sideBYear) ?? (await cB.getSnapshot(sideBYear));
+          cacheBRef.current.set(sideBYear, snapB);
+          setSideB((prev) => ({
+            ...prev,
+            currentSnapshot: snapB,
+            currentSnapshotYear: sideBYear,
+          }));
         }
 
         setMaxYear(targetYear);
@@ -383,7 +418,15 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         inFlightRef.current = false;
       }
     },
-    [bothReachedHorizon, sideAReached, sideBReached, sideAYear, sideBYear]
+    [
+      bothReachedHorizon,
+      sideAReached,
+      sideBReached,
+      sideAYear,
+      sideBYear,
+      sideA.currentSnapshotYear,
+      sideB.currentSnapshotYear,
+    ]
   );
 
   const seekBoth = useCallback(
@@ -395,30 +438,39 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       const cB = clientBRef.current;
       if (!cA || !cB) return;
 
+      const reqSeq = ++seekSeqRef.current;
       try {
         const clampedA = Math.min(clamped, sideAYear);
         const clampedB = Math.min(clamped, sideBYear);
-        if (!sideA.snapshotsByYear.has(clampedA)) {
-          const snaps = await cA.getSnapshot(clampedA);
-          setSideA((prev) => {
-            const next = new Map(prev.snapshotsByYear);
-            next.set(clampedA, snaps);
-            return { ...prev, snapshotsByYear: next };
-          });
-        }
-        if (!sideB.snapshotsByYear.has(clampedB)) {
-          const snaps = await cB.getSnapshot(clampedB);
-          setSideB((prev) => {
-            const next = new Map(prev.snapshotsByYear);
-            next.set(clampedB, snaps);
-            return { ...prev, snapshotsByYear: next };
-          });
-        }
+
+        const cachedA = cacheARef.current.get(clampedA);
+        const cachedB = cacheBRef.current.get(clampedB);
+
+        const [snapsA, snapsB] = await Promise.all([
+          cachedA ? Promise.resolve(cachedA) : cA.getSnapshot(clampedA),
+          cachedB ? Promise.resolve(cachedB) : cB.getSnapshot(clampedB),
+        ]);
+
+        if (!cachedA) cacheARef.current.set(clampedA, snapsA);
+        if (!cachedB) cacheBRef.current.set(clampedB, snapsB);
+
+        if (seekSeqRef.current !== reqSeq) return;
+
+        setSideA((prev) =>
+          prev.currentSnapshotYear === clampedA && prev.currentSnapshot === snapsA
+            ? prev
+            : { ...prev, currentSnapshot: snapsA, currentSnapshotYear: clampedA }
+        );
+        setSideB((prev) =>
+          prev.currentSnapshotYear === clampedB && prev.currentSnapshot === snapsB
+            ? prev
+            : { ...prev, currentSnapshot: snapsB, currentSnapshotYear: clampedB }
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [maxYear, sideAYear, sideBYear, sideA.snapshotsByYear, sideB.snapshotsByYear]
+    [maxYear, sideAYear, sideBYear]
   );
 
   useEffect(() => {
@@ -502,8 +554,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
 
   const snapYearA = Math.min(syncYear, sideAYear);
   const snapYearB = Math.min(syncYear, sideBYear);
-  const snapsA = sideA.snapshotsByYear.get(snapYearA) ?? [];
-  const snapsB = sideB.snapshotsByYear.get(snapYearB) ?? [];
+  const snapsA = sideA.currentSnapshot;
+  const snapsB = sideB.currentSnapshot;
 
   const colorA = colorblind ? '#0072B2' : '#38bdf8';
   const colorB = colorblind ? '#E69F00' : '#f59e0b';
