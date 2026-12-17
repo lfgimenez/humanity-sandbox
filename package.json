@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build"
+    "build": "vite build",
+    "battery": "vite-node scripts/run-battery.ts --",
+    "battery:check": "vite-node scripts/check-acceptance.ts --"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
@@ -27,6 +29,7 @@
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
+    "vite-node": "^6.0.0",
     "vitest": "^2.1.8"
   }
 }
