@@ -23,7 +23,7 @@ function run(id: string, years: number, seed = SEED) {
 
 describe('alvos do refinamento (motor)', () => {
   // Pacote B, item M-11
-  it.fails('M-11: o PIB do Ano 0 depende do sistema econômico', () => {
+  it('M-11: o PIB do Ano 0 depende do sistema econômico', () => {
     const a = run('free_market_minarchist', 1).metrics[0].gdpPerCapita;
     const b = run('central_planning_socialism', 1).metrics[0].gdpPerCapita;
     expect(Math.abs(a - b) / a).toBeGreaterThan(0.05);

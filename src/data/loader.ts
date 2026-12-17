@@ -565,6 +565,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
     security: 0.7,
     capital: initialCapital,
     initialCapital,
+    referenceCapitalPerCapita: persons.length > 0 ? initialCapital / persons.length : 10000,
     technology: 1.0,
     priceIndex: 1.0,
     treasury: 0,

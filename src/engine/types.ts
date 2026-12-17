@@ -157,6 +157,23 @@ export interface CityState {
   security: number;
   capital: number;
   initialCapital: number;
+  /** Reference capital per capita from balanced environment before multipliers (M-11) */
+  referenceCapitalPerCapita: number;
+  /** Smooth transition state for institutional/economic regime changes (M-11) */
+  regimeTransition?: {
+    fromProdMult: number;
+    fromCapScale: number;
+    fromCapContributionShare: number;
+    fromNaturalInequality: number;
+    fromPrivateProperty: number;
+    yearsElapsed: number;
+    durationYears: number;
+  };
+  lastAppliedProdMult?: number;
+  lastAppliedCapScale?: number;
+  lastAppliedCapContributionShare?: number;
+  lastAppliedNaturalInequality?: number;
+  lastAppliedPrivateProperty?: number;
   /** Starts at 1.0 */
   technology: number;
   /** Starts at 1.0 */

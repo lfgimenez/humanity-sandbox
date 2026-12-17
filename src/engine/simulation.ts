@@ -16,7 +16,9 @@ import {
   updateHousingAndHomelessStatus,
 } from './demography';
 import {
+  beginRegimeTransition,
   calibrateEconomyBaseline,
+  computeSoilFertilityFromEnvironment,
   runCapitalAndInfrastructureStep,
   runLaborMarketStep,
   runPricesAndConsumptionStep,
@@ -122,7 +124,6 @@ export function createSimulation(
   loaded.city.environmentId = envPreset.id;
   if (envPreset.id !== 'balanced') {
     loaded.city.environmentHealth = envPreset.initialEnvironmentHealth;
-    loaded.city.soilFertility = envPreset.initialSoilFertility;
     loaded.city.technology = envPreset.initialTechnology;
     loaded.city.capital = Math.max(
       100000,
@@ -158,6 +159,10 @@ export function createSimulation(
       }
     }
   }
+  loaded.city.soilFertility = computeSoilFertilityFromEnvironment(
+    loaded.city.environmentHealth,
+    envPreset.maxSoilFertility
+  );
 
   const gov = cloneGovernment(scenario.government);
   const econ = cloneEconomy(scenario.economy);
@@ -166,10 +171,18 @@ export function createSimulation(
   calibrateEconomyBaseline(loaded.persons, loaded.city, gov, econ);
   updateHousingAndHomelessStatus(loaded.households, loaded.persons, loaded.city);
 
-  const initialGdp = loaded.persons.reduce(
-    (s, p) => (p.employed && p.sector !== 'none' ? s + p.annualIncome : s),
-    0
-  );
+  const neutralEvents = {
+    foodMultiplier: 1,
+    mortalityMultiplier: 1,
+    productionMultiplier: 1,
+    unemploymentShock: 0,
+    stressAdd: 0,
+  };
+  const year0Prod = runProductionStep(loaded.persons, loaded.city, gov, econ, neutralEvents, {
+    skipEnvironmentUpdate: true,
+    isYear0Init: true,
+  });
+  const initialGdp = year0Prod.gdp;
   const initialIncomeGini = computeAdultIncomeGini(0, loaded.persons);
   const initialLeaders = identifyOpinionLeaders(0, loaded.persons);
   const initialRuler = initializeActiveRuler(0, loaded.persons, initialLeaders, gov, econ);
@@ -583,6 +596,7 @@ export function stepYear(
     state.activeEconomy = stabilityResult.newEconomy;
     state.activeReligionPolicy = stabilityResult.newReligiousPolicy;
     state.activeRuler = stabilityResult.newRuler ?? null;
+    beginRegimeTransition(state.city, 10);
     if (stabilityResult.event) yearLogs.push(stabilityResult.event);
   }
 
@@ -769,6 +783,7 @@ export function forkSimulationAtYear(
     baseState.scenario.religiousPolicy = cloneReligiousPolicy(scenarioOverrides.religiousPolicy);
   }
   if (scenarioOverrides.government || scenarioOverrides.economy) {
+    beginRegimeTransition(baseState.city, 10);
     const living = baseState.persons.filter((p) => p.alive);
     const leaders = identifyOpinionLeaders(clampedForkYear, living);
     baseState.activeRuler = initializeActiveRuler(
