@@ -49,7 +49,7 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'tech-frontier-and-baumol',
     topicPt: 'Fronteira tecnológica, efeito Baumol e equilíbrio agrícola',
     assumptionPt:
-      'O avanço tecnológico sofre rendimentos decrescentes perto da fronteira (techFrontierDamping), enquanto custos urbanos e consumo mínimo acompanham parcialmente a produtividade. Quando há déficit alimentar, preços agrícolas sobem e o mercado realoca mão de obra para suprir a demanda básica; economias de mercado mantêm desemprego friccional.',
+      'A taxa base nominal de avanço tecnológico (0,5%–3,0%/ano) é modulada por rendimentos decrescentes perto da fronteira (techFrontierDamping), capital humano, massa crítica e atrito institucional — resultando na linha de base em crescimento observado de ~0,45%–0,57%/ano com Estado (e ~0,09%–0,16%/ano em anarquia). Custos urbanos e consumo mínimo acompanham parcialmente a produtividade.',
   },
   {
     id: 'happiness-material-and-repression',
@@ -67,7 +67,7 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'endogenous-politics-and-elections',
     topicPt: 'Eleições periódicas, sucessão e transições de regime',
     assumptionPt:
-      'Regimes com participação política >= 0,6 realizam eleições a cada 4 anos em que adultos votam conforme seus 5 eixos de valores, ajustando gradualmente impostos, redistribuição, saúde, educação e laicidade. Crises graves de legitimidade escolhem sucessores alinhados aos valores médios da população e podem desencadear transições de regime, acompanhadas pela distribuição de regimes finais no Monte Carlo.',
+      'Os cidadãos carregam 5 eixos contínuos de valores: authority, tradition, collectivism, nationalism (−1 a +1) e pragmatism (0 a 1). Regimes com participação política >= 0,6 realizam eleições a cada 4 anos, atualmente com candidato único selecionado por proximidade (argmax) à média da população (sem alternância efetiva até M-04). Crises graves de legitimidade escolhem sucessores e podem desencadear transições de regime.',
   },
   {
     id: 'environmental-feedback',
@@ -89,27 +89,27 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'city-environments',
-    topicPt: 'Ambientes e contextos iniciais da cidade',
+    topicPt: 'Ambientes, teto espacial e calibração inicial da cidade',
     assumptionPt:
-      'O módulo de Ambiente ajusta condições iniciais (saúde ambiental, fertilidade do solo, tecnologia, capital, moradia, segurança) e multiplicadores regionais de seca, produção de alimentos e natalidade, mantendo a mesma coorte base para experimentos contrafactuais comparáveis.',
+      'O módulo de Ambiente ajusta condições iniciais (saúde ambiental, fertilidade do solo, tecnologia, capital, moradia, segurança) e multiplicadores regionais. Na calibração atual da linha de base (pré-M-11), foodMultiplier (0,90× árido), initialTechnology (1,55× Metrópole Tech) e initialCapitalMultiplier (+45% no Polo Industrial) são neutralizados na normalização do Ano 0 em PIB e colheita (1,55× eleva apenas o custo de vida inicial). O teto espacial atual usa baseSpatialPopCap = 100 × 12 × 1,4 (1.680) mais bônus de verticalização tecnológica (observado até 2.824 hab.).',
   },
   {
     id: 'overall-composite-score',
     topicPt: 'Score Geral (0,00–10,00) por 6 pilares ponderados',
     assumptionPt:
-      'O Score Geral sintetiza 6 pilares normalizados (Bem-Estar & Saúde 25%, Prosperidade Econômica 20%, Equidade & Inclusão 18%, Instituições & Liberdade 15%, Sustentabilidade Ambiental 12%, Vitalidade Demográfica 10%), ponderando 60% do estado final + 40% da média histórica, menos penalidade por rupturas de regime (até −0,80). Na Vitalidade Demográfica, a fecundidade abaixo da reposição (< 2,1) sofre penalização assimétrica e perdas populacionais superiores a 25% no longo prazo aplicam redutor proporcional de até −2,00 pts no pilar. Trata-se de índice heurístico comparativo e não medida empírica absoluta.',
+      'O Score Geral sintetiza 6 pilares normalizados (Bem-Estar & Saúde 25%, Prosperidade Econômica 20%, Equidade & Inclusão 18%, Instituições & Liberdade 15%, Sustentabilidade Ambiental 12%, Vitalidade Demográfica 10%), ponderando 60% do estado final + 40% da média histórica, menos penalidade por rupturas de regime (até −0,80), além de descontos/tetos globais no retrato anual (freedomCap, repressionScoreDrag até −1,80, crisisDrag até −2,35 e teto global de 6,20 quando liberdade < 0,18). Na Vitalidade Demográfica, a fecundidade abaixo da reposição (< 2,1) sofre penalização assimétrica e perdas populacionais superiores a 25% no longo prazo aplicam redutor proporcional de até −2,00 pts no pilar. Trata-se de índice heurístico comparativo e não medida empírica absoluta.',
   },
   {
     id: 'society-challenges',
     topicPt: 'Desafios da Sociedade & Reação Comportamental dos Cidadãos',
     assumptionPt:
-      'Desafios programáveis (Impacto de Meteoro, Apagão Tecnológico, Chuva de Dinheiro, Muro Urbano, Inverno Solar e Avanço Radical da Longevidade) possuem fase de alerta prévio e fase ativa. Cada habitante (>= 14 anos) reage conforme seus 5 eixos de valores, religiosidade, escolaridade, riqueza relativa e legitimidade do regime (Mobilizar, Abrigo Privado, Fé, Protestar ou Adaptar), combinando a aderência popular com a capacidade do modelo de governo para determinar o desfecho.',
+      'Desafios programáveis (Impacto de Meteoro, Apagão Tecnológico, Chuva de Dinheiro, Muro Urbano, Inverno Solar e Avanço Radical da Longevidade) possuem fase de alerta prévio e fase ativa. Cada habitante (>= 14 anos) reage conforme seus 5 eixos de valores, religiosidade, escolaridade, riqueza relativa e legitimidade do regime (Mobilizar, Abrigo Privado, Fé, Protestar ou Adaptar). Observação da linha de base (pré-M-18/M-20): no Inverno Solar, a redução de soilFertility aplicada pelo desafio é sobrescrita no mesmo ano pela convergência ambiental.',
   },
   {
     id: 'progressive-welfare-and-reserves',
-    topicPt: 'Sustentabilidade fiscal, bem-estar progressivo e preços de equilíbrio',
+    topicPt: 'Sustentabilidade fiscal, preços e limiar de subsistência vs pobreza',
     assumptionPt:
-      'Transferências sociais e investimentos públicos em saúde e educação dependem da arrecadação e das reservas fiscais do governo, escalando em proporção progressiva sem criar moeda infinita. Os preços de bens e serviços reagem de forma elástica à oferta e demanda reais sem travamento artificial em piso fixo.',
+      'Transferências sociais e investimentos públicos em saúde e educação escalam sobre o orçamento efetivo. O índice de preços opera na faixa configurada [0,70; 4,00] (piso 0,98 em planejamento central) com reversão anual para 1,0 (0,6 × atual + 0,4 × alvo), permanecendo na faixa observada de 0,94 a 1,57. A linha de pobreza extrema usa <= US$ 785/ano (indexado pelo custo de vida), abaixo do custo base de subsistência adulta de US$ 900/ano (logo rendas entre US$ 785 e US$ 900 geram fome parcial mesmo na faixa moderada).',
   },
   {
     id: 'underground-religion-floor',

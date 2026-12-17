@@ -22,7 +22,7 @@ npm.cmd run dev
 # Checagem estrita de tipos TypeScript
 npm.cmd run typecheck
 
-# Executar suíte completa de testes automatizados (16 arquivos / 89 testes)
+# Executar suíte completa de testes automatizados
 npm.cmd test
 
 # Gerar build de produção (dist/)
@@ -39,7 +39,7 @@ npm.cmd run build
   - Execução isolada em **Web Worker** (`src/engine/simulation.worker.ts` / `workerClient.ts`) com deltas incrementais (`STEP_DELTA`) e consultas sob demanda (`GET_SNAPSHOT`, `GET_PERSON_TIMELINE`, `GET_LINEAGES`, `APPLY_DECREE`, `UPDATE_POLICIES`, `SET_DURATION`, `ADD_CHALLENGE`, `REMOVE_CHALLENGE`, `FORK`, `RUN_MONTE_CARLO`).
   - **Modo leve para Monte Carlo (`lightMode: true` em `simulation.ts`) + pool paralelo de workers (`runMonteCarloPool` em `workerClient.ts`):** pula snapshots por pessoa, descarta eventos individuais retendo apenas marcos macro (`regime_change`, `election`, `global_event`, `civilization_end`) e poda pessoas falecidas ao fim de cada ano — preservando **paridade bit-a-bit** no estado do PRNG, métricas e `Score Composto`, executando `N` sementes em paralelo via `Math.min(4, hardwareConcurrency || 2)` workers descartáveis com progresso por semente e cancelamento imediato (`AbortController` + `worker.terminate()`).
 - **Coorte inicial (`humanidade_100.json` → `src/data/loader.ts`):**
-  - 100 personagens iniciais distribuídos nos 5 distritos residenciais (`Centro`, `Distrito Industrial`, `Bairro Popular`, `Bairro Alto`, `Zona Agrícola`), com ruído inicial de ±20% por semente, concentração patrimonial realista (top 1% com ~40% da riqueza), conversão dos 5 eixos de valores (`-1` a `+1`), religiosidade, laços bidirecionais e `expansionReserves` para investimento público/comunal fracionário acumulável.
+  - 100 personagens iniciais distribuídos nos 5 distritos residenciais (`Centro`, `Distrito Industrial`, `Bairro Popular`, `Bairro Alto`, `Zona Agrícola`), com ruído inicial de ±20% por semente, concentração patrimonial realista (top 1% com ~40% da riqueza), conversão dos 5 eixos de valores (`authority`, `tradition`, `collectivism`, `nationalism` em `−1` a `+1` e `pragmatism` em `0` a `1`), religiosidade, laços bidirecionais e `expansionReserves` para investimento público/comunal fracionário acumulável.
 - **Domicílios e topologia compartilhada (`households.ts`, `cityLayout.ts`):**
   - Grade 48×32 com 6 distritos não sobrepostos + 5 marcos cívicos (`Prefeitura`, `Hospital Central`, `Escola Pública`, `Templo Principal`, `Tribunal`).
   - Casais, dependentes e órfãos acolhidos vivem em `Household` compartilhados; bloqueio de união entre parentes próximos, equilíbrio estrutural setorial (`computeTargetSectorJobs`) e herança exata via `partnerIdAtDeath`.
@@ -70,13 +70,13 @@ npm.cmd run build
 - **Filtro de Marcos:** alterne entre `Nenhum`, `Crises & Regimes` (padrão) e `Todos`.
 - **4 sub-abas especializadas (`FullStatsPanel.tsx`, eixo X alinhado ao Ano 0):**
   - **Demografia:** Pirâmide etária interativa por sexo e faixa quinquenal, População & Domicílios, Nascimentos & Óbitos, Expectativa de vida (`e0`), Fertilidade Total (`TFR` com reposição `2,1`) e Mortalidade Infantil (`‰`).
-  - **Economia:** PIB per capita (`US$`), Índice de Preços (base `1,00`), Desigualdade (Gini de renda e patrimônio), Faixas de Renda (`%`), Desemprego & Setor Informal (`%`), Meio Ambiente & Fertilidade do Solo (`%`) e Progresso Tecnológico (`×`).
+  - **Economia:** PIB per capita (`US$`), Índice de Preços (base `1,00`; faixa configurada `0,70–4,00` com piso `0,98` em planejamento e reversão anual para `1,0`, observado `0,94–1,57`), Desigualdade (Gini de renda e patrimônio), Faixas de Renda (`%`; pobreza extrema `<= US$ 785/ano` indexada ao custo de vida, abaixo do custo base de subsistência adulta de `US$ 900/ano`), Desemprego & Setor Informal (`%`), Meio Ambiente & Fertilidade do Solo (`%`) e Progresso Tecnológico (`×`; taxa base `0,5%–3,0%/ano` amortecida para `~0,45%–0,57%/ano` com Estado).
   - **Cultura & Política:** **Bússola Política 2D (Esquerda ↔ Direita × Libertário ↔ Autoritário)** (`PoliticalCompassCard.tsx`), **Raio-X Causal** (Legitimidade e Felicidade com `valor / máx` e `Δ` anual), **Espectro Esquerda ↔ Direita**, Legitimidade (`%`), Felicidade & Saúde (`0–100`), Escolaridade (`0–5`), Fome Média (`%`), Religiões (`%`), **5 Eixos de Valores Médios** e Religiosidade Média (`%`).
   - **Grupos:** curvas de felicidade por Religião, Etnia, Sexo, Faixa de Renda ou Distrito e tabela comparativa `Ano 0 → Ano X` com tamanho da amostra (`n`).
 - **Aba Linhagens & Líderes (`LeadersLineagesPanel.tsx`):** Chefe de Estado/Governo em exercício, top 5 líderes de opinião emergentes e legado genético das 100 linhagens fundadoras.
 
 ### 4. Experimentação Contrafactual: Regimes, Ambientes, Decretos, Fork, Comparador & Monte Carlo
-- **Configurar Cenário:** **22 presets curados em 4 categorias**, **18 modelos de governo**, **9 sistemas econômicos**, **6 ambientes iniciais de cidade** (`CITY_ENVIRONMENTS`), 6 políticas religiosas, semente, duração e agenda de eventos.
+- **Configurar Cenário:** **22 presets curados em 4 categorias**, **18 modelos de governo**, **9 sistemas econômicos**, **6 ambientes iniciais de cidade** (`CITY_ENVIRONMENTS`), 6 políticas religiosas, semente, duração e agenda de eventos. Na linha de base atual (`9ef27df`), o teto espacial base usa `100 × 12 × 1,4 = 1.680` hab. mais bônus de verticalização (observado até `2.824`), os multiplicadores iniciais de ambiente (`0,90×` árido, `+45%` capital industrial, `1,55×` tecnologia) são neutralizados na calibração do Ano 0 e eleições usam candidato único por `argmax` (detalhes em [`docs/especificacao-cenarios.md`](docs/especificacao-cenarios.md)).
 - **Decretos ao Vivo & Eventos Futuros:** 8 decretos institucionais no meio da simulação + injeção de eventos futuros.
 - **Desafios da Sociedade (`ChallengesModal.tsx`, `src/engine/challenges.ts`):** agende **6 desafios configuráveis** (*Impacto de Meteoro*, *Apagão Tecnológico*, *Chuva de Dinheiro*, *Muro Dividindo a Cidade*, *Inverno Solar*, *Hiperlongevidade*) com fase de alerta, severidade ajustável e reação individual por valores (*Mobilizados*, *Abrigo Privado*, *Fé*, *Protesto*, *Adaptação*).
 - **Bifurcar no Ano X (Fork):** congele o estado histórico e compare dois futuros alternativos mantendo eventos e políticas anteriores intactos.
@@ -84,7 +84,7 @@ npm.cmd run build
 - **Monte Carlo (`MonteCarloView.tsx`):** execute `10`, `20`, `30`, `50` ou `100` sementes (horizontes de `1` a `1000` anos) com **barra de progresso em tempo real (`Semente X de N`), tempo decorrido/estimado, cancelamento imediato e aviso de lote pesado**. Gera bandas `p10–p90`, taxa de sobrevivência e estabilidade de regime, distribuição de regimes finais (`finalRegimes`), gráfico de Score Composto e relatório detalhado (`MonteCarloReportModal.tsx`, distinguindo explicitamente **Score Composto** na tabela final de **Score Anual p50** nos marcos temporais, com `DP` de PIB/cap formatado em moeda).
 
 ### 5. Score Geral Composto (0,00–10,00) & Relatório Completo com IA (Templates + Gemini API opcional)
-- **Score Geral Composto (`src/engine/scoring.ts`):** nota contínua `0,00–10,00` (`A+` a `E`) agregando **6 pilares** (Bem-Estar & Saúde `25%`, Prosperidade Econômica `20%`, Equidade & Inclusão `18%`, Instituições & Liberdade `15%`, Sustentabilidade Ambiental `12%`, Vitalidade Demográfica `10%`), ponderando estado final (`60%`), trajetória (`40%`) e penalidade por rupturas institucionais (até `-0,80`).
+- **Score Geral Composto (`src/engine/scoring.ts`):** nota contínua `0,00–10,00` (`A+` a `E`) agregando **6 pilares** (Bem-Estar & Saúde `25%`, Prosperidade Econômica `20%`, Equidade & Inclusão `18%`, Instituições & Liberdade `15%`, Sustentabilidade Ambiental `12%`, Vitalidade Demográfica `10%`), ponderando estado final (`60%`), trajetória (`40%`) e penalidade por rupturas institucionais (até `-0,80`), além dos descontos e tetos globais do retrato anual (`freedomCap`, `repressionScoreDrag`, `crisisDrag` e teto `6,20` quando liberdade `< 0,18`). Detalhes completos das especificações vigentes da linha de base estão em [`docs/especificacao-cenarios.md`](docs/especificacao-cenarios.md) e [`docs/linha-de-base.md`](docs/linha-de-base.md).
 - Modais **"Resumo & IA"** / **"Relatório & IA"**: síntese narrativa determinística local por padrão (`.md` copiável/baixável) com suporte opcional à **Gemini API** em memória (`GeminiKeyPanel.tsx`, `@google/genai`, `Interactions API`, `store: false`, modelos `gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-3.1-flash-lite`) e fallback automático.
 
 ---
@@ -93,7 +93,7 @@ npm.cmd run build
 
 - **Determinismo e Paridade (`lightMode`):** saída idêntica bit-a-bit entre execução padrão e `lightMode: true` (`prngState`, métricas anuais e `Score Composto`); zero `Math.random()` (`tests/prng.test.ts`, `tests/simulation.test.ts`, `tests/critiqueRegressions.test.ts`).
 - **Desempenho:** 100 anos baseline executados em **`134,9–475,0 ms`** em ambiente de teste (`tests/simulation.test.ts`, requisito `< 2.000 ms`).
-- **Suíte automatizada completa (`npm.cmd test`):** **16/16 arquivos / 89/89 testes aprovados** (e `tsc --noEmit` + `vite build` aprovados sem erros).
+- **Suíte automatizada completa (`npm.cmd test`):** validada continuamente via Vitest (inclui determinismo, calibração, E/S JSON e segurança de interface). Confira [`docs/linha-de-base.md`](docs/linha-de-base.md) e [`docs/especificacao-cenarios.md`](docs/especificacao-cenarios.md) para os resultados da bateria de 13 sementes (390 execuções de 500 anos) e o alinhamento com a Seção 5.
 - **Calibração inicial e centenária (`Baseline`, semente 42, observada após Pacote #6):**
   - **Ano 0:** `e0 = 71,96` anos · `TFR = 2,32` (média Anos 5–15 = `2,29`) · `Gini renda = 0,5468` · `Gini patrimônio = 0,8585` · `PIB/cap = US$ 7.878` (continuidade Ano 0→1 dentro de ±2,5%).
   - **Ano 50 / Ano 100 (`Baseline`, semente 42):** `pop = 104` no Ano 50 e `pop = 108` no Ano 100, `PIB/cap = US$ 36.990`, `e0 = 79,69` anos, `TFR = 1,62`, `felicidade = 74,32`, `Gini renda = 0,4399`, `saúde ambiental = 63,12%` e desemprego médio de `2,6%`.
