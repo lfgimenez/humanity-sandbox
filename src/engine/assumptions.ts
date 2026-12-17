@@ -35,15 +35,15 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'role-tier-stratification',
-    topicPt: 'Estratificação intra-setorial (roleTier)',
+    topicPt: 'Estratificação intra-setorial (roleTier) e dinâmica distributiva',
     assumptionPt:
-      'Para evitar achatamento artificial do Gini de renda no Ano 1 dentro de um mesmo setor (ex.: empresário vs atendente em serviços), cada trabalhador recebe um multiplicador hierárquico roleTier calibrado no Ano 0 que evolui conforme escolaridade, laços e sistemas econômicos.',
+      'Para evitar achatamento artificial do Gini de renda no Ano 1 dentro de um mesmo setor (ex.: empresário vs atendente em serviços), cada trabalhador recebe um multiplicador hierárquico roleTier calibrado no Ano 0 (Gini de renda inicial ~0,55 e de riqueza ~0,86 no cenário base) que evolui conforme escolaridade, laços sociais e o sistema econômico vigente (com maior compressão salarial em sistemas igualitários e maior dispersão em livre mercado).',
   },
   {
     id: 'mortality-calibration',
-    topicPt: 'Calibração da expectativa de vida, teto de saúde e longevidade tecnológica',
+    topicPt: 'Calibração da expectativa de vida, leitos hospitalares e longevidade tecnológica',
     assumptionPt:
-      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base de Gompertz usa mortalityCalibrationMultiplier (0,64) para atingir e0 ≈ 72,0 anos no Ano 0, com redução gradual via tecnologia médica limitada por minTechMortalityFactor.',
+      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, capacidade de leitos hospitalares, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base de Gompertz usa mortalityCalibrationMultiplier (0,64) para atingir e0 ≈ 72,0 anos no Ano 0 (chegando perto de 80 anos no Ano 100 do baseline), com redução gradual via tecnologia médica limitada por minTechMortalityFactor e penalidade severa quando há déficit crítico de leitos e infraestrutura.',
   },
   {
     id: 'tech-frontier-and-baumol',
@@ -59,15 +59,15 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'fertility-calibration',
-    topicPt: 'Calibração da fertilidade total (≈ 2,3 filhos)',
+    topicPt: 'Calibração da fertilidade total e transição demográfica',
     assumptionPt:
-      'Como apenas 1 casal está formalmente casado no JSON inicial (preservando as biografias originais), a TFR potencial do ano 0 usa a prevalência de união de referência enquanto casamentos se formam a partir do ano 1; fertilityCalibrationMultiplier calibra o baseline para TFR ≈ 2,3.',
+      'Como apenas 1 casal está formalmente casado no JSON inicial (preservando as biografias originais), a TFR potencial do ano 0 usa a prevalência de união de referência enquanto casamentos se formam a partir do ano 1; fertilityCalibrationMultiplier calibra o baseline para TFR ≈ 2,3 no início, evoluindo organicamente na transição demográfica para ~1,6 filho por mulher no Ano 100 conforme crescem renda, escolaridade e longevidade.',
   },
   {
     id: 'endogenous-politics-and-elections',
-    topicPt: 'Eleições periódicas e sucessão guiada por valores',
+    topicPt: 'Eleições periódicas, sucessão e transições de regime',
     assumptionPt:
-      'Regimes com participação política >= 0,6 realizam eleições a cada 4 anos em que adultos votam conforme seus 5 eixos de valores, ajustando gradualmente impostos, redistribuição, saúde, educação e laicidade. Crises de legitimidade escolhem sucessores alinhados aos valores médios da população.',
+      'Regimes com participação política >= 0,6 realizam eleições a cada 4 anos em que adultos votam conforme seus 5 eixos de valores, ajustando gradualmente impostos, redistribuição, saúde, educação e laicidade. Crises graves de legitimidade escolhem sucessores alinhados aos valores médios da população e podem desencadear transições de regime, acompanhadas pela distribuição de regimes finais no Monte Carlo.',
   },
   {
     id: 'environmental-feedback',
@@ -104,5 +104,23 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     topicPt: 'Desafios da Sociedade & Reação Comportamental dos Cidadãos',
     assumptionPt:
       'Desafios programáveis (Impacto de Meteoro, Apagão Tecnológico, Chuva de Dinheiro, Muro Urbano, Inverno Solar e Avanço Radical da Longevidade) possuem fase de alerta prévio e fase ativa. Cada habitante (>= 14 anos) reage conforme seus 5 eixos de valores, religiosidade, escolaridade, riqueza relativa e legitimidade do regime (Mobilizar, Abrigo Privado, Fé, Protestar ou Adaptar), combinando a aderência popular com a capacidade do modelo de governo para determinar o desfecho.',
+  },
+  {
+    id: 'progressive-welfare-and-reserves',
+    topicPt: 'Sustentabilidade fiscal, bem-estar progressivo e preços de equilíbrio',
+    assumptionPt:
+      'Transferências sociais e investimentos públicos em saúde e educação dependem da arrecadação e das reservas fiscais do governo, escalando em proporção progressiva sem criar moeda infinita. Os preços de bens e serviços reagem de forma elástica à oferta e demanda reais sem travamento artificial em piso fixo.',
+  },
+  {
+    id: 'underground-religion-floor',
+    topicPt: 'Persistência minoritária e religiosidade clandestina',
+    assumptionPt:
+      'Mesmo em regimes secularistas estritos, ateísmo de Estado ou planejamento centralizado coercitivo, uma pequena fração persistente da população preserva crenças religiosas ou práticas informais/clandestinas (~7% a ~8% em horizontes de longo prazo), evitando extinção artificial absoluta da religiosidade.',
+  },
+  {
+    id: 'light-mode-monte-carlo',
+    topicPt: 'Execução leve (lightMode) e paralelismo no Monte Carlo',
+    assumptionPt:
+      'Para lotes longos de Monte Carlo (ex.: dezenas de sementes por até 1.000 anos), stepYear e runSimulation oferecem lightMode: true, que omite snapshots anuais por pessoa e microeventos individuais, e poda pessoas falecidas apenas ao final do ano após herança, sucessão e métricas — mantendo métricas e scores determinísticos bit-a-bit idênticos ao modo completo enquanto múltiplos Web Workers descartáveis processam as sementes em paralelo.',
   },
 ] as const;
