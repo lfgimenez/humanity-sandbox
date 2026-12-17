@@ -17,11 +17,13 @@ import {
 } from './demography';
 import {
   calibrateEconomyBaseline,
+  runCapitalAndInfrastructureStep,
   runLaborMarketStep,
   runPricesAndConsumptionStep,
   runProductionStep,
-  runTaxationAndInvestmentStep,
+  runTaxationAndBudgetStep,
 } from './economy';
+import { buildYearLedger } from './ledger';
 import { getCityEnvironment } from './environments';
 import { processChallengesStep } from './challenges';
 import { aggregateEventEffects, processGlobalEvents } from './events';
@@ -250,6 +252,8 @@ export function createSimulation(
     metrics: [initialMetrics],
     prngState: prng.getState(),
     lastYearBirthsByAgeGroup: {},
+    ledgers: [],
+    lastLedger: null,
   };
 }
 
@@ -276,6 +280,9 @@ export function stepYear(
     state.endYear = state.year;
     return state;
   }
+
+  const capitalStart = state.city.capital;
+  const treasuryStart = state.city.treasury;
 
   const prevMetrics = state.metrics[state.metrics.length - 1];
   const lastLegitimacy = prevMetrics ? prevMetrics.legitimacy : 0.6;
@@ -305,6 +312,7 @@ export function stepYear(
     logs: yearLogs,
   });
   state.activeChallenges = challengeResult.activeChallenges;
+  const capitalDisasterLoss = Math.max(0, capitalStart - state.city.capital);
   const eventEffects = {
     foodMultiplier: rawEffects.foodMultiplier * challengeResult.effects.foodMultiplier,
     mortalityMultiplier:
@@ -330,7 +338,7 @@ export function stepYear(
   }
 
   // 3. Production
-  const { gdp } = runProductionStep(
+  const { gdp, laborIncomeGross, capitalIncomeGross } = runProductionStep(
     state.persons,
     state.city,
     state.activeGovernment,
@@ -338,8 +346,8 @@ export function stepYear(
     eventEffects
   );
 
-  // 4. Taxation, redistribution, budget, capital & technology
-  const { healthBudgetPerCapita } = runTaxationAndInvestmentStep(
+  // 4. Taxation, redistribution & budget allocation
+  const fiscalRes = runTaxationAndBudgetStep(
     nextYear,
     state.persons,
     state.city,
@@ -348,14 +356,26 @@ export function stepYear(
     gdp,
     eventEffects
   );
+  const { healthBudgetPerCapita } = fiscalRes;
 
-  // 5. Prices & consumption (by household)
-  runPricesAndConsumptionStep(
+  // 5. Prices & consumption (by household) and savings-backed capital formation
+  const consumptionRes = runPricesAndConsumptionStep(
     nextYear,
     state.persons,
     state.households,
     state.city,
     state.activeEconomy
+  );
+  const capitalRes = runCapitalAndInfrastructureStep(
+    nextYear,
+    state.persons,
+    state.city,
+    state.activeGovernment,
+    state.activeEconomy,
+    gdp,
+    fiscalRes,
+    consumptionRes,
+    eventEffects
   );
 
   if (nextYear === 1) {
@@ -439,7 +459,7 @@ export function stepYear(
   state.lastYearBirthsByAgeGroup = birthsByAgeBracket;
 
   // 11. Inheritance
-  runInheritanceStep(
+  const inheritanceRes = runInheritanceStep(
     [...newlyDeceased, ...maternalDeceased],
     state.persons,
     state.city,
@@ -610,6 +630,51 @@ export function stepYear(
     activeChallenges: state.activeChallenges,
     prevSnapshots: lightMode ? undefined : state.snapshotsByYear[nextYear - 1],
   });
+
+  const yearLedger = buildYearLedger({
+    year: nextYear,
+    gdp,
+    laborIncomeGross,
+    capitalIncomeGross,
+    communalProductShare: fiscalRes.communalProductShare,
+    incomeTaxes: fiscalRes.incomeTaxes,
+    treasuryDraw: fiscalRes.treasuryDraw,
+    divertedCorruption: fiscalRes.divertedCorruption,
+    corruptionDeadweightLoss: fiscalRes.corruptionDeadweightLoss,
+    adminLoss: fiscalRes.adminLoss,
+    unallocatedFiscalToTreasury: fiscalRes.unallocatedFiscalToTreasury,
+    healthBudget: fiscalRes.healthBudget,
+    educationBudget: fiscalRes.educationBudget,
+    securityBudget: fiscalRes.securityBudget,
+    infraBudget: fiscalRes.infraBudget,
+    transferBudget: fiscalRes.transferBudget,
+    pensionContributions: fiscalRes.pensionContributions,
+    pensionBenefitsPaid: fiscalRes.pensionBenefitsPaid,
+    pensionRefunds: fiscalRes.pensionRefunds,
+    transfersPaid: fiscalRes.transfersPaid,
+    householdConsumption: consumptionRes.householdConsumption,
+    privateHouseholdSavings: consumptionRes.privateHouseholdSavings,
+    householdDissaving: consumptionRes.householdDissaving,
+    communalSavingsToTreasury: consumptionRes.communalSavingsToTreasury,
+    communalSocializedToTreasury: consumptionRes.communalSocializedToTreasury,
+    publicInfraInvestment: fiscalRes.infraBudget,
+    privateInvestment: capitalRes.privateInvestment,
+    capitalInvestmentAllocated: capitalRes.capitalInvestmentAllocated,
+    urbanExpansionAllocated: capitalRes.urbanExpansionAllocated,
+    capitalStart,
+    capitalDisasterLoss,
+    capitalDepreciation: capitalRes.capitalDepreciation,
+    capitalEnd: state.city.capital,
+    deathsWealthTotal: inheritanceRes.deathsWealthTotal,
+    deathsDebtWrittenOff: inheritanceRes.deathsDebtWrittenOff,
+    inheritanceTax: inheritanceRes.inheritanceTax,
+    inheritanceToHeirs: inheritanceRes.inheritanceToHeirs,
+    heirlessEstateToTreasury: inheritanceRes.heirlessEstateToTreasury,
+    treasuryStart,
+    treasuryEnd: state.city.treasury,
+  });
+  state.lastLedger = yearLedger;
+  state.ledgers.push(yearLedger);
 
   state.metrics.push(metrics);
   if (lightMode) {

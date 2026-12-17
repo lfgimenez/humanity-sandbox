@@ -1,3 +1,5 @@
+import type { YearLedger } from './ledger';
+
 export type Sex = 'M' | 'F';
 
 export type AreaType = 'urban' | 'rural';
@@ -787,6 +789,9 @@ export interface SimulationState {
   prngState: number;
   /** Internal tracking of births in reproductive-age women for realized TFR */
   lastYearBirthsByAgeGroup: Record<string, number>;
+  /** Annual double-entry economic & fiscal ledgers (M-12) */
+  ledgers: YearLedger[];
+  lastLedger: YearLedger | null;
 }
 
 export interface SimulationSummary {

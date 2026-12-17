@@ -153,7 +153,7 @@ function triggerSingleEvent(
       const d = city.districts[targetDistrict];
       const housingLoss = Math.max(1, Math.floor(d.housingCapacity * cfg.naturalDisasterHousingLossRatio));
       d.housingCapacity = Math.max(2, d.housingCapacity - housingLoss);
-      city.capital = Math.max(10000, city.capital * (1 - cfg.naturalDisasterCapitalLoss));
+      city.capital = Math.max(0, city.capital * (1 - cfg.naturalDisasterCapitalLoss));
       logs.push({
         year,
         type: 'global_event',

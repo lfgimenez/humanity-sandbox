@@ -977,8 +977,17 @@ export function runReproductionStep(
   return { births, infantDeaths, maternalDeaths, maternalDeceased, birthsByAgeBracket };
 }
 
+export interface InheritanceStepResult {
+  deathsWealthTotal: number;
+  deathsDebtWrittenOff: number;
+  inheritanceTax: number;
+  inheritanceToHeirs: number;
+  heirlessEstateToTreasury: number;
+}
+
 /**
- * Step 11: Inheritance (Section 4.11) — uses exact partnerIdAtDeath to avoid ex-spouse payout bug.
+ * Step 11: Inheritance (Section 4.11) — uses exact partnerIdAtDeath to avoid ex-spouse payout bug,
+ * tracks debts explicitly, and routes heirless estates to the treasury rather than creating capital (M-12).
  */
 export function runInheritanceStep(
   newlyDeceased: DeceasedRecord[],
@@ -986,8 +995,15 @@ export function runInheritanceStep(
   city: CityState,
   gov: GovernmentModule,
   econ: EconomicSystemModule
-): void {
-  if (newlyDeceased.length === 0) return;
+): InheritanceStepResult {
+  const result: InheritanceStepResult = {
+    deathsWealthTotal: 0,
+    deathsDebtWrittenOff: 0,
+    inheritanceTax: 0,
+    inheritanceToHeirs: 0,
+    heirlessEstateToTreasury: 0,
+  };
+  if (newlyDeceased.length === 0) return result;
 
   const byId = new Map<number, Person>();
   for (const p of persons) {
@@ -995,20 +1011,31 @@ export function runInheritanceStep(
   }
 
   const inheritanceTaxRate =
-    econ.id === 'utopian_common' || econ.privateProperty <= 0.05
+    econ.privateProperty <= 0.05
       ? 1.0
       : econ.privateProperty > 0.2
         ? clamp(SIMULATION_CONFIG.economy.inheritanceTaxBaseRate * (0.4 + 1.2 * gov.taxRate), 0, 0.7)
-        : 0.85;
+        : gov.stateCapacity <= 0.05 && gov.taxRate === 0
+          ? 0
+          : 0.85;
 
   for (const { person: deceased, partnerIdAtDeath } of newlyDeceased) {
-    const estate = Math.max(0, deceased.wealth);
+    if (deceased.wealth < 0) {
+      result.deathsDebtWrittenOff += -deceased.wealth;
+      deceased.wealth = 0;
+      continue;
+    }
+    const estate = deceased.wealth;
     if (estate <= 0) continue;
     deceased.wealth = 0;
+    result.deathsWealthTotal += estate;
 
     const tax = estate * inheritanceTaxRate;
     const netEstate = estate - tax;
     city.treasury += tax;
+    result.inheritanceTax += tax;
+
+    if (netEstate <= 0) continue;
 
     const livingSpouse = partnerIdAtDeath !== null ? byId.get(partnerIdAtDeath) : undefined;
     const livingChildren = deceased.childrenIds
@@ -1019,13 +1046,15 @@ export function runInheritanceStep(
       livingSpouse.wealth += netEstate * 0.5;
       const childShare = (netEstate * 0.5) / livingChildren.length;
       for (const c of livingChildren) c.wealth += childShare;
+      result.inheritanceToHeirs += netEstate;
     } else if (livingSpouse) {
       livingSpouse.wealth += netEstate;
+      result.inheritanceToHeirs += netEstate;
     } else if (livingChildren.length > 0) {
       const childShare = netEstate / livingChildren.length;
       for (const c of livingChildren) c.wealth += childShare;
+      result.inheritanceToHeirs += netEstate;
     } else if (econ.privateProperty > 0.3) {
-      // Private-property economies pass heirless net estates to living family ties or productive capital
       const familyIds = new Set<number>();
       for (const pid of deceased.parentIds) {
         if (byId.has(pid)) familyIds.add(pid);
@@ -1050,11 +1079,16 @@ export function runInheritanceStep(
         for (const fid of [...familyIds].sort((a, b) => a - b)) {
           byId.get(fid)!.wealth += share;
         }
+        result.inheritanceToHeirs += netEstate;
       } else {
-        city.capital += netEstate;
+        city.treasury += netEstate;
+        result.heirlessEstateToTreasury += netEstate;
       }
     } else {
       city.treasury += netEstate;
+      result.heirlessEstateToTreasury += netEstate;
     }
   }
+
+  return result;
 }

@@ -167,7 +167,7 @@ export function calibrateEconomyBaseline(
       (econ.id === 'crony_extractivism' ? 0.8 : 1.0);
     const effectiveTotalCapIncome =
       rawTotalCapIncome > 0 ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling) : 0;
-    const netGdpContributionShare = econ.id === 'crony_extractivism' ? -0.59 : 1.0;
+    const netGdpContributionShare = econ.id === 'crony_extractivism' ? 0.0 : 1.0;
     year1CapMult = Math.max(
       0.45,
       1 + (effectiveTotalCapIncome * netGdpContributionShare) / totalEmployedIncome
@@ -274,6 +274,8 @@ function isStatelessMarketBreakdown(
 export interface ProductionOutput {
   gdp: number;
   employedOutputByPersonId: Map<number, number>;
+  laborIncomeGross: number;
+  capitalIncomeGross: number;
 }
 
 /**
@@ -317,6 +319,8 @@ export function runProductionStep(
   const employedOutputByPersonId = new Map<number, number>();
   const effectiveProdTech = computeEffectiveEconomyTech(city.technology, econ.id);
   let gdp = 0;
+  let laborIncomeGross = 0;
+  let capitalIncomeGross = 0;
   let agriEffectiveEffort = 0;
   let industryWorkerCount = 0;
   let livingCount = 0;
@@ -384,6 +388,8 @@ export function runProductionStep(
     }
   }
 
+  laborIncomeGross = gdp;
+
   // Private capital return in private-property economies (bounded by labor GDP & extraction transfer)
   if (econ.privateProperty > 0.15) {
     const totalWealth = persons.reduce((s, p) => (p.alive ? s + Math.max(0, p.wealth) : s), 0);
@@ -405,22 +411,34 @@ export function runProductionStep(
           ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling)
           : 0;
       const effectiveRate = effectiveTotalCapIncome / totalWealth;
-      const netGdpContributionShare = econ.id === 'crony_extractivism' ? 0.0 : 1.0;
 
-      if (econ.id === 'crony_extractivism' && laborGdp > 0) {
-        const extractionShare = clamp((effectiveTotalCapIncome * 0.65) / laborGdp, 0, 0.18);
-        for (const p of persons) {
-          if (!p.alive || p.annualIncome <= 0) continue;
-          p.annualIncome *= 1 - extractionShare;
+      if (econ.id === 'crony_extractivism') {
+        const rentTransfer =
+          laborGdp > 0 ? Math.min(laborGdp * 0.18, effectiveTotalCapIncome * 0.65) : 0;
+        const extractionShare = laborGdp > 0 ? rentTransfer / laborGdp : 0;
+        if (extractionShare > 0) {
+          for (const p of persons) {
+            if (!p.alive || p.annualIncome <= 0) continue;
+            p.annualIncome *= 1 - extractionShare;
+          }
         }
-        gdp = laborGdp * (1 - extractionShare);
-      }
-
-      for (const p of persons) {
-        if (!p.alive || p.wealth <= 0) continue;
-        const capIncome = p.wealth * effectiveRate;
-        p.annualIncome += capIncome;
-        gdp += capIncome * netGdpContributionShare;
+        const rentRate = rentTransfer / totalWealth;
+        for (const p of persons) {
+          if (!p.alive || p.wealth <= 0) continue;
+          p.annualIncome += p.wealth * rentRate;
+        }
+        laborIncomeGross = laborGdp - rentTransfer;
+        capitalIncomeGross = rentTransfer;
+        gdp = laborGdp;
+      } else {
+        for (const p of persons) {
+          if (!p.alive || p.wealth <= 0) continue;
+          const capIncome = p.wealth * effectiveRate;
+          p.annualIncome += capIncome;
+          gdp += capIncome;
+        }
+        laborIncomeGross = laborGdp;
+        capitalIncomeGross = effectiveTotalCapIncome;
       }
     }
   }
@@ -506,13 +524,50 @@ export function runProductionStep(
     envPreset.foodMultiplier *
     eventEffects.foodMultiplier;
 
-  return { gdp, employedOutputByPersonId };
+  return { gdp, employedOutputByPersonId, laborIncomeGross, capitalIncomeGross };
+}
+
+export interface TaxationAndBudgetResult {
+  healthBudgetPerCapita: number;
+  educationBudgetPerStudent: number;
+  avgEducation: number;
+  incomeTaxes: number;
+  communalProductShare: number;
+  treasuryDraw: number;
+  divertedCorruption: number;
+  corruptionDeadweightLoss: number;
+  adminLoss: number;
+  unallocatedFiscalToTreasury: number;
+  healthBudget: number;
+  educationBudget: number;
+  securityBudget: number;
+  infraBudget: number;
+  transferBudget: number;
+  pensionContributions: number;
+  pensionBenefitsPaid: number;
+  pensionRefunds: number;
+  transfersPaid: number;
+}
+
+export interface ConsumptionStepResult {
+  householdConsumption: number;
+  privateHouseholdSavings: number;
+  householdDissaving: number;
+  communalSavingsToTreasury: number;
+  communalSocializedToTreasury: number;
+}
+
+export interface CapitalInvestmentResult {
+  privateInvestment: number;
+  capitalInvestmentAllocated: number;
+  urbanExpansionAllocated: number;
+  capitalDepreciation: number;
 }
 
 /**
- * Step 3: Taxation, Corruption, Redistribution, Budget & Capital/Tech Investment (Section 4.3 & 6)
+ * Step 4: Taxation, Corruption, Redistribution & Public Budget Allocation (M-12 accounting)
  */
-export function runTaxationAndInvestmentStep(
+export function runTaxationAndBudgetStep(
   year: number,
   persons: Person[],
   city: CityState,
@@ -520,16 +575,31 @@ export function runTaxationAndInvestmentStep(
   econ: EconomicSystemModule,
   gdp: number,
   eventEffects: EventAggregatedEffects
-): {
-  healthBudgetPerCapita: number;
-  educationBudgetPerStudent: number;
-  avgEducation: number;
-} {
+): TaxationAndBudgetResult {
   const living = persons.filter((p) => p.alive);
   const pop = living.length;
-  if (pop === 0) {
-    return { healthBudgetPerCapita: 0, educationBudgetPerStudent: 0, avgEducation: 0 };
-  }
+  const empty: TaxationAndBudgetResult = {
+    healthBudgetPerCapita: 0,
+    educationBudgetPerStudent: 0,
+    avgEducation: 0,
+    incomeTaxes: 0,
+    communalProductShare: 0,
+    treasuryDraw: 0,
+    divertedCorruption: 0,
+    corruptionDeadweightLoss: 0,
+    adminLoss: 0,
+    unallocatedFiscalToTreasury: 0,
+    healthBudget: 0,
+    educationBudget: 0,
+    securityBudget: 0,
+    infraBudget: 0,
+    transferBudget: 0,
+    pensionContributions: 0,
+    pensionBenefitsPaid: 0,
+    pensionRefunds: 0,
+    transfersPaid: 0,
+  };
+  if (pop === 0) return empty;
 
   // Collect progressive income taxes modulated by gov.redistribution while keeping aggregate revenue consistent
   const progressivity = clamp((gov.redistribution - 0.15) / 0.75, 0, 1);
@@ -566,22 +636,51 @@ export function runTaxationAndInvestmentStep(
     totalTaxes += tax;
   }
 
-  const isUtopianCommon = econ.id === 'utopian_common';
+  const isCommunalCommon = econ.privateProperty <= 0.05 && econ.market <= 0.05;
+  const redistrWeight = isCommunalCommon ? 0 : gov.redistribution;
+  const weightSum =
+    gov.healthSpending +
+    gov.educationSpending +
+    gov.securitySpending +
+    gov.infraSpending +
+    redistrWeight;
+
+  // M-12: communal public budget is deducted from product BEFORE personal income pooling (never created from thin air)
+  let communalProductShare = 0;
+  if (gov.taxRate === 0 && isCommunalCommon && weightSum > 0) {
+    const communalRate = 0.18;
+    for (const p of living) {
+      if (p.annualIncome <= 0) continue;
+      const contrib = p.annualIncome * communalRate;
+      p.annualIncome -= contrib;
+      communalProductShare += contrib;
+    }
+  }
+
   const treasuryDraw =
-    !isUtopianCommon && city.treasury > 0 ? Math.min(city.treasury * 0.08, gdp * 0.06) : 0;
+    weightSum > 0 && city.treasury > 0 ? Math.min(city.treasury * 0.03, gdp * 0.02) : 0;
   if (treasuryDraw > 0) {
     city.treasury = Math.max(0, city.treasury - treasuryDraw);
   }
-  const grossFiscalInflow = totalTaxes + treasuryDraw;
+  const grossFiscalInflow = totalTaxes + communalProductShare + treasuryDraw;
 
-  // Corruption wastes ~48% as deadweight economic loss and diverts ~52% to well-connected elites
+  // Corruption wastes ~48% as explicit deadweight fiscal loss and diverts ~52% to well-connected elites
   const corruptionLoss = grossFiscalInflow * gov.corruption * 0.45;
   const divertedCorruption = corruptionLoss * 0.52;
-  const communalPublicBudget =
-    econ.id === 'utopian_common' || gov.id === 'utopian_communism' ? gdp * 0.18 : 0;
-  const effectiveBudget =
-    Math.max(0, grossFiscalInflow - corruptionLoss) * (0.4 + 0.6 * gov.stateCapacity) +
-    communalPublicBudget;
+  const corruptionDeadweightLoss = corruptionLoss - divertedCorruption;
+  const postCorruptionBudget = Math.max(0, grossFiscalInflow - corruptionLoss);
+
+  let effectiveBudget = 0;
+  let adminLoss = 0;
+  let unallocatedFiscalToTreasury = 0;
+  if (weightSum <= 0) {
+    unallocatedFiscalToTreasury = postCorruptionBudget;
+    city.treasury += unallocatedFiscalToTreasury;
+  } else {
+    const adminEfficiency = 0.4 + 0.6 * gov.stateCapacity;
+    effectiveBudget = postCorruptionBudget * adminEfficiency;
+    adminLoss = postCorruptionBudget - effectiveBudget;
+  }
 
   if (divertedCorruption > 0) {
     const powerScores = living.map((p) => ({
@@ -617,8 +716,11 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
-  // Contributory public pension system in redistributive welfare states (supports low-income retirees safely)
-  if (!isUtopianCommon && gov.redistribution >= 0.45 && gov.stateCapacity >= 0.35) {
+  // Contributory public pension system in redistributive welfare states
+  let pensionContributions = 0;
+  let pensionBenefitsPaid = 0;
+  let pensionRefunds = 0;
+  if (!isCommunalCommon && gov.redistribution >= 0.45 && gov.stateCapacity >= 0.35) {
     const pensionContribRate = clamp(
       (gov.redistribution - 0.38) * 0.22 * gov.stateCapacity,
       0,
@@ -638,20 +740,25 @@ export function runTaxationAndInvestmentStep(
         pensionPool += levy;
         contribPaid[i] = levy;
       }
+      pensionContributions = pensionPool;
       const postWorkerMean =
         contributors.reduce((s, c) => s + c.annualIncome, 0) / contributors.length;
       const maxTotalPension = retirees.length * postWorkerMean * 0.72;
       if (pensionPool > maxTotalPension) {
         const excessRatio = (pensionPool - maxTotalPension) / pensionPool;
         for (let i = 0; i < contributors.length; i++) {
-          contributors[i]!.annualIncome += contribPaid[i]! * excessRatio;
+          const refund = contribPaid[i]! * excessRatio;
+          contributors[i]!.annualIncome += refund;
+          pensionRefunds += refund;
         }
         pensionPool = maxTotalPension;
       }
       const tierSum = retirees.reduce((s, r) => s + 0.65 + 0.35 * clamp(r.roleTier, 0.3, 1.8), 0);
       for (const r of retirees) {
         const weight = 0.65 + 0.35 * clamp(r.roleTier, 0.3, 1.8);
-        r.annualIncome += (pensionPool * weight) / Math.max(0.01, tierSum);
+        const benefit = (pensionPool * weight) / Math.max(0.01, tierSum);
+        r.annualIncome += benefit;
+        pensionBenefitsPaid += benefit;
       }
     }
   }
@@ -667,22 +774,14 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Budget allocation across health, education, security, infra, redistribution
-  const redistrWeight = isUtopianCommon ? 0 : gov.redistribution;
-  const weightSum =
-    gov.healthSpending +
-    gov.educationSpending +
-    gov.securitySpending +
-    gov.infraSpending +
-    redistrWeight;
-
-  const norm = weightSum > 0 ? weightSum : 1;
-  const healthBudget = effectiveBudget * (gov.healthSpending / norm);
-  const educationBudget = effectiveBudget * (gov.educationSpending / norm);
-  const securityBudget = effectiveBudget * (gov.securitySpending / norm);
-  const infraBudget = effectiveBudget * (gov.infraSpending / norm);
-  const transferBudget = isUtopianCommon ? 0 : effectiveBudget * (gov.redistribution / norm);
+  const healthBudget = weightSum > 0 ? effectiveBudget * (gov.healthSpending / weightSum) : 0;
+  const educationBudget = weightSum > 0 ? effectiveBudget * (gov.educationSpending / weightSum) : 0;
+  const securityBudget = weightSum > 0 ? effectiveBudget * (gov.securitySpending / weightSum) : 0;
+  const infraBudget = weightSum > 0 ? effectiveBudget * (gov.infraSpending / weightSum) : 0;
+  const transferBudget = weightSum > 0 ? effectiveBudget * (redistrWeight / weightSum) : 0;
 
   // Income-tested social transfers prioritize unemployed adults, low-income earners, needy retirees, and children
+  let transfersPaid = 0;
   if (transferBudget > 0) {
     const needWeights: number[] = [];
     let totalNeed = 0;
@@ -703,32 +802,132 @@ export function runTaxationAndInvestmentStep(
     }
     if (totalNeed > 0) {
       for (let i = 0; i < living.length; i++) {
-        living[i]!.annualIncome += (transferBudget * needWeights[i]!) / totalNeed;
+        const payout = (transferBudget * needWeights[i]!) / totalNeed;
+        living[i]!.annualIncome += payout;
+        transfersPaid += payout;
       }
     } else {
       const equal = transferBudget / pop;
-      for (const p of living) p.annualIncome += equal;
+      for (const p of living) {
+        p.annualIncome += equal;
+        transfersPaid += equal;
+      }
     }
   }
 
-  // Capital depreciation (5%/year) & investment (Section 6)
+  // Public security index (0..1)
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 1200 * costIdx), 0, 1);
+  const unemployedShare =
+    living.filter((p) => {
+      const age = year - p.birthYear;
+      return age >= 18 && age < 65 && !p.employed;
+    }).length / Math.max(1, pop);
+  const isHorizontalCommunal =
+    gov.id === 'utopian_communism' || gov.id === 'communitarianism';
+  const communalCohesionBonus = isHorizontalCommunal
+    ? clamp(
+        0.14 +
+          0.12 *
+            (living.reduce((s, p) => s + (p.values.collectivism + 1) / 2, 0) / Math.max(1, pop)) *
+            (1 - unemployedShare),
+        0.1,
+        0.28
+      )
+    : 0;
+  city.security = clamp(
+    0.35 +
+      0.4 * gov.securitySpending * gov.stateCapacity +
+      0.15 * secFundingNorm +
+      communalCohesionBonus -
+      0.35 * unemployedShare -
+      (eventEffects.stressAdd > 0 ? 0.12 : 0),
+    0.1,
+    0.98
+  );
+
+  const avgEducation = living.reduce((s, p) => s + p.education, 0) / pop;
+  const schoolAgeCount = Math.max(
+    1,
+    living.filter((p) => {
+      const age = year - p.birthYear;
+      return age >= 6 && age <= 17;
+    }).length
+  );
+
+  return {
+    healthBudgetPerCapita: healthBudget / pop,
+    educationBudgetPerStudent: educationBudget / schoolAgeCount,
+    avgEducation,
+    incomeTaxes: totalTaxes,
+    communalProductShare,
+    treasuryDraw,
+    divertedCorruption,
+    corruptionDeadweightLoss,
+    adminLoss,
+    unallocatedFiscalToTreasury,
+    healthBudget,
+    educationBudget,
+    securityBudget,
+    infraBudget,
+    transferBudget,
+    pensionContributions,
+    pensionBenefitsPaid,
+    pensionRefunds,
+    transfersPaid,
+  };
+}
+
+/**
+ * Step 5b: Capital Formation (from real infrastructure budget & household savings),
+ * Urban Capacity Expansion & Technology Growth (M-12)
+ */
+export function runCapitalAndInfrastructureStep(
+  year: number,
+  persons: Person[],
+  city: CityState,
+  gov: GovernmentModule,
+  econ: EconomicSystemModule,
+  gdp: number,
+  fiscal: TaxationAndBudgetResult,
+  consumptionRes: ConsumptionStepResult,
+  eventEffects: EventAggregatedEffects
+): CapitalInvestmentResult {
+  const living = persons.filter((p) => p.alive);
+  const pop = living.length;
+  if (pop === 0) {
+    return {
+      privateInvestment: 0,
+      capitalInvestmentAllocated: 0,
+      urbanExpansionAllocated: 0,
+      capitalDepreciation: 0,
+    };
+  }
+
   const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
-  const privateInvestment =
-    gdp *
+  const netPrivateSavings = Math.max(
+    0,
+    consumptionRes.privateHouseholdSavings - consumptionRes.householdDissaving
+  );
+  const desiredPrivateInvestment =
+    Math.max(0, gdp) *
     0.14 *
-    econ.privateProperty *
+    clamp(econ.privateProperty, 0, 1) *
     (1 - 0.25 * gov.taxRate) *
     (statelessMarket ? 0.35 : 1) *
-    eventEffects.productionMultiplier;
-  const totalInvestment = Math.max(0, infraBudget + privateInvestment);
-
-  city.capital =
-    city.capital * (1 - SIMULATION_CONFIG.economy.capitalDepreciationRate) +
+    Math.min(1, eventEffects.productionMultiplier);
+  const privateInvestment = clamp(desiredPrivateInvestment, 0, netPrivateSavings);
+  const totalInvestment = Math.max(0, fiscal.infraBudget + privateInvestment);
+  const capitalInvestmentAllocated =
     totalInvestment * SIMULATION_CONFIG.economy.investmentToCapitalShare;
-  city.capital = Math.max(20000, city.capital);
+  const urbanExpansionAllocated = totalInvestment - capitalInvestmentAllocated;
+
+  const capitalDepreciation =
+    city.capital * SIMULATION_CONFIG.economy.capitalDepreciationRate;
+  city.capital = Math.max(0, city.capital - capitalDepreciation + capitalInvestmentAllocated);
 
   // Urban capacity expansion (household housing units, jobs, health beds, school seats)
-  const expansionBudget = totalInvestment * (1 - SIMULATION_CONFIG.economy.investmentToCapitalShare);
+  const expansionBudget = urbanExpansionAllocated;
   const baseHouseholdCap = (100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap) / 2;
   const verticalizationScale =
     1 + Math.min(0.75, Math.log1p(Math.max(0, city.technology - 1)) * 0.3);
@@ -876,7 +1075,7 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Depreciate unfunded hospital beds and school seats down to minimal community floors
-  const bedMaintenanceBudget = healthBudget + bedFunds;
+  const bedMaintenanceBudget = fiscal.healthBudget + bedFunds;
   const bedMaintenanceNeed = city.healthBeds * bedUnitCost * 0.08;
   const minCommunityBeds = Math.max(1, Math.round(pop * 0.018));
   if (city.healthBeds > minCommunityBeds && bedMaintenanceBudget < bedMaintenanceNeed) {
@@ -891,7 +1090,7 @@ export function runTaxationAndInvestmentStep(
     reserves.bedDecay = 0;
   }
 
-  const seatMaintenanceBudget = educationBudget + schoolFunds;
+  const seatMaintenanceBudget = fiscal.educationBudget + schoolFunds;
   const seatMaintenanceNeed = city.schoolSeats * seatUnitCost * 0.08;
   const minCommunitySeats = Math.max(2, Math.round(pop * 0.028));
   if (city.schoolSeats > minCommunitySeats && seatMaintenanceBudget < seatMaintenanceNeed) {
@@ -906,7 +1105,7 @@ export function runTaxationAndInvestmentStep(
     reserves.seatDecay = 0;
   }
 
-  // Balanced attrition when formal jobs exceed workforce-adjusted ceiling (avoids de-industrializing low-pop cities)
+  // Balanced attrition when formal jobs exceed workforce-adjusted ceiling
   const currentFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
   if (currentFormalJobs > maxFormalJobs) {
     const excessJobs = currentFormalJobs - maxFormalJobs;
@@ -940,7 +1139,7 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling
-  const avgEducation = living.reduce((s, p) => s + p.education, 0) / pop;
+  const avgEducation = fiscal.avgEducation;
   const capPerCapitaRatio = clamp((city.capital / pop) / Math.max(1, city.initialCapital / 100), 0.3, 2.0);
   const techDriver = clamp(
     0.45 * (avgEducation / 5) +
@@ -975,54 +1174,16 @@ export function runTaxationAndInvestmentStep(
     (statelessMarket ? 0.4 : 1);
   city.technology = Number((city.technology * (1 + techGrowth)).toFixed(5));
 
-  // Public security index (0..1)
-  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
-  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 1200 * costIdx), 0, 1);
-  const unemployedShare =
-    living.filter((p) => {
-      const age = year - p.birthYear;
-      return age >= 18 && age < 65 && !p.employed;
-    }).length / Math.max(1, pop);
-  const isHorizontalCommunal =
-    gov.id === 'utopian_communism' || gov.id === 'communitarianism';
-  const communalCohesionBonus = isHorizontalCommunal
-    ? clamp(
-        0.14 +
-          0.12 *
-            (living.reduce((s, p) => s + (p.values.collectivism + 1) / 2, 0) / Math.max(1, pop)) *
-            (1 - unemployedShare),
-        0.1,
-        0.28
-      )
-    : 0;
-  city.security = clamp(
-    0.35 +
-      0.4 * gov.securitySpending * gov.stateCapacity +
-      0.15 * secFundingNorm +
-      communalCohesionBonus -
-      0.35 * unemployedShare -
-      (eventEffects.stressAdd > 0 ? 0.12 : 0),
-    0.1,
-    0.98
-  );
-
-  const schoolAgeCount = Math.max(
-    1,
-    living.filter((p) => {
-      const age = year - p.birthYear;
-      return age >= 6 && age <= 17;
-    }).length
-  );
-
   return {
-    healthBudgetPerCapita: healthBudget / pop,
-    educationBudgetPerStudent: educationBudget / schoolAgeCount,
-    avgEducation,
+    privateInvestment,
+    capitalInvestmentAllocated,
+    urbanExpansionAllocated,
+    capitalDepreciation,
   };
 }
 
 /**
- * Step 4: Prices & Consumption per Household (Section 4.4)
+ * Step 5: Prices & Consumption per Household (Section 4.4)
  */
 export function runPricesAndConsumptionStep(
   year: number,
@@ -1030,9 +1191,16 @@ export function runPricesAndConsumptionStep(
   households: Household[],
   city: CityState,
   econ: EconomicSystemModule
-): void {
+): ConsumptionStepResult {
+  const result: ConsumptionStepResult = {
+    householdConsumption: 0,
+    privateHouseholdSavings: 0,
+    householdDissaving: 0,
+    communalSavingsToTreasury: 0,
+    communalSocializedToTreasury: 0,
+  };
   const living = persons.filter((p) => p.alive);
-  if (living.length === 0) return;
+  if (living.length === 0) return result;
 
   let foodDemand = 0;
   let workforceCount = 0;
@@ -1072,8 +1240,10 @@ export function runPricesAndConsumptionStep(
     Number((0.6 * city.priceIndex + 0.4 * targetPrice).toFixed(4))
   );
 
-  const isCommunalNoPrivateProp = econ.id === 'utopian_common' || econ.privateProperty <= 0.05;
+  const isCommunalNoPrivateProp = econ.privateProperty <= 0.05;
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const visitedIds = new Set<number>();
+
   for (const hh of households) {
     const members = hh.memberIds
       .map((id) => byId.get(id))
@@ -1085,6 +1255,7 @@ export function runPricesAndConsumptionStep(
     let totalSubsistenceCost = 0;
 
     for (const m of members) {
+      visitedIds.add(m.id);
       const age = year - m.birthYear;
       const baseCost =
         age < 18
@@ -1100,17 +1271,22 @@ export function runPricesAndConsumptionStep(
       for (const m of members) {
         m.hunger = rationHunger;
         const surplus = Math.max(0, m.annualIncome - totalSubsistenceCost / members.length);
+        const sav = surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5;
+        result.householdConsumption += m.annualIncome - sav;
         if (isCommunalNoPrivateProp) {
-          city.treasury += surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5;
+          city.treasury += sav;
+          result.communalSavingsToTreasury += sav;
           const personalBuffer = (totalSubsistenceCost / members.length) * 0.5;
           const excess = Math.max(0, m.wealth - personalBuffer);
           if (excess > 0) {
             const socialized = excess * 0.12;
             m.wealth -= socialized;
             city.treasury += socialized;
+            result.communalSocializedToTreasury += socialized;
           }
         } else {
-          m.wealth = Math.max(0, m.wealth + surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5);
+          m.wealth = Math.max(0, m.wealth + sav);
+          result.privateHouseholdSavings += sav;
         }
       }
       continue;
@@ -1136,29 +1312,53 @@ export function runPricesAndConsumptionStep(
     const householdHunger = clamp(Math.max(incomeHunger, physicalHunger * 0.85), 0, 1);
     const surplus = totalIncome - totalSubsistenceCost;
 
-    for (const m of members) {
-      m.hunger = householdHunger;
-      if (surplus > 0) {
+    if (surplus > 0) {
+      let hhSavingsTotal = 0;
+      for (const m of members) {
+        m.hunger = householdHunger;
         const share = m.annualIncome > 0 ? m.annualIncome / Math.max(1, totalIncome) : 1 / members.length;
         const savingsAmount = surplus * share * SIMULATION_CONFIG.economy.savingsRate;
+        hhSavingsTotal += savingsAmount;
         if (isCommunalNoPrivateProp) {
           city.treasury += savingsAmount;
+          result.communalSavingsToTreasury += savingsAmount;
           const personalBuffer = (totalSubsistenceCost / members.length) * 0.5;
           const excess = Math.max(0, m.wealth - personalBuffer);
           if (excess > 0) {
             const socialized = excess * 0.12;
             m.wealth -= socialized;
             city.treasury += socialized;
+            result.communalSocializedToTreasury += socialized;
           }
         } else {
           m.wealth = Math.max(0, m.wealth + savingsAmount);
+          result.privateHouseholdSavings += savingsAmount;
         }
-      } else if (m.wealth > 0) {
-        const draw = Math.min(m.wealth, Math.abs(surplus) / members.length);
-        m.wealth = Math.max(0, m.wealth - draw);
       }
+      result.householdConsumption += totalIncome - hhSavingsTotal;
+    } else {
+      let hhDrawTotal = 0;
+      for (const m of members) {
+        m.hunger = householdHunger;
+        if (m.wealth > 0) {
+          const draw = Math.min(m.wealth, Math.abs(surplus) / members.length);
+          m.wealth = Math.max(0, m.wealth - draw);
+          hhDrawTotal += draw;
+        }
+      }
+      result.householdDissaving += hhDrawTotal;
+      result.householdConsumption += totalIncome + hhDrawTotal;
     }
   }
+
+  // Defensive accounting if any living person is temporarily detached from households
+  for (const p of living) {
+    if (!visitedIds.has(p.id)) {
+      result.householdConsumption += p.annualIncome;
+    }
+  }
+
+  return result;
 }
 
 /**
