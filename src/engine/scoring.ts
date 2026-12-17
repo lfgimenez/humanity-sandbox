@@ -181,8 +181,11 @@ export function computeSnapshotScore(
       ? clamp(1 - (2.1 - m.totalFertilityRate) / 1.15, 0, 1) * 10
       : clamp(1 - (m.totalFertilityRate - 2.1) / 2.0, 0, 1) * 10;
   const effectiveImr = smoothedInfantMortalityRate ?? m.infantMortalityRate;
-  const infantScore = clamp(1 - effectiveImr / 60, 0, 1) * 10;
-  const demographyRaw = 0.5 * popScore + 0.35 * tfrScore + 0.15 * infantScore;
+  const highImrPenalty = effectiveImr > 20 ? clamp((effectiveImr - 20) * 0.16, 0, 3.5) : 0;
+  const infantScore = clamp((1 - effectiveImr / 60) * 10 - highImrPenalty, 0, 10);
+  const lifeVitalityFactor =
+    m.lifeExpectancy < 62 ? clamp((m.lifeExpectancy - 30) / 32, 0.25, 1.0) : 1.0;
+  const demographyRaw = (0.5 * popScore + 0.35 * tfrScore + 0.15 * infantScore) * lifeVitalityFactor;
 
   const rawByKey: Record<ScorePillarKey, number> = {
     wellbeing: round2(wellbeingRaw),
@@ -208,7 +211,9 @@ export function computeSnapshotScore(
 
   const repressionScoreDrag =
     meanFreedom < 0.3 ? clamp((0.3 - meanFreedom) * 6.5, 0, 1.8) : 0;
-  let overall = pillars.reduce((sum, p) => sum + p.score * p.weight, 0) - repressionScoreDrag;
+  const crisisDrag = computeHumanitarianCrisisDrag(m, extremeShare);
+  let overall =
+    pillars.reduce((sum, p) => sum + p.score * p.weight, 0) - repressionScoreDrag - crisisDrag;
   if (meanFreedom < 0.18) {
     overall = Math.min(overall, 6.2);
   }
@@ -216,6 +221,25 @@ export function computeSnapshotScore(
     overall: round2(overall),
     pillars,
   };
+}
+
+function computeSnapshotExtremeShare(m: YearMetrics): number {
+  const adults =
+    m.povertyCounts.extreme +
+    m.povertyCounts.moderate +
+    m.povertyCounts.middle +
+    m.povertyCounts.high;
+  return adults > 0 ? m.povertyCounts.extreme / adults : 0;
+}
+
+function computeHumanitarianCrisisDrag(m: YearMetrics, extremeShare = computeSnapshotExtremeShare(m)): number {
+  if (m.population <= 0) return 0;
+  const hungerDrag = m.avgHunger > 0.12 ? clamp((m.avgHunger - 0.12) * 5.0, 0, 1.15) : 0;
+  const lifeDrag = m.lifeExpectancy < 62 ? clamp((62 - m.lifeExpectancy) / 15, 0, 1.0) : 0;
+  const povertyDrag = extremeShare > 0.35 ? clamp((extremeShare - 0.35) * 1.8, 0, 0.7) : 0;
+  const jobCollapseDrag =
+    m.unemploymentRate > 0.22 ? clamp((m.unemploymentRate - 0.22) * 3.5, 0, 0.95) : 0;
+  return clamp(hungerDrag + lifeDrag + povertyDrag + jobCollapseDrag, 0, 2.35);
 }
 
 /**
@@ -260,6 +284,7 @@ export function computeScenarioScore(
   };
   let trajOverallSum = 0;
   let trajFreedomSum = 0;
+  let trajCrisisDragSum = 0;
 
   for (let i = startIdx; i < metrics.length; i++) {
     const m = metrics[i]!;
@@ -267,6 +292,7 @@ export function computeScenarioScore(
     const snap = computeSnapshotScore(m, smoothedImr);
     trajOverallSum += snap.overall;
     trajFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
+    trajCrisisDragSum += computeHumanitarianCrisisDrag(m);
     for (const p of snap.pillars) {
       pillarSums[p.key] += p.score;
     }
@@ -310,11 +336,17 @@ export function computeScenarioScore(
   ).length;
   const regimePenalty = Number(Math.min(0.8, regimeChangesCount * 0.25).toFixed(2));
 
+  const humanitarianGlobalDrag =
+    last.population > 0
+      ? Number((0.65 * computeHumanitarianCrisisDrag(last) + 0.35 * (trajCrisisDragSum / n)).toFixed(2))
+      : 0;
+
   let overall =
     blendedPillars.reduce((sum, p) => sum + p.score * p.weight, 0) -
     regimePenalty -
     severeContractionGlobalPenalty -
-    repressionGlobalDrag;
+    repressionGlobalDrag -
+    humanitarianGlobalDrag;
   if (last.population > 0 && blendedFreedom < 0.18) {
     overall = Math.min(overall, 6.2);
   }

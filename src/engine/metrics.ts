@@ -163,7 +163,14 @@ export function computeTotalFertilityRate(
         )
       : actualUnionShare;
 
-  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(livingPersons.length);
+  const livingPopCount = Math.max(1, livingPersons.length);
+  const avgHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
+  const avgHealth = livingPersons.reduce((s, p) => s + p.health, 0) / livingPopCount;
+  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(
+    livingPersons.length,
+    avgHunger,
+    avgHealth
+  );
   const unionMultiplier = effectiveUnionShare * 1.0 + (1 - effectiveUnionShare) * effectiveUnpartneredMult;
 
   let tfr = 0;

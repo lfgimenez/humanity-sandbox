@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import { generateCulturalName } from '../src/data/nameGenerator';
 import type { RawHumanityData } from '../src/data/rawTypes';
-import { computeAnnualDeathProbability, runHealthStep } from '../src/engine/demography';
+import { createScheduledChallenge } from '../src/engine/challenges';
+import {
+  computeAnnualDeathProbability,
+  computeSmallPopFertilityContext,
+  runHealthStep,
+} from '../src/engine/demography';
 import { processGlobalEvents } from '../src/engine/events';
 import {
   alignEconomyForGovernment,
@@ -775,5 +780,118 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     expect(ecoPol100).toBeGreaterThan(0.06);
     expect(basePol100).toBeGreaterThan(0.06);
     expect(rpPol100).toBeGreaterThan(ecoPol100 + 0.08);
+  });
+
+  it('validates Pacote #5.1: stateless rule-of-law penalty, anarchy realignment, Critical (E) score & genuine catastrophe extinction', () => {
+    // 1) Market economies without rule of law lose formal jobs & productivity (never $200k utopia)
+    const statelessMarket = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        economy: { ...ECONOMY_PRESETS.free_market },
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: 150,
+      }),
+      150,
+      { lightMode: true }
+    );
+    const smLast = statelessMarket.metrics[statelessMarket.metrics.length - 1]!;
+    expect(smLast.gdpPerCapita).toBeLessThan(30000);
+    expect(smLast.unemploymentRate + smLast.informalShare).toBeGreaterThan(0.35);
+
+    // 2) Anarchy transition realigns crony/state/central economies to gift_economy and religious policy to secular
+    expect(alignEconomyForGovernment('anarchy', ECONOMY_PRESETS.crony_extractivism).id).toBe('gift_economy');
+    expect(alignEconomyForGovernment('anarchy', ECONOMY_PRESETS.state_capitalism).id).toBe('gift_economy');
+    expect(alignEconomyForGovernment('anarchy', ECONOMY_PRESETS.central_planning).id).toBe('gift_economy');
+
+    const collapsedDictatorship = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.totalitarian_dictatorship!,
+        economy: { ...ECONOMY_PRESETS.crony_extractivism },
+        religiousPolicy: { ...RELIGIOUS_POLICY_PRESETS.theocratic_christian },
+        environmentId: 'arid_climate',
+        seed: 5,
+        durationYears: 25,
+        challenges: [
+          createScheduledChallenge('solar_winter', {
+            announceYear: 5,
+            targetYear: 6,
+            durationYears: 10,
+            severity: 1.5,
+          }),
+        ],
+      }),
+      25,
+      { lightMode: true }
+    );
+    expect(collapsedDictatorship.activeGovernment.id).toBe('anarchy');
+    expect(collapsedDictatorship.activeEconomy.id).toBe('gift_economy');
+    expect(collapsedDictatorship.activeReligionPolicy.id).toBe('secular');
+    expect(collapsedDictatorship.activeReligionPolicy.officialReligion).toBeNull();
+
+    // 3) Prolonged Anarchy + Arid settles in Crítico (E) (< 3.5) with devout-tradition consistency
+    const anarchyArid500 = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: 500,
+      }),
+      500,
+      { lightMode: true }
+    );
+    const anarchyScore = computeScenarioScore(anarchyArid500.metrics, anarchyArid500.events);
+    expect(anarchyScore.overall).toBeLessThan(3.5);
+    expect(anarchyScore.gradeLabelPt).toBe('Crítico (E)');
+    const meanRelig =
+      anarchyArid500.persons.reduce((s, p) => s + p.religiosity, 0) /
+      Math.max(1, anarchyArid500.persons.length);
+    const meanTrad =
+      anarchyArid500.persons.reduce((s, p) => s + p.values.tradition, 0) /
+      Math.max(1, anarchyArid500.persons.length);
+    expect(meanRelig).toBeGreaterThan(0.7);
+    expect(meanTrad).toBeGreaterThan(-0.15);
+
+    // 4) Small-population viability gate preserves healthy stabilizer but removes rescue in famine collapse -> extinction
+    expect(computeSmallPopFertilityContext(20, 0, 80).smallPopStabilizer).toBeGreaterThan(2.0);
+    expect(computeSmallPopFertilityContext(20, 0.45, 35).smallPopStabilizer).toBe(1);
+
+    const extinctionRun = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: 120,
+        challenges: [
+          createScheduledChallenge('solar_winter', {
+            announceYear: 5,
+            targetYear: 6,
+            durationYears: 80,
+            severity: 2.0,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 10,
+            targetYear: 12,
+            severity: 2.0,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 22,
+            targetYear: 24,
+            severity: 2.0,
+          }),
+        ],
+      }),
+      120,
+      { lightMode: true }
+    );
+    expect(extinctionRun.civilizationEnded).toBe(true);
+    expect(extinctionRun.metrics[extinctionRun.metrics.length - 1]!.population).toBe(0);
+    expect(computeScenarioScore(extinctionRun.metrics, extinctionRun.events).overall).toBeLessThanOrEqual(
+      1.5
+    );
   });
 });

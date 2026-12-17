@@ -18,11 +18,13 @@ import {
   generateTemplateComparatorSummary,
   generateTemplateMonteCarloSummary,
 } from '../src/ui/narrative/advancedReports';
+import { extractScenarioSummaryFacts } from '../src/ui/narrative/factExtractor';
 import {
   generateComparatorNarrative,
   generateMonteCarloNarrative,
 } from '../src/ui/narrative/geminiNarrator';
 import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
+import { generateTemplateScenarioSummary } from '../src/ui/narrative/templateNarrator';
 
 const cohortData = rawData as RawHumanityData;
 
@@ -295,5 +297,54 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     );
     expect(succMilestone?.categoryPt).toBe('Sucessão');
     expect(decreeMilestone?.categoryPt).toBe('Decreto');
+  });
+
+  it('penalizes humanitarian collapse to Crítico (E) (< 3.5) and pluralizes extreme poverty count cleanly', () => {
+    const baseSim = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 20, seed: 42 }),
+      20
+    );
+    const healthyLast = baseSim.metrics[baseSim.metrics.length - 1]!;
+    const healthySnap = computeSnapshotScore(healthyLast);
+    expect(healthySnap.overall).toBeGreaterThan(5.0);
+
+    const collapsedSnapshot: YearMetrics = {
+      ...healthyLast,
+      population: 220,
+      lifeExpectancy: 43.4,
+      avgHunger: 0.308,
+      avgHealth: 44,
+      avgHappiness: 44,
+      infantMortalityRate: 28.6,
+      totalFertilityRate: 2.7,
+      gdpPerCapita: 7500,
+      unemploymentRate: 0.38,
+      informalShare: 0.28,
+      povertyCounts: { extreme: 108, moderate: 30, middle: 22, high: 0 },
+    };
+    const collapsedSnap = computeSnapshotScore(collapsedSnapshot, 28.6);
+    const collapsedDemo = collapsedSnap.pillars.find((p) => p.key === 'demography')!;
+    expect(collapsedDemo.score).toBeLessThan(4.5);
+    expect(collapsedSnap.overall).toBeLessThan(3.5);
+    expect(gradeLabelForScore(collapsedSnap.overall)).toBe('Crítico (E)');
+
+    const facts = extractScenarioSummaryFacts({
+      scenario: baseSim.scenario,
+      activeGovernmentNamePt: baseSim.activeGovernment.namePt,
+      activeEconomyNamePt: baseSim.activeEconomy.namePt,
+      metrics: baseSim.metrics,
+      events: baseSim.events,
+      civilizationEnded: baseSim.civilizationEnded,
+      lineageReport: null,
+      decreesAppliedCount: 0,
+    });
+    expect(facts).not.toBeNull();
+    expect(generateTemplateScenarioSummary({ ...facts!, extremePovertyEnd: 1 })).toContain(
+      '1 pessoa em pobreza extrema'
+    );
+    expect(generateTemplateScenarioSummary({ ...facts!, extremePovertyEnd: 2 })).toContain(
+      '2 pessoas em pobreza extrema'
+    );
   });
 });

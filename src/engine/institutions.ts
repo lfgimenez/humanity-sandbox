@@ -483,7 +483,7 @@ export function computeInstitutionalEfficiency(
     if (gov.id === 'utopian_communism') return 0.96;
     return econ.id === 'cooperativism' || econ.id === 'gift_economy' || econ.id === 'utopian_common'
       ? 0.92
-      : 0.82;
+      : 0.55;
   }
   const capacityFactor = 0.72 + 0.38 * gov.stateCapacity;
   const corruptionDrag = 1 - 0.35 * gov.corruption;
@@ -1280,7 +1280,13 @@ export function alignEconomyForGovernment(
   if (newGovId === 'oligarchy') {
     return cloneEconomy(ECONOMY_PRESETS.crony_extractivism);
   }
-  if (newGovId === 'anarchy' && (currentEcon.id === 'central_planning' || currentEcon.id === 'utopian_common')) {
+  if (
+    newGovId === 'anarchy' &&
+    (currentEcon.id === 'central_planning' ||
+      currentEcon.id === 'utopian_common' ||
+      currentEcon.id === 'crony_extractivism' ||
+      currentEcon.id === 'state_capitalism')
+  ) {
     return cloneEconomy(ECONOMY_PRESETS.gift_economy);
   }
   if (
@@ -1437,6 +1443,10 @@ export function evaluatePoliticalStability(
       newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.theocratic_hindu);
     } else {
       newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.theocratic_christian);
+    }
+  } else if (newGov.id === 'anarchy') {
+    if (currentRelPolicy.id !== 'secular' || currentRelPolicy.officialReligion !== null) {
+      newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);
     }
   } else if ((newGov.id === 'liberal_democracy' || newGov.id === 'eco_democracy') && currentRelPolicy.tolerance < 0.4) {
     newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);

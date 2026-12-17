@@ -202,6 +202,26 @@ export function calibrateEconomyBaseline(
   city.food = Math.max(1, initFarmEffort) * city.foodPerFarmerBase * initFoodProdMult;
 }
 
+/**
+ * Market, state-capitalist, or extractivist economies suffer acute contract/enforcement drag
+ * when operating without rule of law (anarchy or collapsed state capacity with weak security).
+ */
+function isStatelessMarketBreakdown(
+  gov: GovernmentModule,
+  econ: EconomicSystemModule,
+  city: CityState
+): boolean {
+  const statelessOrCollapsed =
+    gov.id === 'anarchy' || (gov.stateCapacity < 0.2 && city.security < 0.55);
+  const marketOrExtractive =
+    econ.id === 'free_market' ||
+    econ.id === 'mixed_economy' ||
+    econ.id === 'state_capitalism' ||
+    econ.id === 'crony_extractivism' ||
+    econ.id === 'green_economy';
+  return statelessOrCollapsed && marketOrExtractive;
+}
+
 export interface ProductionOutput {
   gdp: number;
   employedOutputByPersonId: Map<number, number>;
@@ -219,6 +239,8 @@ export function runProductionStep(
 ): ProductionOutput {
   const envPreset = getCityEnvironment(city.environmentId);
   const instEff = computeInstitutionalEfficiency(gov, econ);
+  const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
+  const ruleOfLawProdMult = statelessMarket ? clamp(0.46 + 0.22 * city.security, 0.48, 0.65) : 1;
   const livingTotal = persons.reduce((s, p) => (p.alive ? s + 1 : s), 0);
   const capitalPerCapita = city.capital / Math.max(1, livingTotal);
   const initialCapitalPerCapita = Math.max(1, city.initialCapital / 100);
@@ -281,6 +303,7 @@ export function runProductionStep(
       effectiveTier *
       effectiveProdTech *
       instEff *
+      ruleOfLawProdMult *
       econ.productiveEfficiency *
       capitalFactor *
       envProdDrag *
@@ -310,6 +333,7 @@ export function runProductionStep(
         SIMULATION_CONFIG.economy.capitalReturnRate *
         econ.privateProperty *
         econ.naturalInequality *
+        (statelessMarket ? 0.55 : 1) *
         eventEffects.productionMultiplier;
       const rawTotalCapIncome = totalWealth * rawRate;
       const capCeiling =
@@ -548,8 +572,14 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Capital depreciation (5%/year) & investment (Section 6)
+  const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
   const privateInvestment =
-    gdp * 0.14 * econ.privateProperty * (1 - 0.25 * gov.taxRate) * eventEffects.productionMultiplier;
+    gdp *
+    0.14 *
+    econ.privateProperty *
+    (1 - 0.25 * gov.taxRate) *
+    (statelessMarket ? 0.35 : 1) *
+    eventEffects.productionMultiplier;
   const totalInvestment = Math.max(0, infraBudget + privateInvestment);
 
   city.capital =
@@ -578,8 +608,9 @@ export function runTaxationAndInvestmentStep(
   const instEff = computeInstitutionalEfficiency(gov, econ);
   const excessCorruption = Math.max(0, gov.corruption - 0.2);
   const lowCapDrag = Math.max(0, 0.72 - instEff) * 0.35;
-  const targetJobRatio =
-    econ.planning > 0.7 || econ.id === 'utopian_common'
+  const targetJobRatio = statelessMarket
+    ? clamp(0.48 + 0.14 * city.security, 0.46, 0.62)
+    : econ.planning > 0.7 || econ.id === 'utopian_common'
       ? 1.05
       : clamp(
           1.05 -
@@ -625,7 +656,7 @@ export function runTaxationAndInvestmentStep(
     }
 
     const totalFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
-    const jobFunds = expansionBudget * (housingCapped ? 0.55 : 0.35);
+    const jobFunds = expansionBudget * (housingCapped ? 0.55 : 0.35) * (statelessMarket ? 0.45 : 1);
     if (totalFormalJobs < maxFormalJobs) {
       const rawJobs = Math.floor(
         jobFunds / (SIMULATION_CONFIG.economy.jobExpansionCostPerSlot * costScale)
@@ -657,11 +688,11 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
-  // Mild attrition when formal jobs exceed workforce-adjusted ceiling (e.g. shrinkage or extractivist capture)
+  // Mild attrition when formal jobs exceed workforce-adjusted ceiling (faster under stateless market breakdown)
   const currentFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
   if (currentFormalJobs > maxFormalJobs) {
     const excessJobs = currentFormalJobs - maxFormalJobs;
-    let toRemove = Math.min(excessJobs, Math.ceil(excessJobs * 0.15));
+    let toRemove = Math.min(excessJobs, Math.ceil(excessJobs * (statelessMarket ? 0.45 : 0.15)));
     const minAgri = Math.max(8, Math.ceil(pop * 0.12));
     while (toRemove > 0) {
       if (city.jobs.services > 3) {
@@ -697,7 +728,8 @@ export function runTaxationAndInvestmentStep(
     frontierDamping *
     popMassFactor *
     humanCapitalTechFactor *
-    corruptionTechDrag;
+    corruptionTechDrag *
+    (statelessMarket ? 0.4 : 1);
   city.technology = Number((city.technology * (1 + techGrowth)).toFixed(5));
 
   // Public security index (0..1)
@@ -896,7 +928,8 @@ export function runLaborMarketStep(
   econ: EconomicSystemModule,
   eventEffects: EventAggregatedEffects,
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  gov?: GovernmentModule
 ): void {
   const living = persons.filter((p) => p.alive);
   const byId = new Map<number, Person>();
@@ -931,7 +964,8 @@ export function runLaborMarketStep(
 
   jobSeekers.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.person.id - b.person.id));
 
-  const shockMult = Math.max(0.4, 1 - eventEffects.unemploymentShock);
+  const formalCapacityMult = gov && isStatelessMarketBreakdown(gov, econ, city) ? 0.85 : 1;
+  const shockMult = Math.max(0.4, 1 - eventEffects.unemploymentShock) * formalCapacityMult;
   const available: Record<FormalSector, number> = {
     agriculture: Math.max(1, Math.floor(city.jobs.agriculture * shockMult)),
     industry: Math.max(1, Math.floor(city.jobs.industry * shockMult)),

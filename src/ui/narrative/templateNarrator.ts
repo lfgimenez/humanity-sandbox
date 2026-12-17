@@ -166,7 +166,8 @@ export function generateTemplateScenarioSummary(facts: ScenarioSummaryFacts): st
 
   const s3 = `Os indicadores sociais registraram felicidade média de ${formatNum(facts.happinessStart, 1)} para ${formatNum(facts.happinessEnd, 1)}, expectativa de vida de ${formatNum(facts.lifeExpectancyStart, 1)} para ${formatNum(facts.lifeExpectancyEnd, 1)} anos e fertilidade total de ${formatNum(facts.tfrStart, 2)} para ${formatNum(facts.tfrEnd, 2)}.`;
 
-  const s4 = `A saúde ambiental encerrou em ${facts.environmentEnd}%, com ${facts.extremePovertyEnd} pessoas em pobreza extrema e desemprego de ${facts.unemploymentEnd}%.`;
+  const extPovWord = pluralPt(facts.extremePovertyEnd, 'pessoa', 'pessoas');
+  const s4 = `A saúde ambiental encerrou em ${facts.environmentEnd}%, com ${facts.extremePovertyEnd} ${extPovWord} em pobreza extrema e desemprego de ${facts.unemploymentEnd}%.`;
 
   const regimePhrase =
     facts.regimeChangesCount > 0

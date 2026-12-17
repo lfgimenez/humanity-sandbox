@@ -324,7 +324,8 @@ export function stepYear(
       state.activeEconomy,
       eventEffects,
       yearLogs,
-      prng
+      prng,
+      state.activeGovernment
     );
   }
 
@@ -365,7 +366,8 @@ export function stepYear(
       state.activeEconomy,
       eventEffects,
       yearLogs,
-      prng
+      prng,
+      state.activeGovernment
     );
   }
 

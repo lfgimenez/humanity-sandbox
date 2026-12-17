@@ -580,17 +580,27 @@ export function baseFertilityRateForAge(age: number): number {
   return 0;
 }
 
-export function computeSmallPopFertilityContext(livingCount: number): {
+export function computeSmallPopFertilityContext(
+  livingCount: number,
+  avgHunger = 0,
+  avgHealth = 75
+): {
   smallPopStabilizer: number;
   effectiveUnpartneredMult: number;
 } {
   const fCfg = SIMULATION_CONFIG.fertility;
-  const shortage = livingCount < 70 ? clamp((70 - livingCount) / 55, 0, 1) : 0;
+  // Severe starvation or health collapse revokes artificial demographic rescue so catastrophic collapse can genuinely go extinct
+  const viabilityFactor =
+    clamp(1 - Math.max(0, avgHunger - 0.12) * 3.5, 0, 1) * clamp((avgHealth - 40) / 25, 0, 1);
+  const rawShortage = livingCount < 70 ? clamp((70 - livingCount) / 55, 0, 1) : 0;
+  const shortage = rawShortage * viabilityFactor;
   const smallPopStabilizer = 1 + shortage * 0.85 + shortage * shortage * 0.55;
-  const effectiveUnpartneredMult =
+  const rawUnpartnered =
     livingCount < 55
       ? Math.min(0.55, fCfg.unpartneredMultiplier + ((55 - livingCount) / 55) * 0.38)
       : fCfg.unpartneredMultiplier;
+  const effectiveUnpartneredMult =
+    fCfg.unpartneredMultiplier + (rawUnpartnered - fCfg.unpartneredMultiplier) * viabilityFactor;
   return { smallPopStabilizer, effectiveUnpartneredMult };
 }
 
@@ -611,7 +621,11 @@ export function computeFertilityFactor(
   const confessionalNormEffect = 1 + gov.religiousInfluence * 0.1;
   const housingEffect =
     housingRatio > 1 ? Math.max(0.18, 1 / (1 + 0.75 * (housingRatio - 1))) : 1.04;
-  const foodEffect = 1 - 0.55 * woman.hunger;
+  const foodEffect = Math.max(
+    0.12,
+    1 - 0.75 * woman.hunger - Math.max(0, woman.hunger - 0.35) * 0.65
+  );
+  const healthEffect = woman.health < 45 ? clamp(woman.health / 45, 0.2, 1) : 1.0;
   const stressEffect = 1 - 0.25 * (woman.stress / 100);
   const modernTransitionAccess =
     clamp(0.6 * gov.healthSpending + 0.4 * gov.educationSpending, 0, 1) *
@@ -628,6 +642,7 @@ export function computeFertilityFactor(
     confessionalNormEffect *
     housingEffect *
     foodEffect *
+    healthEffect *
     stressEffect *
     contraceptionEffect *
     familySafetyNetEffect *
@@ -689,7 +704,14 @@ export function runReproductionStep(
   const birthsByAgeBracket: Record<string, number> = {};
 
   const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
-  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(living.length);
+  const livingPopCount = Math.max(1, living.length);
+  const avgHunger = living.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
+  const avgHealth = living.reduce((s, p) => s + p.health, 0) / livingPopCount;
+  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(
+    living.length,
+    avgHunger,
+    avgHealth
+  );
 
   for (const woman of living) {
     if (woman.sex !== 'F') continue;

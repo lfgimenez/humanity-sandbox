@@ -576,7 +576,11 @@ export function processChallengesStep(params: {
           city.environmentHealth = clamp(city.environmentHealth - 22 * ch.severity, 5, 100);
           neutralEffects.stressAdd += 14 * ch.severity;
           for (const p of living) {
-            if (p.hasPrivateShelter) p.health = clamp(p.health + 5, 0, 100);
+            if (p.hasPrivateShelter) {
+              p.health = clamp(p.health + 5, 0, 100);
+            } else {
+              p.health = clamp(p.health - 12 * ch.severity, 5, 100);
+            }
           }
           state.outcomeSummaryPt =
             'Impacto severo por preparo insuficiente: forte choque demográfico, queda de capital e dano ambiental.';
@@ -659,8 +663,8 @@ export function processChallengesStep(params: {
       case 'solar_winter': {
         const greenhouseMitigation = state.collectiveProgress / 150;
         neutralEffects.foodMultiplier *= Math.max(
-          0.45,
-          1 - 0.34 * ch.severity * (1 - greenhouseMitigation)
+          0.22,
+          1 - 0.38 * ch.severity * (1 - greenhouseMitigation)
         );
         city.soilFertility = clamp(
           city.soilFertility - 0.022 * ch.severity * (1 - greenhouseMitigation),

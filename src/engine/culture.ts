@@ -291,6 +291,13 @@ export function runCultureAndBeliefsStep(
       coll = nudgePluralist(coll, meanColl, altSign);
     }
 
+    const nextReligiosity = clamp(relig, 0.02, 0.98);
+    if (nextReligiosity > 0.7) {
+      // Devout populations resist extreme anti-traditional polarity even under stateless collapse
+      const minTraditionForDevout = -0.35 + ((nextReligiosity - 0.7) / 0.28) * 0.45;
+      trad = Math.max(trad, minTraditionForDevout);
+    }
+
     nextValuesMap.set(p.id, {
       authority: clamp(auth, -1, 1),
       tradition: clamp(trad, -1, 1),
@@ -298,7 +305,7 @@ export function runCultureAndBeliefsStep(
       nationalism: clamp(nat, -1, 1),
       pragmatism: p.values.pragmatism,
     });
-    nextReligiosityMap.set(p.id, clamp(relig, 0.02, 0.98));
+    nextReligiosityMap.set(p.id, nextReligiosity);
 
     const partner = p.partnerId !== null ? byId.get(p.partnerId) ?? null : null;
     const secularShare = religionCounts['sem religião'] / Math.max(1, living.length);
