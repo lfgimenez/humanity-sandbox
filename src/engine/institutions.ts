@@ -479,16 +479,17 @@ export function computeInstitutionalEfficiency(
   gov: GovernmentModule,
   econ: EconomicSystemModule
 ): number {
-  if (gov.id === 'anarchy' || gov.id === 'utopian_communism') {
-    if (gov.id === 'utopian_communism') return 0.96;
-    return econ.id === 'cooperativism' || econ.id === 'gift_economy' || econ.id === 'utopian_common'
-      ? 0.92
-      : 0.55;
+  if (gov.id === 'utopian_communism') return 0.96;
+  if (gov.id === 'anarchy') {
+    if (econ.id === 'cooperativism') return 0.72;
+    if (econ.id === 'gift_economy' || econ.id === 'utopian_common') return 0.50;
+    return 0.46;
   }
-  const capacityFactor = 0.72 + 0.38 * gov.stateCapacity;
-  const corruptionDrag = 1 - 0.35 * gov.corruption;
-  const stabilityBonus = 1 - 0.1 * gov.repression;
-  return Math.max(0.55, Math.min(1.25, capacityFactor * corruptionDrag * stabilityBonus));
+  const capacityFactor = 0.68 + 0.44 * gov.stateCapacity;
+  const corruptionDrag = 1 - 0.56 * gov.corruption;
+  const repressionDrag =
+    1 - 0.28 * gov.repression - 0.24 * Math.max(0, 0.5 - gov.civilLiberty);
+  return Math.max(0.38, Math.min(1.25, capacityFactor * corruptionDrag * repressionDrag));
 }
 
 export function computePerceivedFreedom(
@@ -1044,18 +1045,39 @@ export function runPeriodicElection(
   const meanHap = wHappiness / totalWeight;
   const step = pCfg.electionPolicyStep;
 
-  // Target redistribution & tax respond to collectivism + dissatisfaction
-  const targetRedist = clamp(0.45 + meanColl * 0.4 + (meanHap < 0.55 ? 0.1 : 0), 0.1, 0.9);
-  const targetTax = clamp(0.22 + targetRedist * 0.35, 0.1, 0.65);
-  const targetHealthEduc = clamp(0.5 + meanColl * 0.25 - meanTrad * 0.1, 0.2, 0.9);
+  // Target redistribution, tax & public spending respond to voters while staying anchored to constitutional regime bounds
+  const basePreset = GOVERNMENT_PRESETS[gov.id];
+  const voterRedist = clamp(0.45 + meanColl * 0.4 + (meanHap < 0.55 ? 0.1 : 0), 0.1, 0.9);
+  const voterTax = clamp(0.22 + voterRedist * 0.35, 0.1, 0.65);
+  const voterHealthEduc = clamp(0.5 + meanColl * 0.25 - meanTrad * 0.1, 0.2, 0.9);
+  const targetRedist = clamp(
+    voterRedist * 0.35 + basePreset.redistribution * 0.65,
+    Math.max(0.05, basePreset.redistribution - 0.12),
+    Math.min(0.9, basePreset.redistribution + 0.12)
+  );
+  const targetTax = clamp(
+    voterTax * 0.35 + basePreset.taxRate * 0.65,
+    Math.max(0.08, basePreset.taxRate - 0.1),
+    Math.min(0.65, basePreset.taxRate + 0.1)
+  );
+  const targetHealth = clamp(
+    voterHealthEduc * 0.4 + basePreset.healthSpending * 0.6,
+    0.2,
+    0.95
+  );
+  const targetEduc = clamp(
+    voterHealthEduc * 0.4 + basePreset.educationSpending * 0.6,
+    0.2,
+    0.95
+  );
   const targetLiberty = clamp(0.8 - Math.max(0, meanAuth) * 0.35, 0.35, 0.95);
 
   if (gov.id !== 'utopian_communism') {
     gov.redistribution = Number((gov.redistribution + clamp(targetRedist - gov.redistribution, -step, step)).toFixed(3));
     gov.taxRate = Number((gov.taxRate + clamp(targetTax - gov.taxRate, -step, step)).toFixed(3));
   }
-  gov.healthSpending = Number((gov.healthSpending + clamp(targetHealthEduc - gov.healthSpending, -step, step)).toFixed(3));
-  gov.educationSpending = Number((gov.educationSpending + clamp(targetHealthEduc - gov.educationSpending, -step, step)).toFixed(3));
+  gov.healthSpending = Number((gov.healthSpending + clamp(targetHealth - gov.healthSpending, -step, step)).toFixed(3));
+  gov.educationSpending = Number((gov.educationSpending + clamp(targetEduc - gov.educationSpending, -step, step)).toFixed(3));
   gov.civilLiberty = Number((gov.civilLiberty + clamp(targetLiberty - gov.civilLiberty, -step * 0.6, step * 0.6)).toFixed(3));
 
   if (relPolicy.id === 'secular' || relPolicy.id === 'moderate_official') {
@@ -1351,18 +1373,61 @@ export function evaluatePoliticalStability(
   prng: SeededPRNG
 ): RegimeTransitionResult {
   const cfg = SIMULATION_CONFIG.politics;
+  const pop = Math.max(1, livingPersons.length);
+  const meanValues: ValuesAxes = {
+    authority: livingPersons.reduce((s, p) => s + p.values.authority, 0) / pop,
+    tradition: livingPersons.reduce((s, p) => s + p.values.tradition, 0) / pop,
+    collectivism: livingPersons.reduce((s, p) => s + p.values.collectivism, 0) / pop,
+    nationalism: livingPersons.reduce((s, p) => s + p.values.nationalism, 0) / pop,
+    pragmatism: livingPersons.reduce((s, p) => s + p.values.pragmatism, 0) / pop,
+  };
+  const meanReligiosity = livingPersons.reduce((s, p) => s + p.religiosity, 0) / pop;
 
-  if (legitimacy >= cfg.legitimacyThreshold) {
+  // Chronic low-legitimacy attrition (after consolidation window, repression-weighted) or stateless authoritarian vacuum
+  const meanHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / pop;
+  const statelessOrderVacuum =
+    currentGov.id === 'anarchy' &&
+    meanValues.authority > 0.78 &&
+    meanHunger > 0.16 &&
+    legitimacy < 0.49;
+
+  const famineActive = meanHunger >= 0.15;
+  const rawRepressionShield =
+    0.075 *
+    Math.max(0, currentGov.repression - 0.5) *
+    clamp(currentGov.stateCapacity / 0.55, 0, 1) *
+    clamp(1 - Math.max(0, currentGov.corruption - 0.5), 0.2, 1);
+  const repressionShield = famineActive ? 0 : Math.min(0.009, rawRepressionShield);
+  const effectiveCrisisThreshold = cfg.legitimacyThreshold - repressionShield;
+  const chronicThreshold = Math.max(
+    effectiveCrisisThreshold + 0.02,
+    0.45 - 0.08 * currentGov.repression
+  );
+  const crisisBoost = (meanHunger > 0.1 ? 0.04 : 0) + (incomeGini > 0.54 ? 0.025 : 0);
+  const chronicCap = chronicThreshold + crisisBoost;
+  const inChronicZone = !isStatelessRegime(currentGov.id) && legitimacy < chronicCap;
+
+  let annualStrain = 0;
+  if (legitimacy < effectiveCrisisThreshold) {
+    annualStrain = 1;
+  } else if (inChronicZone || statelessOrderVacuum) {
+    const legGap = inChronicZone ? (chronicCap - legitimacy) / 0.08 : 0;
+    const chronicRate = legGap * (0.24 + 0.32 * (1 - currentGov.repression));
+    const subThresholdFloor = legitimacy < cfg.legitimacyThreshold ? 0.85 : 0;
+    annualStrain = Math.max(chronicRate, subThresholdFloor, statelessOrderVacuum ? 0.14 : 0);
+  }
+
+  if (annualStrain <= 0) {
     return {
       changed: false,
-      newLowLegitimacyYears: Math.max(0, lowLegitimacyYears - 1),
+      newLowLegitimacyYears: Math.max(0, lowLegitimacyYears - 0.5),
       newGovernment: currentGov,
       newEconomy: currentEcon,
       newReligiousPolicy: currentRelPolicy,
     };
   }
 
-  const nextLowYears = lowLegitimacyYears + 1;
+  const nextLowYears = lowLegitimacyYears + annualStrain;
   const enduranceYears =
     cfg.baseYearsBeforeCrisis + Math.round(currentGov.repression * cfg.repressionYearsBonus);
 
@@ -1377,10 +1442,11 @@ export function evaluatePoliticalStability(
   }
 
   const overdueYears = nextLowYears - enduranceYears;
-  const crisisProb = Math.min(
-    0.85,
-    cfg.baseCrisisProbability + overdueYears * cfg.crisisProbabilityIncrementPerYear
-  );
+  const baseProb =
+    legitimacy < cfg.legitimacyThreshold
+      ? cfg.baseCrisisProbability + overdueYears * cfg.crisisProbabilityIncrementPerYear
+      : Math.min(0.22, 0.04 + overdueYears * 0.025);
+  const crisisProb = Math.min(0.85, baseProb);
 
   if (!prng.chance(crisisProb)) {
     return {
@@ -1392,20 +1458,16 @@ export function evaluatePoliticalStability(
     };
   }
 
-  const pop = Math.max(1, livingPersons.length);
-  const meanValues: ValuesAxes = {
-    authority: livingPersons.reduce((s, p) => s + p.values.authority, 0) / pop,
-    tradition: livingPersons.reduce((s, p) => s + p.values.tradition, 0) / pop,
-    collectivism: livingPersons.reduce((s, p) => s + p.values.collectivism, 0) / pop,
-    nationalism: livingPersons.reduce((s, p) => s + p.values.nationalism, 0) / pop,
-    pragmatism: livingPersons.reduce((s, p) => s + p.values.pragmatism, 0) / pop,
-  };
-  const meanReligiosity = livingPersons.reduce((s, p) => s + p.religiosity, 0) / pop;
-
   const candidates = REGIME_SUCCESSORS[currentGov.id];
-  const weights = candidates.map((c) =>
-    scoreSuccessorByValues(c.next, meanValues, meanReligiosity, incomeGini)
-  );
+  const totalCollapse =
+    (legitimacy < 0.14 &&
+      (currentGov.corruption >= 0.65 || currentGov.stateCapacity <= 0.35 || meanHunger > 0.18)) ||
+    (legitimacy < cfg.legitimacyThreshold && meanHunger >= 0.22);
+  const weights = candidates.map((c) => {
+    const baseW = scoreSuccessorByValues(c.next, meanValues, meanReligiosity, incomeGini);
+    if (!totalCollapse) return baseW;
+    return c.next === 'anarchy' ? baseW * 8.0 : baseW * 0.15;
+  });
   const totalW = weights.reduce((s, w) => s + w, 0);
   let r = prng.range(0, totalW);
   let chosen = candidates[candidates.length - 1]!;

@@ -239,10 +239,12 @@ export function runHealthStep(
       econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
     const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
     const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
-    const medTechBonus = Math.min(
-      hCfg.maxMedicalTechBonus,
-      Math.log1p(Math.max(0, city.technology - 1)) * hCfg.medicalTechLogScale
-    );
+    const effectiveCareAccess = clamp(careLevel, 0.2, 1.0);
+    const medTechBonus =
+      Math.min(
+        hCfg.maxMedicalTechBonus,
+        Math.log1p(Math.max(0, city.technology - 1)) * hCfg.medicalTechLogScale
+      ) * effectiveCareAccess;
     const districtEnvPenalty = p.district === 'industrial' ? envPenaltyBase * 1.6 : envPenaltyBase;
 
     const targetHealth = clamp(
@@ -583,7 +585,8 @@ export function baseFertilityRateForAge(age: number): number {
 export function computeSmallPopFertilityContext(
   livingCount: number,
   avgHunger = 0,
-  avgHealth = 75
+  avgHealth = 75,
+  fertileWomenCount?: number
 ): {
   smallPopStabilizer: number;
   effectiveUnpartneredMult: number;
@@ -591,14 +594,24 @@ export function computeSmallPopFertilityContext(
   const fCfg = SIMULATION_CONFIG.fertility;
   // Severe starvation or health collapse revokes artificial demographic rescue so catastrophic collapse can genuinely go extinct
   const viabilityFactor =
-    clamp(1 - Math.max(0, avgHunger - 0.12) * 3.5, 0, 1) * clamp((avgHealth - 40) / 25, 0, 1);
-  const rawShortage = livingCount < 70 ? clamp((70 - livingCount) / 55, 0, 1) : 0;
-  const shortage = rawShortage * viabilityFactor;
-  const smallPopStabilizer = 1 + shortage * 0.85 + shortage * shortage * 0.55;
-  const rawUnpartnered =
-    livingCount < 55
-      ? Math.min(0.55, fCfg.unpartneredMultiplier + ((55 - livingCount) / 55) * 0.38)
-      : fCfg.unpartneredMultiplier;
+    clamp(1 - Math.max(0, avgHunger - 0.08) * 5.0, 0, 1) *
+    clamp((avgHealth - 50) / 18, 0, 1) *
+    (livingCount < 14 && avgHealth < 58 ? 0 : 1);
+  const popShortage = livingCount < 88 ? clamp((88 - livingCount) / 68, 0, 1) : 0;
+  // Threshold < 23 preserves exact Year 0 initial calibration (25 women aged 15-49) while rescuing aging low-fertility cities early
+  const womenShortage =
+    fertileWomenCount !== undefined && fertileWomenCount < 23
+      ? clamp((23 - fertileWomenCount) / 16, 0, 1)
+      : 0;
+  const shortage = Math.max(popShortage, womenShortage) * viabilityFactor;
+  const smallPopStabilizer = 1 + shortage * 0.92 + shortage * shortage * 0.65;
+  const unpartneredShortage = Math.max(
+    livingCount < 65 ? clamp((65 - livingCount) / 55, 0, 1) : 0,
+    fertileWomenCount !== undefined && fertileWomenCount < 20
+      ? clamp((20 - fertileWomenCount) / 15, 0, 1)
+      : 0
+  );
+  const rawUnpartnered = Math.min(0.58, fCfg.unpartneredMultiplier + unpartneredShortage * 0.4);
   const effectiveUnpartneredMult =
     fCfg.unpartneredMultiplier + (rawUnpartnered - fCfg.unpartneredMultiplier) * viabilityFactor;
   return { smallPopStabilizer, effectiveUnpartneredMult };
@@ -707,10 +720,18 @@ export function runReproductionStep(
   const livingPopCount = Math.max(1, living.length);
   const avgHunger = living.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
   const avgHealth = living.reduce((s, p) => s + p.health, 0) / livingPopCount;
+  let fertileWomenCount = 0;
+  for (const p of living) {
+    if (p.sex === 'F') {
+      const age = year - p.birthYear;
+      if (age >= 15 && age <= 49) fertileWomenCount += 1;
+    }
+  }
   const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(
     living.length,
     avgHunger,
-    avgHealth
+    avgHealth,
+    fertileWomenCount
   );
 
   for (const woman of living) {

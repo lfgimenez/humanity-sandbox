@@ -240,7 +240,9 @@ export function runCultureAndBeliefsStep(
       p.religion === 'sem religião' &&
       relPolicy.officialReligion === null
         ? Math.min(0.06, baseInstReligTarget * 0.2)
-        : baseInstReligTarget;
+        : relPolicy.id === 'state_atheism' && p.religion !== 'sem religião'
+          ? Math.max(0.28, baseInstReligTarget)
+          : baseInstReligTarget;
     relig = lerp(relig, effectiveInstReligTarget, instWeight * 0.7);
 
     if (p.education >= 3) {
@@ -309,13 +311,17 @@ export function runCultureAndBeliefsStep(
 
     const partner = p.partnerId !== null ? byId.get(p.partnerId) ?? null : null;
     const secularShare = religionCounts['sem religião'] / Math.max(1, living.length);
+    const totalBelievers = living.length - religionCounts['sem religião'];
+    const minBelieverFloor =
+      relPolicy.id === 'state_atheism' ? Math.max(4, Math.ceil(living.length * 0.07)) : 0;
     const minMinorityGroupSize = Math.max(3, Math.floor(living.length * 0.04));
     const pluralismCap = 0.64;
     const canDisaffiliateToSecular =
       p.religion !== 'sem religião' &&
       relPolicy.laicity > 0.6 &&
       secularShare < pluralismCap &&
-      religionCounts[p.religion] > minMinorityGroupSize;
+      religionCounts[p.religion] > minMinorityGroupSize &&
+      totalBelievers > minBelieverFloor;
     const disaffRoom = canDisaffiliateToSecular
       ? clamp((pluralismCap - secularShare) / 0.35, 0.15, 1)
       : 0;
@@ -328,9 +334,14 @@ export function runCultureAndBeliefsStep(
     const inSpiritualCrisis = p.stress > 60 || p.happiness < 45 || city.security < 0.48;
     const policyRevivalMult = 0.6 + 0.8 * relPolicy.tolerance;
     const revivalCapBoost = secularShare > 0.54 ? 1 + (secularShare - 0.54) * 3.0 : 1;
+    const belowStateAtheismFloor =
+      relPolicy.id === 'state_atheism' && totalBelievers < minBelieverFloor;
     const secularRevivalBoost =
-      p.religion === 'sem religião' && relPolicy.id !== 'state_atheism'
-        ? (inSpiritualCrisis ? 0.012 : 0.0025) * policyRevivalMult * revivalCapBoost
+      p.religion === 'sem religião' &&
+      (relPolicy.id !== 'state_atheism' || belowStateAtheismFloor)
+        ? (belowStateAtheismFloor ? 0.015 : inSpiritualCrisis ? 0.012 : 0.0025) *
+          policyRevivalMult *
+          revivalCapBoost
         : 0;
     const lowReligiosityDisaffBoost =
       canDisaffiliateToSecular && p.religiosity < 0.12 ? 0.015 * disaffRoom : 0;
@@ -348,7 +359,15 @@ export function runCultureAndBeliefsStep(
       let targetReligion: Religion = dominantFaithReligion;
       const isLowReligSecularCity = relPolicy.laicity > 0.6 && meanRelig < 0.25;
       if (relPolicy.officialReligion && prng.chance(0.65)) {
-        targetReligion = relPolicy.officialReligion;
+        if (
+          relPolicy.id === 'state_atheism' &&
+          p.religion !== 'sem religião' &&
+          totalBelievers <= minBelieverFloor
+        ) {
+          targetReligion = p.religion;
+        } else {
+          targetReligion = relPolicy.officialReligion;
+        }
       } else if (
         partner &&
         partner.religion !== p.religion &&
@@ -358,8 +377,12 @@ export function runCultureAndBeliefsStep(
         targetReligion = partner.religion;
       } else if (p.religion === 'sem religião') {
         if (
-          relPolicy.id !== 'state_atheism' &&
-          (!isLowReligSecularCity || inSpiritualCrisis || secularShare > 0.46 || p.religiosity >= 0.15)
+          (relPolicy.id !== 'state_atheism' || totalBelievers < minBelieverFloor) &&
+          (!isLowReligSecularCity ||
+            inSpiritualCrisis ||
+            secularShare > 0.46 ||
+            p.religiosity >= 0.15 ||
+            belowStateAtheismFloor)
         ) {
           const livingFaiths = faithReligions.filter((r) => religionCounts[r] > 0);
           targetReligion =
@@ -373,6 +396,15 @@ export function runCultureAndBeliefsStep(
         prng.chance(0.62 * disaffRoom)
       ) {
         targetReligion = 'sem religião';
+      }
+
+      if (
+        relPolicy.id === 'state_atheism' &&
+        p.religion !== 'sem religião' &&
+        targetReligion === 'sem religião' &&
+        totalBelievers <= minBelieverFloor
+      ) {
+        targetReligion = p.religion;
       }
 
       if (targetReligion !== p.religion) {

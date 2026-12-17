@@ -554,6 +554,14 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
       12,
       Math.ceil(schoolAgeCount * (1 + SIMULATION_CONFIG.city.initialSchoolSeatsSlack))
     ),
+    expansionReserves: {
+      housing: 0,
+      jobs: 0,
+      beds: 0,
+      seats: 0,
+      bedDecay: 0,
+      seatDecay: 0,
+    },
     security: 0.7,
     capital: initialCapital,
     initialCapital,

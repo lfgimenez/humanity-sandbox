@@ -142,6 +142,15 @@ export interface CityState {
   jobs: Record<FormalSector, number>;
   healthBeds: number;
   schoolSeats: number;
+  /** Carry-over fractional investment reserves so small annual budgets still accumulate infrastructure */
+  expansionReserves?: {
+    housing: number;
+    jobs: number;
+    beds: number;
+    seats: number;
+    bedDecay?: number;
+    seatDecay?: number;
+  };
   /** 0 to 1 effective public security index */
   security: number;
   capital: number;

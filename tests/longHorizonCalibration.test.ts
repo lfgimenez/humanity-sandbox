@@ -894,4 +894,94 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       1.5
     );
   });
+
+  it('validates Pacote #6: aging-tech survival, carry-over reserves, progressive equity, democratic GDP edge, unfunded bed decay & underground religion floor', () => {
+    const horizon = 500;
+    const runPreset500 = (id: keyof typeof SCENARIO_PRESETS, envOverride?: 'aging_tech') =>
+      runSimulation(
+        cohortData,
+        createScenario({
+          ...SCENARIO_PRESETS[id]!,
+          ...(envOverride ? { environmentId: envOverride } : {}),
+          seed: 42,
+          durationYears: horizon,
+        }),
+        horizon,
+        { lightMode: true }
+      );
+
+    // 1) Rich low-fertility aging societies avoid premature demographic collapse
+    const techBal = runPreset500('technocracy');
+    const stateCapTech = runPreset500('state_capitalism_tech');
+    const socDemAging = runPreset500('social_democracy', 'aging_tech');
+    expect(techBal.metrics[horizon]!.population).toBeGreaterThanOrEqual(50);
+    expect(stateCapTech.metrics[horizon]!.population).toBeGreaterThanOrEqual(45);
+    expect(socDemAging.metrics[horizon]!.population).toBeGreaterThanOrEqual(50);
+
+    // 2) Carry-over fractional reserves allow low-budget utopian communes to educate citizens
+    const utopia = runPreset500('utopian_communism');
+    expect(utopia.metrics[horizon]!.avgEducation).toBeGreaterThanOrEqual(3.0);
+
+    // 3) Progressive taxation, pensions & cooperativism compress inequality cleanly
+    const socDem = runPreset500('social_democracy');
+    const comm = runPreset500('communitarianism');
+    const freeMkt = runPreset500('free_market_minarchist');
+    const leftPop = runPreset500('left_populism');
+    expect(socDem.metrics[horizon]!.incomeGini).toBeLessThan(0.36);
+    expect(comm.metrics[horizon]!.incomeGini).toBeLessThan(freeMkt.metrics[horizon]!.incomeGini);
+    expect(leftPop.metrics[horizon]!.incomeGini).toBeLessThan(0.55);
+
+    // 4) Open democracies surpass corrupt/repressive dictatorships & monarchies in long-run GDP/cap
+    const base = runPreset500('baseline');
+    const absMon = runPreset500('absolute_monarchy');
+    const totDict = runPreset500('totalitarian_dictatorship');
+    const milDict = runPreset500('military_dictatorship');
+    expect(base.metrics[horizon]!.gdpPerCapita).toBeGreaterThan(absMon.metrics[horizon]!.gdpPerCapita);
+    expect(socDem.metrics[horizon]!.gdpPerCapita).toBeGreaterThan(totDict.metrics[horizon]!.gdpPerCapita);
+    expect(socDem.metrics[horizon]!.gdpPerCapita).toBeGreaterThan(milDict.metrics[horizon]!.gdpPerCapita);
+
+    // 5) Unfunded hospital beds decay toward community floor and curb artificial longevity
+    const anarchyFmArid = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        id: 'test_anarchy_fm_arid',
+        economy: { ...ECONOMY_PRESETS.free_market },
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: horizon,
+      }),
+      horizon,
+      { lightMode: true }
+    );
+    expect(anarchyFmArid.city.healthBeds).toBeLessThanOrEqual(5);
+    expect(anarchyFmArid.metrics[horizon]!.lifeExpectancy).toBeLessThan(78);
+
+    // 6) State atheism preserves a small resilient underground religious minority (~5-12%)
+    const totRel = totDict.metrics[horizon]!.religionCounts;
+    const totPop = totDict.metrics[horizon]!.population;
+    const totReligiousShare = (totPop - (totRel['sem religião'] ?? 0)) / Math.max(1, totPop);
+    expect(totReligiousShare).toBeGreaterThan(0.03);
+    expect(totReligiousShare).toBeLessThan(0.16);
+
+    // 7) Year 0->1 continuity holds without jump & lightMode matches standard mode bit-for-bit
+    expect(base.metrics[1]!.gdpPerCapita / base.metrics[0]!.gdpPerCapita).toBeGreaterThan(0.95);
+    expect(base.metrics[1]!.gdpPerCapita / base.metrics[0]!.gdpPerCapita).toBeLessThan(1.05);
+    const stdShort = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed: 42, durationYears: 40 }),
+      40
+    );
+    const lightShort = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed: 42, durationYears: 40 }),
+      40,
+      { lightMode: true }
+    );
+    expect(lightShort.prngState).toBe(stdShort.prngState);
+    expect(lightShort.metrics[40]!.incomeGini).toBe(stdShort.metrics[40]!.incomeGini);
+    expect(computeScenarioScore(lightShort.metrics, lightShort.events).overall).toBe(
+      computeScenarioScore(stdShort.metrics, stdShort.events).overall
+    );
+  }, 15000);
 });
