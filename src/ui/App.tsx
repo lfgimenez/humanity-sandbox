@@ -1,6 +1,7 @@
 import { BarChart3, Crown, Newspaper, User } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AssumptionsModal } from './components/AssumptionsModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventsHighlightsPanel } from './components/EventsHighlightsPanel';
 import { LeadersLineagesPanel } from './components/LeadersLineagesPanel';
 import { NarrativeSummaryModal } from './components/NarrativeSummaryModal';
@@ -194,140 +195,146 @@ export const App: React.FC = () => {
             {/* Main Civilization Stage + Contextual Inspector */}
             <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-12">
               <section className="min-h-[340px] lg:col-span-7 xl:col-span-8">
-                <CivilizationStage
-                  activeView={stageView}
-                  onChangeView={setStageView}
-                  city={sim.city}
-                  snapshots={sim.currentSnapshots}
-                  personsMetaMap={sim.personsMetaMap}
-                  metrics={sim.metrics}
-                  events={sim.events}
-                  selectedPersonId={sim.selectedPersonId}
-                  pinnedIds={sim.pinnedIds}
-                  followPersonId={sim.followPersonId}
-                  isPlaying={sim.isPlaying}
-                  darkTheme={darkTheme}
-                  colorMode={colorMode}
-                  onChangeColorMode={setColorMode}
-                  heatmapMode={heatmapMode}
-                  onChangeHeatmapMode={setHeatmapMode}
-                  colorblind={colorblind}
-                  onToggleColorblind={() => setColorblind((c) => !c)}
-                  onSelectPerson={handleSelectPerson}
-                  onSeekYear={(y) => {
-                    sim.setIsPlaying(false);
-                    void sim.seekYear(y);
-                  }}
-                  civilizationEnded={sim.civilizationEnded}
-                  viewYear={sim.viewYear}
-                  maxYear={sim.maxYear}
-                  endYear={sim.endYear}
-                  activeChallenges={sim.currentMetrics?.activeChallenges}
-                  activeRulerPersonId={sim.activeRuler?.personId ?? null}
-                  activeEventTypes={sim.currentMetrics?.activeEventTypes}
-                  opinionLeaders={sim.currentMetrics?.opinionLeaders}
-                  onOpenSummary={openNarrativeSummary}
-                />
+                <ErrorBoundary regionLabel="palco">
+                  <CivilizationStage
+                    activeView={stageView}
+                    onChangeView={setStageView}
+                    city={sim.city}
+                    snapshots={sim.currentSnapshots}
+                    personsMetaMap={sim.personsMetaMap}
+                    metrics={sim.metrics}
+                    events={sim.events}
+                    selectedPersonId={sim.selectedPersonId}
+                    pinnedIds={sim.pinnedIds}
+                    followPersonId={sim.followPersonId}
+                    isPlaying={sim.isPlaying}
+                    darkTheme={darkTheme}
+                    colorMode={colorMode}
+                    onChangeColorMode={setColorMode}
+                    heatmapMode={heatmapMode}
+                    onChangeHeatmapMode={setHeatmapMode}
+                    colorblind={colorblind}
+                    onToggleColorblind={() => setColorblind((c) => !c)}
+                    onSelectPerson={handleSelectPerson}
+                    onSeekYear={(y) => {
+                      sim.setIsPlaying(false);
+                      void sim.seekYear(y);
+                    }}
+                    civilizationEnded={sim.civilizationEnded}
+                    viewYear={sim.viewYear}
+                    maxYear={sim.maxYear}
+                    endYear={sim.endYear}
+                    activeChallenges={sim.currentMetrics?.activeChallenges}
+                    activeRulerPersonId={sim.activeRuler?.personId ?? null}
+                    activeEventTypes={sim.currentMetrics?.activeEventTypes}
+                    opinionLeaders={sim.currentMetrics?.opinionLeaders}
+                    onOpenSummary={openNarrativeSummary}
+                  />
+                </ErrorBoundary>
               </section>
 
               <aside className="flex min-h-[540px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 lg:min-h-0 xl:col-span-4">
-                <nav
-                  role="tablist"
-                  aria-label="Painéis de inspeção"
-                  className="grid grid-cols-4 border-b border-slate-200 text-[11px] font-semibold dark:border-slate-800"
-                >
-                  <TabButton
-                    active={rightTab === 'person'}
-                    onClick={() => setRightTab('person')}
-                    icon={<User className="h-3.5 w-3.5" />}
-                    label="Pessoa"
-                  />
-                  <TabButton
-                    active={rightTab === 'stats'}
-                    onClick={() => setRightTab('stats')}
-                    icon={<BarChart3 className="h-3.5 w-3.5" />}
-                    label="Estatísticas"
-                  />
-                  <TabButton
-                    active={rightTab === 'lineages'}
-                    onClick={() => setRightTab('lineages')}
-                    icon={<Crown className="h-3.5 w-3.5" />}
-                    label="Linhagens"
-                  />
-                  <TabButton
-                    active={rightTab === 'events'}
-                    onClick={() => setRightTab('events')}
-                    icon={<Newspaper className="h-3.5 w-3.5" />}
-                    label="Eventos"
-                  />
-                </nav>
-
-                <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
-                  {rightTab === 'person' && (
-                    <PersonPanel
-                      snapshots={sim.currentSnapshots}
-                      personsMetaMap={sim.personsMetaMap}
-                      selectedPersonId={sim.selectedPersonId}
-                      selectedDetails={sim.selectedDetails}
-                      pinnedIds={sim.pinnedIds}
-                      followPersonId={sim.followPersonId}
-                      viewYear={sim.viewYear}
-                      metrics={sim.metrics}
-                      allEvents={sim.events}
-                      activeGovernmentNamePt={sim.activeGovernment.namePt}
-                      activeEconomyNamePt={sim.activeEconomy.namePt}
-                      isPlaying={sim.isPlaying}
-                      narrative={narrative}
-                      onOpenNarrativeConfig={openNarrativeSummary}
-                      onSelectPerson={handleSelectPerson}
-                      onTogglePin={sim.togglePinPerson}
-                      onToggleFollow={sim.toggleFollowPerson}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
+                <ErrorBoundary regionLabel="painel">
+                  <nav
+                    role="tablist"
+                    aria-label="Painéis de inspeção"
+                    className="grid grid-cols-4 border-b border-slate-200 text-[11px] font-semibold dark:border-slate-800"
+                  >
+                    <TabButton
+                      active={rightTab === 'person'}
+                      onClick={() => setRightTab('person')}
+                      icon={<User className="h-3.5 w-3.5" />}
+                      label="Pessoa"
                     />
-                  )}
-
-                  {rightTab === 'stats' && (
-                    <FullStatsPanel
-                      metrics={sim.metrics}
-                      events={sim.events}
-                      currentSnapshots={sim.currentSnapshots}
-                      personsMetaMap={sim.personsMetaMap}
-                      viewYear={sim.viewYear}
-                      colorblind={colorblind}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
+                    <TabButton
+                      active={rightTab === 'stats'}
+                      onClick={() => setRightTab('stats')}
+                      icon={<BarChart3 className="h-3.5 w-3.5" />}
+                      label="Estatísticas"
                     />
-                  )}
-
-                  {rightTab === 'lineages' && (
-                    <LeadersLineagesPanel
-                      currentMetrics={sim.currentMetrics}
-                      activeRuler={sim.activeRuler}
-                      lineageReport={sim.lineageReport}
-                      maxYear={sim.maxYear}
-                      onRefreshLineages={() => void sim.refreshLineages()}
-                      onSelectPerson={handleSelectPerson}
+                    <TabButton
+                      active={rightTab === 'lineages'}
+                      onClick={() => setRightTab('lineages')}
+                      icon={<Crown className="h-3.5 w-3.5" />}
+                      label="Linhagens"
                     />
-                  )}
-
-                  {rightTab === 'events' && (
-                    <EventsHighlightsPanel
-                      events={sim.events}
-                      currentMetrics={sim.currentMetrics}
-                      viewYear={sim.viewYear}
-                      onSelectPerson={handleSelectPerson}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
+                    <TabButton
+                      active={rightTab === 'events'}
+                      onClick={() => setRightTab('events')}
+                      icon={<Newspaper className="h-3.5 w-3.5" />}
+                      label="Eventos"
                     />
-                  )}
-                </div>
+                  </nav>
+
+                  <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
+                    {rightTab === 'person' && (
+                      <PersonPanel
+                        snapshots={sim.currentSnapshots}
+                        personsMetaMap={sim.personsMetaMap}
+                        selectedPersonId={sim.selectedPersonId}
+                        selectedDetails={sim.selectedDetails}
+                        pinnedIds={sim.pinnedIds}
+                        followPersonId={sim.followPersonId}
+                        viewYear={sim.viewYear}
+                        metrics={sim.metrics}
+                        allEvents={sim.events}
+                        activeGovernmentNamePt={sim.activeGovernment.namePt}
+                        activeEconomyNamePt={sim.activeEconomy.namePt}
+                        isPlaying={sim.isPlaying}
+                        narrative={narrative}
+                        onOpenNarrativeConfig={openNarrativeSummary}
+                        onSelectPerson={handleSelectPerson}
+                        onTogglePin={sim.togglePinPerson}
+                        onToggleFollow={sim.toggleFollowPerson}
+                        onSeekYear={(y) => {
+                          sim.setIsPlaying(false);
+                          void sim.seekYear(y);
+                        }}
+                      />
+                    )}
+
+                    {rightTab === 'stats' && (
+                      <ErrorBoundary regionLabel="estatísticas">
+                        <FullStatsPanel
+                          metrics={sim.metrics}
+                          events={sim.events}
+                          currentSnapshots={sim.currentSnapshots}
+                          personsMetaMap={sim.personsMetaMap}
+                          viewYear={sim.viewYear}
+                          colorblind={colorblind}
+                          onSeekYear={(y) => {
+                            sim.setIsPlaying(false);
+                            void sim.seekYear(y);
+                          }}
+                        />
+                      </ErrorBoundary>
+                    )}
+
+                    {rightTab === 'lineages' && (
+                      <LeadersLineagesPanel
+                        currentMetrics={sim.currentMetrics}
+                        activeRuler={sim.activeRuler}
+                        lineageReport={sim.lineageReport}
+                        maxYear={sim.maxYear}
+                        onRefreshLineages={() => void sim.refreshLineages()}
+                        onSelectPerson={handleSelectPerson}
+                      />
+                    )}
+
+                    {rightTab === 'events' && (
+                      <EventsHighlightsPanel
+                        events={sim.events}
+                        currentMetrics={sim.currentMetrics}
+                        viewYear={sim.viewYear}
+                        onSelectPerson={handleSelectPerson}
+                        onSeekYear={(y) => {
+                          sim.setIsPlaying(false);
+                          void sim.seekYear(y);
+                        }}
+                      />
+                    )}
+                  </div>
+                </ErrorBoundary>
               </aside>
             </main>
 
@@ -366,29 +373,33 @@ export const App: React.FC = () => {
 
         {comparatorMounted && (
           <div className={appMode === 'comparator' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-            <Suspense fallback={<LazyViewFallback label="Carregando comparador de cenários..." />}>
-              <ScenarioComparatorView
-                currentScenario={sim.scenario}
-                initialForkSpec={forkComparatorSpec}
-                darkTheme={darkTheme}
-                colorblind={colorblind}
-                narrative={narrative}
-                onToggleColorblind={() => setColorblind((c) => !c)}
-                isActive={appMode === 'comparator'}
-              />
-            </Suspense>
+            <ErrorBoundary regionLabel="comparador">
+              <Suspense fallback={<LazyViewFallback label="Carregando comparador de cenários..." />}>
+                <ScenarioComparatorView
+                  currentScenario={sim.scenario}
+                  initialForkSpec={forkComparatorSpec}
+                  darkTheme={darkTheme}
+                  colorblind={colorblind}
+                  narrative={narrative}
+                  onToggleColorblind={() => setColorblind((c) => !c)}
+                  isActive={appMode === 'comparator'}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
 
         {appMode === 'montecarlo' && (
-          <Suspense fallback={<LazyViewFallback label="Carregando modo Monte Carlo..." />}>
-            <MonteCarloView
-              currentScenario={sim.scenario}
-              colorblind={colorblind}
-              narrative={narrative}
-              onRunMonteCarlo={sim.runMonteCarloSim}
-            />
-          </Suspense>
+          <ErrorBoundary regionLabel="Monte Carlo">
+            <Suspense fallback={<LazyViewFallback label="Carregando modo Monte Carlo..." />}>
+              <MonteCarloView
+                currentScenario={sim.scenario}
+                colorblind={colorblind}
+                narrative={narrative}
+                onRunMonteCarlo={sim.runMonteCarloSim}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
 
         <ScenarioConfigModal
