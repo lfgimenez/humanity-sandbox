@@ -310,6 +310,13 @@ export function buildScenarioFullReport(params: {
       { decimalsForDelta: 1, suffix: 'a', higherIsBetter: 'positive' }
     ),
     makeRow(
+      'Idade média ao morrer (10a)',
+      first.meanAgeAtDeath ?? first.lifeExpectancy,
+      last.meanAgeAtDeath ?? last.lifeExpectancy,
+      (v) => `${formatNum(v, 1)} anos`,
+      { decimalsForDelta: 1, suffix: 'a', higherIsBetter: 'positive' }
+    ),
+    makeRow(
       'Fertilidade total (TFR)',
       first.totalFertilityRate,
       last.totalFertilityRate,

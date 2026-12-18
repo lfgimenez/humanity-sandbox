@@ -188,6 +188,15 @@ export interface CityState {
   medicalMortalityMultiplier: number;
   /** 10-year smoothed infant survival rate (1 - IMR/1000) used by demographic transition (M-06) */
   recentInfantSurvival10y?: number;
+  /** Trailing 5-year age-bracket health/hunger/fragility snapshot history for life expectancy (M-08) */
+  recentBracketStats5y?: Array<{
+    year: number;
+    brackets: Array<{ health: number; hunger: number; fragility: number }>;
+  }>;
+  /** Trailing 5-year structural period life expectancies for smoothing (M-08) */
+  recentRawLifeExpectancies?: Array<{ year: number; value: number }>;
+  /** Trailing 10-year death age sums for meanAgeAtDeath (M-08) */
+  recentDeathAgeHistory?: Array<{ year: number; sumAge: number; count: number }>;
   /** 0 to 100 environmental health index */
   environmentHealth: number;
   /** 0.5 to 1.2 soil fertility multiplier */
@@ -608,6 +617,8 @@ export interface YearMetrics {
   infantDeaths: number;
   infantMortalityRate: number;
   lifeExpectancy: number;
+  /** 10-year trailing mean age at death in years, or null when no deaths occurred in window (M-08) */
+  meanAgeAtDeath?: number | null;
   totalFertilityRate: number;
   gdp: number;
   gdpPerCapita: number;

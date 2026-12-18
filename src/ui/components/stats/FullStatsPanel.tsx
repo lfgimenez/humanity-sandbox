@@ -121,7 +121,11 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
         householdsCount: m.householdsCount,
         births: m.births,
         deaths: m.deaths,
-        lifeExpectancy: Number(m.lifeExpectancy.toFixed(1)),
+        lifeExpectancy: Math.round(m.lifeExpectancy * 10) / 10,
+        meanAgeAtDeath:
+          m.meanAgeAtDeath !== null && m.meanAgeAtDeath !== undefined
+            ? Math.round(m.meanAgeAtDeath * 10) / 10
+            : null,
         tfr: Number(m.totalFertilityRate.toFixed(2)),
         infantMortalityRate: Number(m.infantMortalityRate.toFixed(1)),
         gdpPerCapita: Math.round(m.gdpPerCapita),
@@ -281,22 +285,27 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard title="Expectativa de Vida ao Nascer (e0, anos)" heightClass={chartHeightClass}>
+            <ChartCard
+              title="Expectativa de Vida (e0) e Idade Média ao Morrer (10a)"
+              heightClass={chartHeightClass}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
                   <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
                   <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[40, 95]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}a`} />
+                  <YAxis width={44} domain={[0, 95]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}a`} />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
                     labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 1)} anos`, 'Expectativa de vida']}
+                    formatter={(v: number, name: string) => [`${formatNum(v, 1)} anos`, name]}
                   />
+                  <Legend wrapperStyle={{ fontSize: '10px' }} />
                   {milestones.map((m) => (
                     <ReferenceLine key={`e0-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
                   ))}
                   <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="lifeExpectancy" name="Exp. vida (anos)" stroke="#fb7185" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="lifeExpectancy" name="Exp. vida (e0)" stroke="var(--color-rose-400, currentColor)" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="meanAgeAtDeath" name="Idade média ao morrer (10a)" stroke="var(--color-sky-400, currentColor)" strokeDasharray="4 3" dot={false} strokeWidth={1.6} connectNulls={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>

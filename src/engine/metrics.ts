@@ -12,6 +12,7 @@ import type {
   ActiveRuler,
   CitizenStance,
   CityState,
+  GlobalEventType,
   GovernmentModule,
   GroupHappinessSummary,
   HappinessBreakdown,
@@ -83,16 +84,159 @@ export function toPersonStaticMeta(p: Person): PersonStaticMeta {
   };
 }
 
+interface AgeBracketStats {
+  health: number;
+  hunger: number;
+  fragility: number;
+}
+
+const LIFE_TABLE_BRACKETS = 23; // 0-4 .. 110+
+
+function computeAgeBracketStats(livingPersons: Person[], year: number): AgeBracketStats[] {
+  const counts = new Array<number>(LIFE_TABLE_BRACKETS).fill(0);
+  const sumH = new Array<number>(LIFE_TABLE_BRACKETS).fill(0);
+  const sumHung = new Array<number>(LIFE_TABLE_BRACKETS).fill(0);
+  const sumFrag = new Array<number>(LIFE_TABLE_BRACKETS).fill(0);
+
+  let totalH = 0;
+  let totalHung = 0;
+  let totalFrag = 0;
+  for (const p of livingPersons) {
+    const age = Math.max(0, year - p.birthYear);
+    const b = Math.min(LIFE_TABLE_BRACKETS - 1, Math.floor(age / 5));
+    counts[b]! += 1;
+    sumH[b]! += p.health;
+    sumHung[b]! += p.hunger;
+    sumFrag[b]! += p.healthFragility;
+    totalH += p.health;
+    totalHung += p.hunger;
+    totalFrag += p.healthFragility;
+  }
+
+  const pop = Math.max(1, livingPersons.length);
+  const fallback: AgeBracketStats = {
+    health: totalH / pop,
+    hunger: totalHung / pop,
+    fragility: totalFrag / pop,
+  };
+
+  const rawByBracket: Array<AgeBracketStats | null> = new Array(LIFE_TABLE_BRACKETS).fill(null);
+  for (let b = 0; b < LIFE_TABLE_BRACKETS; b++) {
+    const c = counts[b]!;
+    if (c > 0) {
+      rawByBracket[b] = {
+        health: sumH[b]! / c,
+        hunger: sumHung[b]! / c,
+        fragility: sumFrag[b]! / c,
+      };
+    }
+  }
+
+  const result: AgeBracketStats[] = new Array(LIFE_TABLE_BRACKETS);
+  for (let b = 0; b < LIFE_TABLE_BRACKETS; b++) {
+    let lo = b - 1;
+    while (lo >= 0 && !rawByBracket[lo]) lo--;
+    let hi = b + 1;
+    while (hi < LIFE_TABLE_BRACKETS && !rawByBracket[hi]) hi++;
+
+    let prior: AgeBracketStats;
+    const loStat = lo >= 0 ? rawByBracket[lo] : null;
+    const hiStat = hi < LIFE_TABLE_BRACKETS ? rawByBracket[hi] : null;
+
+    if (loStat && hiStat) {
+      const t = (b - lo) / (hi - lo);
+      prior = {
+        health: loStat.health + (hiStat.health - loStat.health) * t,
+        hunger: loStat.hunger + (hiStat.hunger - loStat.hunger) * t,
+        fragility: loStat.fragility + (hiStat.fragility - loStat.fragility) * t,
+      };
+    } else if (loStat) {
+      prior = {
+        health: Math.max(20, loStat.health - (b - lo) * 2.5),
+        hunger: loStat.hunger,
+        fragility: loStat.fragility,
+      };
+    } else if (hiStat) {
+      prior = { ...hiStat };
+    } else {
+      prior = { ...fallback };
+    }
+
+    const exact = rawByBracket[b];
+    const c = counts[b]!;
+    if (!exact) {
+      result[b] = prior;
+    } else if (c === 1) {
+      // Gentle single-person stabilization against sparse bracket noise
+      result[b] = {
+        health: 0.72 * exact.health + 0.28 * prior.health,
+        hunger: 0.72 * exact.hunger + 0.28 * prior.hunger,
+        fragility: 0.72 * exact.fragility + 0.28 * prior.fragility,
+      };
+    } else {
+      result[b] = exact;
+    }
+  }
+  return result;
+}
+
 export function computeLifeExpectancy(
   livingPersons: Person[],
   city: CityState,
-  eventEffects: EventAggregatedEffects
+  eventEffects: EventAggregatedEffects,
+  options?: { year?: number; activeEventTypes?: GlobalEventType[]; updateCityHistory?: boolean }
 ): number {
   if (livingPersons.length === 0) return 0;
 
-  const avgHealth = livingPersons.reduce((s, p) => s + p.health, 0) / livingPersons.length;
-  const avgHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / livingPersons.length;
-  const avgFragility = livingPersons.reduce((s, p) => s + p.healthFragility, 0) / livingPersons.length;
+  const year = options?.year ?? 0;
+  const isPandemic = options?.activeEventTypes?.includes('pandemic') ?? false;
+  const currentBrackets = computeAgeBracketStats(livingPersons, year);
+
+  let effectiveBrackets = currentBrackets;
+  if (options?.updateCityHistory) {
+    const prevList = (city.recentBracketStats5y ?? []).filter(
+      (entry) => entry.year !== year && entry.year > year - 5 && entry.year <= year
+    );
+    const prevLatest = prevList.length > 0 ? prevList[prevList.length - 1]!.brackets : null;
+    const smoothedCurrent = prevLatest
+      ? currentBrackets.map((b, idx) => ({
+          health: b.health,
+          // Smooth acute year-to-year hunger spikes so period e0 tracks structural nutrition across 5+ years (M-08)
+          hunger: prevLatest[idx]!.hunger + 0.07 * (b.hunger - prevLatest[idx]!.hunger),
+          fragility: b.fragility,
+        }))
+      : currentBrackets;
+    const nextList = [...prevList, { year, brackets: smoothedCurrent }];
+    city.recentBracketStats5y = nextList;
+
+    const n = nextList.length;
+    effectiveBrackets = Array.from({ length: LIFE_TABLE_BRACKETS }, (_, b) => {
+      let sh = 0;
+      let shung = 0;
+      let sfrag = 0;
+      for (const item of nextList) {
+        sh += item.brackets[b]!.health;
+        shung += item.brackets[b]!.hunger;
+        sfrag += item.brackets[b]!.fragility;
+      }
+      return {
+        health: sh / n,
+        hunger: shung / n,
+        fragility: sfrag / n,
+      };
+    });
+  }
+
+  // Exclude annual non-pandemic event shock spikes from period life expectancy (M-08)
+  const effectiveEventEffects: EventAggregatedEffects = isPandemic
+    ? {
+        ...eventEffects,
+        mortalityMultiplier: 1 + Math.max(0, eventEffects.mortalityMultiplier - 1) * 0.45,
+      }
+    : {
+        ...eventEffects,
+        mortalityMultiplier: 1,
+      };
 
   const careAccessRatio = Math.max(
     0.15,
@@ -100,21 +244,35 @@ export function computeLifeExpectancy(
   );
 
   let surv = 1.0;
-  let e0 = 0;
+  let rawE0 = 0;
   for (let age = 0; age <= 110; age++) {
+    const b = Math.min(LIFE_TABLE_BRACKETS - 1, Math.floor(age / 5));
+    const stats = effectiveBrackets[b]!;
     const q = computeAnnualDeathProbability(
       age,
-      avgHealth,
-      avgHunger,
+      stats.health,
+      stats.hunger,
       city,
-      eventEffects,
-      avgFragility,
+      effectiveEventEffects,
+      stats.fragility,
       careAccessRatio
     );
-    e0 += surv * (1 - 0.5 * q);
+    rawE0 += surv * (1 - 0.5 * q);
     surv *= 1 - q;
   }
-  return Number(e0.toFixed(2));
+
+  if (options?.updateCityHistory) {
+    const prevList = (city.recentRawLifeExpectancies ?? []).filter(
+      (entry) => entry.year !== year && entry.year > year - 5 && entry.year <= year
+    );
+    const lastSmoothed = prevList.length > 0 ? prevList[prevList.length - 1]!.value : rawE0;
+    const smoothWeight = year === 0 ? 1 : 1 / Math.min(5, prevList.length + 1);
+    const smoothedE0 = lastSmoothed + (rawE0 - lastSmoothed) * smoothWeight;
+    city.recentRawLifeExpectancies = [...prevList, { year, value: smoothedE0 }];
+    return Number(smoothedE0.toFixed(2));
+  }
+
+  return Number(rawE0.toFixed(2));
 }
 
 export function computeTotalFertilityRate(
@@ -475,7 +633,34 @@ export function computeYearMetrics(params: {
   };
 
   const wealthGini = computeGini(wealths);
-  const lifeExpectancy = computeLifeExpectancy(living, city, eventEffects);
+  const lifeExpectancy = computeLifeExpectancy(living, city, eventEffects, {
+    year,
+    activeEventTypes,
+    updateCityHistory: true,
+  });
+
+  // Track 10-year rolling mean age at death (captured before any lightMode dead-person pruning, M-08)
+  let yearDeathAgeSum = 0;
+  let yearDeathCount = 0;
+  for (const p of persons) {
+    if (!p.alive && p.deathYear === year) {
+      yearDeathAgeSum += Math.max(0, year - p.birthYear);
+      yearDeathCount += 1;
+    }
+  }
+  const prevDeathHistory = (city.recentDeathAgeHistory ?? []).filter(
+    (entry) => entry.year !== year && entry.year > year - 10 && entry.year <= year
+  );
+  const nextDeathHistory =
+    year > 0 || yearDeathCount > 0
+      ? [...prevDeathHistory, { year, sumAge: yearDeathAgeSum, count: yearDeathCount }]
+      : prevDeathHistory;
+  city.recentDeathAgeHistory = nextDeathHistory;
+  const totalDeathAgeSum = nextDeathHistory.reduce((s, d) => s + d.sumAge, 0);
+  const totalDeathAgeCount = nextDeathHistory.reduce((s, d) => s + d.count, 0);
+  const meanAgeAtDeath =
+    totalDeathAgeCount > 0 ? Number((totalDeathAgeSum / totalDeathAgeCount).toFixed(1)) : null;
+
   const totalFertilityRate =
     params.fixedTotalFertilityRate ??
     computeTotalFertilityRate(year, living, households, city, gov, econId);
@@ -494,6 +679,7 @@ export function computeYearMetrics(params: {
     infantDeaths,
     infantMortalityRate: births > 0 ? Number(((infantDeaths / births) * 1000).toFixed(2)) : 0,
     lifeExpectancy,
+    meanAgeAtDeath,
     totalFertilityRate,
     gdp: Number(effectiveGdp.toFixed(2)),
     gdpPerCapita: Number(safeDiv(effectiveGdp, pop).toFixed(2)),

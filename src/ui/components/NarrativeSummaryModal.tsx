@@ -385,7 +385,11 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <HeroKpiCard
                   label="Exp. de Vida"
                   value={`${formatNum(metrics[metrics.length - 1]?.lifeExpectancy ?? 0, 1)} anos`}
-                  sub={`TFR: ${formatNum(metrics[metrics.length - 1]?.totalFertilityRate ?? 0, 2)}`}
+                  sub={`TFR: ${formatNum(metrics[metrics.length - 1]?.totalFertilityRate ?? 0, 2)}${
+                    metrics[metrics.length - 1]?.meanAgeAtDeath != null
+                      ? ` · Morrer (10a): ${formatNum(metrics[metrics.length - 1]!.meanAgeAtDeath!, 1)}a`
+                      : ''
+                  }`}
                 />
                 <HeroKpiCard
                   label="Felicidade"

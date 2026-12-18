@@ -7,7 +7,7 @@ import * as demographyEngine from '../src/engine/demography';
 import { areCloseBloodRelatives, computeFertilityFactor } from '../src/engine/demography';
 import { emancipateYoungAdults } from '../src/engine/households';
 import { GOVERNMENT_PRESETS } from '../src/engine/institutions';
-import { computeTotalFertilityRate } from '../src/engine/metrics';
+import { computeLifeExpectancy, computeTotalFertilityRate } from '../src/engine/metrics';
 import { SeededPRNG } from '../src/engine/prng';
 import {
   buildWorkerInitPayload,
@@ -561,6 +561,111 @@ describe('Pacote C — Demografia sem termostato', () => {
 
       const popRatio = theoLast.population / Math.max(1, socLast.population);
       expect(popRatio).toBeLessThan(5);
+    });
+  });
+
+  describe('M-08: expectativa de vida por faixa etária de 5 anos, suavização e idade média ao morrer', () => {
+    it('usa saúde, fome e fragilidade por faixa etária de 5 anos em vez da média global da população', () => {
+      const world = createSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 })
+      );
+      const neutralEvents = {
+        foodMultiplier: 1,
+        mortalityMultiplier: 1,
+        productionMultiplier: 1,
+        unemploymentShock: 0,
+        stressAdd: 0,
+      };
+      // Mesma média global de saúde (~68), fome (~0.2) e fragilidade (~0.45), invertendo distribuição por idade
+      const youngHealthyElderlyFrail = world.persons.map((p) => {
+        const age = -p.birthYear;
+        const isElder = age >= 55;
+        return {
+          ...p,
+          health: isElder ? 32 : 84,
+          hunger: isElder ? 0.5 : 0.04,
+          healthFragility: isElder ? 0.85 : 0.15,
+        };
+      });
+      const elderCount = youngHealthyElderlyFrail.filter((p) => -p.birthYear >= 55).length;
+      const nonElderCount = youngHealthyElderlyFrail.length - elderCount;
+      // Garante mesma soma exata de saúde, fome e fragilidade na população invertendo os perfis etários
+      const sumHealth = youngHealthyElderlyFrail.reduce((s, p) => s + p.health, 0);
+      const sumHunger = youngHealthyElderlyFrail.reduce((s, p) => s + p.hunger, 0);
+      const sumFrag = youngHealthyElderlyFrail.reduce((s, p) => s + p.healthFragility, 0);
+      const youngFrailElderlyHealthy = world.persons.map((p) => {
+        const age = -p.birthYear;
+        const isElder = age >= 55;
+        const elderH = (sumHealth - nonElderCount * 32) / elderCount;
+        const elderHung = (sumHunger - nonElderCount * 0.5) / elderCount;
+        const elderFrag = (sumFrag - nonElderCount * 0.85) / elderCount;
+        return {
+          ...p,
+          health: isElder ? elderH : 32,
+          hunger: isElder ? elderHung : 0.5,
+          healthFragility: isElder ? elderFrag : 0.85,
+        };
+      });
+
+      const e0ProfileA = computeLifeExpectancy(youngHealthyElderlyFrail, world.city, neutralEvents, { year: 0 });
+      const e0ProfileB = computeLifeExpectancy(youngFrailElderlyHealthy, world.city, neutralEvents, { year: 0 });
+      expect(Math.abs(e0ProfileA - e0ProfileB)).toBeGreaterThan(2.5);
+    });
+
+    it('mantém variação ano a ano de e0 abaixo de 3 anos fora de pandemias quando pop > 80 e calcula idade média ao morrer em 10 anos', () => {
+      for (const presetId of ['baseline', 'social_democracy', 'oligarchy_extractivist', 'anarchy'] as const) {
+        const sim = runSimulation(
+          cohortData,
+          createScenario({ ...SCENARIO_PRESETS[presetId]!, seed: 42, durationYears: 200 }),
+          200,
+          { lightMode: true }
+        );
+        for (let i = 1; i < sim.metrics.length; i++) {
+          const prev = sim.metrics[i - 1]!;
+          const curr = sim.metrics[i]!;
+          if (
+            prev.population > 80 &&
+            curr.population > 80 &&
+            !prev.activeEventTypes.includes('pandemic') &&
+            !curr.activeEventTypes.includes('pandemic')
+          ) {
+            expect(
+              Math.abs(curr.lifeExpectancy - prev.lifeExpectancy),
+              `${presetId} ano ${curr.year}: e0 saltou ${prev.lifeExpectancy} -> ${curr.lifeExpectancy}`
+            ).toBeLessThan(3);
+          }
+        }
+      }
+
+      const fullSim = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42, durationYears: 50 }),
+        50
+      );
+      const y50 = fullSim.metrics[50]!;
+      expect(y50.meanAgeAtDeath).not.toBeNull();
+      expect(y50.meanAgeAtDeath!).toBeGreaterThan(20);
+      expect(y50.meanAgeAtDeath!).toBeLessThan(100);
+
+      const report = buildScenarioFullReport({
+        scenario: fullSim.scenario,
+        activeGovernmentNamePt: fullSim.activeGovernment.namePt,
+        activeEconomyNamePt: fullSim.activeEconomy.namePt,
+        metrics: fullSim.metrics,
+        events: fullSim.events,
+        civilizationEnded: fullSim.civilizationEnded,
+        endCause: fullSim.endCause,
+        lineageReport: null,
+        decreesAppliedCount: 0,
+        city: fullSim.city,
+        currentSnapshots: [],
+      });
+      expect(report).not.toBeNull();
+      const deathAgeRow = report!.demographyRows.find((r) =>
+        r.label.toLowerCase().includes('idade média ao morrer')
+      );
+      expect(deathAgeRow).toBeDefined();
     });
   });
 });

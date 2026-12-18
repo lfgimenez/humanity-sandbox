@@ -266,7 +266,11 @@ export const TopBar: React.FC<TopBarProps> = ({
             label="Exp. vida"
             value={`${formatNum(currentMetrics.lifeExpectancy, 1)}a`}
             trend={trend(currentMetrics.lifeExpectancy, previousWindowMetrics?.lifeExpectancy, true)}
-            title="Expectativa de vida ao nascer (e₀) em anos"
+            title={`Expectativa de vida ao nascer (e₀) em anos${
+              currentMetrics.meanAgeAtDeath != null
+                ? ` · Idade média ao morrer (10a): ${formatNum(currentMetrics.meanAgeAtDeath, 1)}a`
+                : ''
+            }`}
           />
           <KpiPill
             label="Amb."

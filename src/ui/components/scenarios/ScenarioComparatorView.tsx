@@ -935,6 +935,12 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
                 <DiffRow label="Gini de Patrimônio" a={mA.wealthGini} b={mB.wealthGini} fmt={(v) => formatNum(v, 3)} invertGood />
                 <DiffRow label="Felicidade Média" a={mA.avgHappiness} b={mB.avgHappiness} fmt={(v) => formatNum(v, 1)} />
                 <DiffRow label="Expectativa de Vida (e0)" a={mA.lifeExpectancy} b={mB.lifeExpectancy} fmt={(v) => `${formatNum(v, 1)}a`} />
+                <DiffRow
+                  label="Idade Média ao Morrer (10a)"
+                  a={mA.meanAgeAtDeath ?? 0}
+                  b={mB.meanAgeAtDeath ?? 0}
+                  fmt={(v) => (v > 0 ? `${formatNum(v, 1)}a` : '—')}
+                />
                 <DiffRow label="Fertilidade (TFR)" a={mA.totalFertilityRate} b={mB.totalFertilityRate} fmt={(v) => formatNum(v, 2)} />
                 <DiffRow label="Legitimidade" a={mA.legitimacy} b={mB.legitimacy} fmt={(v) => formatPct(v, 1)} />
                 <DiffRow label="Saúde Ambiental" a={mA.environmentHealth} b={mB.environmentHealth} fmt={(v) => `${formatNum(v, 1)}%`} />
