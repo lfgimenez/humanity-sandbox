@@ -817,23 +817,28 @@ describe('Pacote C — Demografia sem termostato', () => {
       expect(anarchyMedAdvances.length).toBe(0);
       expect(s.city.medicalMortalityMultiplier).toBe(1.0);
 
-      // Democracias ricas no Ano 500 atingem e0 entre 80 e 90
+      // Democracias ricas no Ano 500 atingem e0 entre 80 e 90 (mediana de 5 sementes para reduzir ruído estocástico de 1 semente)
       for (const presetId of ['social_democracy', 'baseline'] as const) {
-        const sim = runSimulation(
-          cohortData,
-          createScenario({ ...SCENARIO_PRESETS[presetId]!, seed: 42, durationYears: 500 }),
-          500,
-          { lightMode: true }
-        );
-        expect(sim.civilizationEnded).toBe(false);
-        const y500 = sim.metrics[500]!;
+        const e0Values: number[] = [];
+        for (const seed of [1, 2, 3, 4, 42]) {
+          const sim = runSimulation(
+            cohortData,
+            createScenario({ ...SCENARIO_PRESETS[presetId]!, seed, durationYears: 500 }),
+            500,
+            { lightMode: true }
+          );
+          expect(sim.civilizationEnded).toBe(false);
+          e0Values.push(sim.metrics[500]!.lifeExpectancy);
+        }
+        e0Values.sort((a, b) => a - b);
+        const medE0 = e0Values[Math.floor(e0Values.length / 2)]!;
         expect(
-          y500.lifeExpectancy,
-          `${presetId} Y500 e0 = ${y500.lifeExpectancy}`
+          medE0,
+          `${presetId} Y500 e0 mediana = ${medE0} (${e0Values.join(', ')})`
         ).toBeGreaterThanOrEqual(80);
         expect(
-          y500.lifeExpectancy,
-          `${presetId} Y500 e0 = ${y500.lifeExpectancy}`
+          medE0,
+          `${presetId} Y500 e0 mediana = ${medE0} (${e0Values.join(', ')})`
         ).toBeLessThanOrEqual(90);
       }
     }, 30000);
@@ -959,15 +964,21 @@ describe('Pacote C — Demografia sem termostato', () => {
         return births > 0 ? (deaths / births) * 1000 : 0;
       };
 
-      const socDem = runSimulation(
-        cohortData,
-        createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed: 42, durationYears: 500 }),
-        500,
-        { lightMode: true }
-      );
-      const socImr = aggImr(socDem.metrics);
-      expect(socImr, `social_democracy IMR = ${socImr}`).toBeGreaterThanOrEqual(3);
-      expect(socImr, `social_democracy IMR = ${socImr}`).toBeLessThanOrEqual(8);
+      let socBirths = 0;
+      let socDeaths = 0;
+      for (const seed of [1, 2, 3, 4, 42]) {
+        const socDem = runSimulation(
+          cohortData,
+          createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed, durationYears: 500 }),
+          500,
+          { lightMode: true }
+        );
+        socBirths += socDem.metrics.slice(1).reduce((s, m) => s + m.births, 0);
+        socDeaths += socDem.metrics.slice(1).reduce((s, m) => s + m.infantDeaths, 0);
+      }
+      const socImr = socBirths > 0 ? (socDeaths / socBirths) * 1000 : 0;
+      expect(socImr, `social_democracy IMR (5 seeds) = ${socImr}`).toBeGreaterThanOrEqual(3);
+      expect(socImr, `social_democracy IMR (5 seeds) = ${socImr}`).toBeLessThanOrEqual(8);
 
       const anarchy = runSimulation(
         cohortData,

@@ -1117,7 +1117,8 @@ export function runReproductionStep(
         98
       );
       const parentTierMean = father ? (woman.roleTier + father.roleTier) / 2 : woman.roleTier;
-      const tierSeedFrac = ((newbornId * 2654435761) >>> 0) / 4294967296;
+      // M-22: the entry-tier noise is a seeded draw (it used to be a hash of the id, identical in every seed).
+      const tierSeedFrac = prng.next();
       const entryRoleTier = clamp(
         (0.45 * parentTierMean + 0.55 * 1.0) * Math.exp((tierSeedFrac - 0.5) * 1.25),
         SIMULATION_CONFIG.economy.roleTierMin,

@@ -396,7 +396,16 @@ export function stepYear(
   const lightMode = Boolean(options.lightMode);
 
   const nextYear = state.year + 1;
-  const prng = SeededPRNG.fromState(state.prngState);
+  // M-22: `prngState` is the immutable root of the run. Every module draws from its own substream
+  // derived from (root, module, year), so changing the draws of one module (or a decree, or the
+  // cosmetic map layout) never shifts the sequence seen by the others.
+  const rootPrng = SeededPRNG.fromState(state.prngState);
+  const prngEvents = rootPrng.fork('eventos', nextYear);
+  const prngEconomy = rootPrng.fork('economia', nextYear);
+  const prngDemography = rootPrng.fork('demografia', nextYear);
+  const prngCulture = rootPrng.fork('cultura', nextYear);
+  const prngMigration = rootPrng.fork('migracao', nextYear);
+  const prngPolitics = rootPrng.fork('politica', nextYear);
   const yearLogs: SimulationEvent[] = [];
 
   const livingBefore = state.persons.filter((p) => p.alive);
@@ -424,7 +433,7 @@ export function stepYear(
     state.activeGovernment,
     lastLegitimacy,
     yearLogs,
-    prng
+    prngEvents
   );
   const rawEffects = aggregateEventEffects(state.activeEvents);
   const challengeResult = processChallengesStep({
@@ -467,7 +476,7 @@ export function stepYear(
       state.activeEconomy,
       eventEffects,
       yearLogs,
-      prng,
+      prngEconomy,
       state.activeGovernment
     );
   }
@@ -521,7 +530,7 @@ export function stepYear(
       state.activeEconomy,
       eventEffects,
       yearLogs,
-      prng,
+      prngEconomy,
       state.activeGovernment
     );
   }
@@ -534,7 +543,7 @@ export function stepYear(
     state.activeGovernment,
     state.activeEconomy,
     educationBudgetPerStudent,
-    prng
+    prngEconomy
   );
 
   // 7. Health (sync household housing first)
@@ -557,7 +566,7 @@ export function stepYear(
     state.city,
     eventEffects,
     yearLogs,
-    prng,
+    prngDemography,
     {
       gov: state.activeGovernment,
       econMarket: state.activeEconomy.market,
@@ -576,7 +585,7 @@ export function stepYear(
     state.activeReligionPolicy,
     nextHhIdRef,
     yearLogs,
-    prng,
+    prngDemography,
     state.city
   );
 
@@ -596,7 +605,7 @@ export function stepYear(
     state.activeGovernment,
     nextIdRef,
     yearLogs,
-    prng,
+    prngDemography,
     state.activeEconomy,
     healthBudgetPerCapita
   );
@@ -627,7 +636,7 @@ export function stepYear(
     state.activeGovernment,
     state.activeReligionPolicy,
     yearLogs,
-    prng,
+    prngCulture,
     extraPolarization
   );
 
@@ -652,7 +661,7 @@ export function stepYear(
       state.city,
       nextHhIdRef,
       yearLogs,
-      prng,
+      prngMigration,
       state.activeEconomy.id
     );
   }
@@ -673,7 +682,7 @@ export function stepYear(
       immPersonIdRef,
       immHhIdRef,
       yearLogs,
-      prng
+      rootPrng.fork('imigracao', nextYear)
     );
     state.nextPersonId = immPersonIdRef.value;
     state.nextHouseholdId = immHhIdRef.value;
@@ -707,7 +716,7 @@ export function stepYear(
     state.lastElectionYear,
     currentIncomeGini,
     state.activeRuler,
-    prng
+    prngPolitics.fork('eleicao')
   );
   if (electionResult.happened) {
     state.lastElectionYear = nextYear;
@@ -740,7 +749,7 @@ export function stepYear(
     livingAfter,
     currentIncomeGini,
     opinionLeaders,
-    prng
+    prngPolitics.fork('estabilidade')
   );
   state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
   if (stabilityResult.changed) {
@@ -760,7 +769,6 @@ export function stepYear(
 
   // 16. Record snapshots, events, and year metrics
   state.year = nextYear;
-  state.prngState = prng.getState();
 
   const totalInfantDeaths = adultChildInfantDeaths + neonatalDeaths;
   if (livingAfter.length === 0) {

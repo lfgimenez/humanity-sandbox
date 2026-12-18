@@ -240,7 +240,7 @@ export function processGlobalEvents(
     }
   }
 
-  for (const sched of scheduledEvents) {
+  scheduledEvents.forEach((sched, idx) => {
     if (sched.year === year) {
       triggerSingleEvent(
         year,
@@ -249,11 +249,11 @@ export function processGlobalEvents(
         persons,
         stillActive,
         logs,
-        prng,
+        prng.fork(`evento-agendado:${sched.type}`, year * 64 + (idx % 64)),
         sched.targetDistrict
       );
     }
-  }
+  });
 
   if (year >= 1) {
     const envCfg = SIMULATION_CONFIG.environment;
@@ -291,15 +291,20 @@ export function processGlobalEvents(
       if (evType === 'drought' && p > 0) {
         p = Math.min(0.4, p + envDroughtExtra);
       }
-      if (p > 0 && prng.chance(p)) {
-        triggerSingleEvent(year, evType, city, persons, stillActive, logs, prng);
+      // M-22: one substream per exogenous event type, always one uniform draw per year, so the
+      // same seed yields the same droughts, pandemics and crises regardless of the regime.
+      const typeStream = prng.fork(`evento:${evType}`, year);
+      const roll = typeStream.next();
+      if (p > 0 && roll < p) {
+        triggerSingleEvent(year, evType, city, persons, stillActive, logs, typeStream);
       }
     }
 
     if (lastLegitimacy < 0.4 && gov.repression >= 0.4) {
       const conflictProb = Math.min(0.28, (0.4 - lastLegitimacy) * 0.4 + gov.repression * 0.12);
-      if (prng.chance(conflictProb)) {
-        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, prng);
+      const conflictStream = prng.fork('evento:internal_conflict', year);
+      if (conflictStream.chance(conflictProb)) {
+        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, conflictStream);
       }
     }
   }
