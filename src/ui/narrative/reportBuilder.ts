@@ -68,6 +68,7 @@ export interface ScenarioFullReport {
   endYear: number;
   durationYears: number;
   civilizationEnded: boolean;
+  endCause?: string | null;
   governmentStartPt: string;
   governmentEndPt: string;
   economyStartPt: string;
@@ -235,6 +236,7 @@ export function buildScenarioFullReport(params: {
   metrics: YearMetrics[];
   events: SimulationEvent[];
   civilizationEnded: boolean;
+  endCause?: string | null;
   lineageReport: LineageReport | null;
   decreesAppliedCount: number;
   city?: CityState | null;
@@ -248,6 +250,7 @@ export function buildScenarioFullReport(params: {
     metrics,
     events,
     civilizationEnded,
+    endCause = null,
     lineageReport,
     decreesAppliedCount,
     city,
@@ -585,6 +588,7 @@ export function buildScenarioFullReport(params: {
     endYear: last.year,
     durationYears: scenario.durationYears,
     civilizationEnded,
+    endCause,
     governmentStartPt: scenario.government.namePt,
     governmentEndPt: activeGovernmentNamePt,
     economyStartPt: scenario.economy.namePt,
@@ -640,6 +644,11 @@ export function formatReportAsMarkdown(
   lines.push(
     `- **Período:** Ano ${report.startYear} → Ano ${report.endYear} (horizonte configurado: ${report.durationYears} anos) · **Semente:** ${report.seed} · **Ambiente:** ${report.environmentNamePt}`
   );
+  if (report.civilizationEnded) {
+    lines.push(
+      `- **Status:** Civilização extinta no Ano ${report.endYear}${report.endCause ? ` · **Causa:** ${report.endCause}` : ''}`
+    );
+  }
   lines.push(
     `- **Instituições:** Governo ${report.governmentEndPt} (${report.governmentAlignmentPt}, polarização ${report.polarizationPct}%) · Economia ${report.economyEndPt} · Política Religiosa ${report.religiousPolicyPt}`
   );

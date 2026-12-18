@@ -60,6 +60,7 @@ interface SideState {
   metaMap: Map<number, PersonStaticMeta>;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   label: string;
 }
 
@@ -73,6 +74,7 @@ const EMPTY_SIDE: SideState = {
   metaMap: new Map(),
   civilizationEnded: false,
   endYear: null,
+  endCause: null,
   label: '',
 };
 
@@ -211,6 +213,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             metaMap: new Map(aState.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: aState.civilizationEnded,
             endYear: aState.endYear,
+            endCause: aState.endCause,
             label: `${base.namePt} (original)`,
           });
           setSideB({
@@ -223,6 +226,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             metaMap: new Map(bForked.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: bForked.civilizationEnded,
             endYear: bForked.endYear,
+            endCause: bForked.endCause,
             label: forkSpec.branchOverrides.namePt ?? 'Linha Bifurcada',
           });
           setMaxYear(forkSpec.forkYear);
@@ -248,6 +252,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             metaMap: new Map(resA.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: resA.civilizationEnded,
             endYear: resA.endYear,
+            endCause: resA.endCause,
             label: scenA.namePt,
           });
           setSideB({
@@ -260,6 +265,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             metaMap: new Map(resB.personsMeta.map((m) => [m.id, m])),
             civilizationEnded: resB.civilizationEnded,
             endYear: resB.endYear,
+            endCause: resB.endCause,
             label: scenB.namePt,
           });
           setMaxYear(0);
@@ -370,6 +376,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               metaMap: nextMeta,
               civilizationEnded: dA.civilizationEnded,
               endYear: dA.endYear,
+              endCause: dA.endCause,
             };
           });
         } else if (sideA.currentSnapshotYear !== sideAYear) {
@@ -397,6 +404,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               metaMap: nextMeta,
               civilizationEnded: dB.civilizationEnded,
               endYear: dB.endYear,
+              endCause: dB.endCause,
             };
           });
         } else if (sideB.currentSnapshotYear !== sideBYear) {
@@ -781,9 +789,17 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorA }}>
               Cenário A: {sideA.label || MAP_COLOR_MODE_LABELS[colorMode]}
             </span>
-            <span className="shrink-0 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
               Ano {sideAYear}/{durationA}
               {mA ? ` · ${mA.population} hab.` : ''}
+              {sideA.civilizationEnded && (
+                <span
+                  title={sideA.endCause ?? undefined}
+                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                >
+                  Extinto no Ano {sideA.endYear ?? sideA.metrics[sideA.metrics.length - 1]?.year ?? sideAYear}
+                </span>
+              )}
             </span>
           </div>
           <div className="min-h-0 flex-1">
@@ -829,9 +845,17 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorB }}>
               Cenário B: {sideB.label}
             </span>
-            <span className="shrink-0 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
               Ano {sideBYear}/{durationB}
               {mB ? ` · ${mB.population} hab.` : ''}
+              {sideB.civilizationEnded && (
+                <span
+                  title={sideB.endCause ?? undefined}
+                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                >
+                  Extinto no Ano {sideB.endYear ?? sideB.metrics[sideB.metrics.length - 1]?.year ?? sideBYear}
+                </span>
+              )}
             </span>
           </div>
           <div className="min-h-0 flex-1">

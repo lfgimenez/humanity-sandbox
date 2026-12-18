@@ -739,6 +739,9 @@ export interface MonteCarloExtendedSummary {
     { labelPt: string; weight: number; mean: number; p10: number; p90: number }
   >;
   survivalRate: number;
+  extinctRuns: number;
+  minExtinctionYear: number | null;
+  medianExtinctionYear: number | null;
   regimeStabilityRate: number;
   avgRegimeChanges: number;
   avgElections: number;
@@ -811,6 +814,7 @@ export interface SimulationState {
   nextHouseholdId: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   snapshotsByYear: Record<number, PersonYearSnapshot[]>;
   events: SimulationEvent[];
   metrics: YearMetrics[];
@@ -826,6 +830,7 @@ export interface SimulationSummary {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   latestMetrics: YearMetrics | null;
   metricsCount: number;
   eventsCount: number;
@@ -835,6 +840,7 @@ export interface WorkerInitPayload {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   city: CityState;
   households: Household[];
   activeGovernment: GovernmentModule;
@@ -855,6 +861,7 @@ export interface WorkerStepDeltaPayload {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   city: CityState;
   households: Household[];
   activeGovernment: GovernmentModule;

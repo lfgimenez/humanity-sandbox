@@ -345,6 +345,8 @@ export const App: React.FC = () => {
               isPlaying={sim.isPlaying}
               speed={sim.speed}
               civilizationEnded={sim.civilizationEnded}
+              endYear={sim.endYear}
+              endCause={sim.endCause}
               events={sim.events}
               pauseOnMajorEvent={pauseOnMajorEvent}
               onTogglePauseOnMajorEvent={() => setPauseOnMajorEvent((v) => !v)}
@@ -485,6 +487,7 @@ export const App: React.FC = () => {
           metrics={sim.metrics}
           events={sim.events}
           civilizationEnded={sim.civilizationEnded}
+          endCause={sim.endCause}
           lineageReport={sim.lineageReport}
           decreesAppliedCount={sim.appliedDecrees.length}
           city={sim.city}

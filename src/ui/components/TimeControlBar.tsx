@@ -21,6 +21,8 @@ interface TimeControlBarProps {
   isPlaying: boolean;
   speed: PlaybackSpeed;
   civilizationEnded: boolean;
+  endYear?: number | null;
+  endCause?: string | null;
   events: SimulationEvent[];
   pauseOnMajorEvent?: boolean;
   onTogglePauseOnMajorEvent?: () => void;
@@ -40,6 +42,8 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
   isPlaying,
   speed,
   civilizationEnded,
+  endYear,
+  endCause,
   events,
   pauseOnMajorEvent = false,
   onTogglePauseOnMajorEvent,
@@ -280,6 +284,15 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
             />
             <span className="text-[11px] text-slate-500 dark:text-slate-400">anos</span>
           </label>
+          {civilizationEnded && (
+            <span
+              title={endCause ?? undefined}
+              className="rounded border border-rose-500/40 bg-rose-600/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+            >
+              Extinto no Ano {endYear ?? maxYear}
+              {endCause ? ` · ${endCause}` : ''}
+            </span>
+          )}
           {maxYear >= durationYears && !civilizationEnded && (
             <>
               <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">

@@ -9,10 +9,24 @@ import { emancipateYoungAdults } from '../src/engine/households';
 import { GOVERNMENT_PRESETS } from '../src/engine/institutions';
 import { computeTotalFertilityRate } from '../src/engine/metrics';
 import { SeededPRNG } from '../src/engine/prng';
-import { exportSimulationJSON, runSimulation, createSimulation } from '../src/engine/simulation';
+import {
+  buildWorkerInitPayload,
+  createSimulation,
+  exportSimulationJSON,
+  getSimulationSummary,
+  runMonteCarlo,
+  runSimulation,
+  stepYear,
+} from '../src/engine/simulation';
 import type { RawHumanityData } from '../src/data/rawTypes';
 import { ECONOMY_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
+import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
+import { extractScenarioSummaryFacts } from '../src/ui/narrative/factExtractor';
+import { generateTemplateScenarioSummary } from '../src/ui/narrative/templateNarrator';
+import { computeDistrictSummaries } from '../src/ui/components/views/viewDataHelpers';
+import { computeIncomeColorContext } from '../src/ui/utils/colors';
+import { buildAgePyramidData } from '../src/ui/utils/statsHelpers';
 import { parseImportedScenarioJson } from '../src/ui/utils/scenarioIO';
 
 const cohortData = rawCohort as RawHumanityData;
@@ -326,6 +340,145 @@ describe('Pacote C — Demografia sem termostato', () => {
       expect(validated.ok).toBe(true);
       if (validated.ok) {
         expect((validated.scenario as unknown as { immigrationPerYear?: number }).immigrationPerYear).toBe(4);
+      }
+    });
+  });
+
+  describe('8.4.8: extinção com ano/causa e segurança com população zero na UI', () => {
+    it('registra endYear e endCause descritivo na extinção e propaga em worker payload, resumo e Monte Carlo', () => {
+      const catScen = createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: 120,
+        challenges: [
+          createScheduledChallenge('solar_winter', {
+            announceYear: 5,
+            targetYear: 6,
+            durationYears: 80,
+            severity: 2.0,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 10,
+            targetYear: 12,
+            severity: 2.0,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 22,
+            targetYear: 24,
+            severity: 2.0,
+          }),
+        ],
+      });
+
+      const sim = runSimulation(cohortData, catScen, 120);
+      expect(sim.civilizationEnded).toBe(true);
+      expect(sim.endYear).not.toBeNull();
+      const endCause = (sim as unknown as { endCause?: string | null }).endCause;
+      expect(typeof endCause).toBe('string');
+      expect((endCause ?? '').length).toBeGreaterThan(8);
+
+      const endEvent = sim.events.find((e) => e.type === 'civilization_end');
+      expect(endEvent).toBeDefined();
+      expect(endEvent!.descriptionPt).toContain(String(sim.endYear));
+
+      const workerPayload = buildWorkerInitPayload(sim);
+      expect((workerPayload as unknown as { endCause?: string | null }).endCause).toBe(endCause);
+
+      const summary = getSimulationSummary(sim);
+      expect((summary as unknown as { endCause?: string | null }).endCause).toBe(endCause);
+
+      // Passo adicional após extinção é no-op seguro
+      const lenBefore = sim.metrics.length;
+      stepYear(sim);
+      expect(sim.metrics.length).toBe(lenBefore);
+      expect((sim as unknown as { endCause?: string | null }).endCause).toBe(endCause);
+
+      // Monte Carlo agrega execuções extintas e ano de extinção
+      const mc = runMonteCarlo(cohortData, catScen, 3, 120);
+      const mcSummary = mc.summary as unknown as {
+        extinctRuns?: number;
+        medianExtinctionYear?: number | null;
+      };
+      expect(mcSummary.extinctRuns).toBeGreaterThan(0);
+      expect(mcSummary.medianExtinctionYear).not.toBeNull();
+    });
+
+    it('mantém resumo narrativo explicando causa da extinção e helpers de UI seguros com população zero', () => {
+      const catScen = createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        environmentId: 'arid_climate',
+        seed: 42,
+        durationYears: 120,
+        challenges: [
+          createScheduledChallenge('solar_winter', {
+            announceYear: 5,
+            targetYear: 6,
+            durationYears: 80,
+            severity: 2.0,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 10,
+            targetYear: 12,
+            severity: 2.0,
+          }),
+        ],
+      });
+      const sim = runSimulation(cohortData, catScen, 120);
+      expect(sim.civilizationEnded).toBe(true);
+      const endCause = (sim as unknown as { endCause?: string | null }).endCause ?? '';
+
+      const facts = extractScenarioSummaryFacts({
+        scenario: sim.scenario,
+        activeGovernmentNamePt: sim.activeGovernment.namePt,
+        activeEconomyNamePt: sim.activeEconomy.namePt,
+        metrics: sim.metrics,
+        events: sim.events,
+        civilizationEnded: sim.civilizationEnded,
+        endCause,
+        lineageReport: null,
+        decreesAppliedCount: 0,
+      } as Parameters<typeof extractScenarioSummaryFacts>[0]);
+      expect(facts).not.toBeNull();
+      expect((facts as unknown as { endCause?: string | null }).endCause).toBe(endCause);
+      const narrativeSummary = generateTemplateScenarioSummary(facts!);
+      expect(narrativeSummary).toContain(String(sim.endYear));
+      expect(narrativeSummary.toLowerCase()).toContain('causa');
+
+      const report = buildScenarioFullReport({
+        scenario: sim.scenario,
+        activeGovernmentNamePt: sim.activeGovernment.namePt,
+        activeEconomyNamePt: sim.activeEconomy.namePt,
+        metrics: sim.metrics,
+        events: sim.events,
+        civilizationEnded: sim.civilizationEnded,
+        endCause,
+        lineageReport: null,
+        decreesAppliedCount: 0,
+        city: sim.city,
+        currentSnapshots: [],
+      } as Parameters<typeof buildScenarioFullReport>[0]);
+      expect(report).not.toBeNull();
+      expect(Number.isFinite(report!.score.overall)).toBe(true);
+
+      // UI helpers seguros quando 0 habitantes vivos
+      const emptyMeta = new Map();
+      const pyramid = buildAgePyramidData([], emptyMeta);
+      expect(pyramid.livingCount).toBe(0);
+      expect(Number.isFinite(pyramid.childrenPct)).toBe(true);
+      expect(Number.isFinite(pyramid.dependencyRatio)).toBe(true);
+
+      const distSummaries = computeDistrictSummaries(
+        [],
+        emptyMeta,
+        'religion',
+        false,
+        computeIncomeColorContext([], sim.city)
+      );
+      for (const dist of Object.values(distSummaries)) {
+        expect(dist.pop).toBe(0);
+        expect(Number.isFinite(dist.avgHappiness)).toBe(true);
+        expect(Number.isFinite(dist.avgHealth)).toBe(true);
       }
     });
   });

@@ -20,7 +20,7 @@ import type {
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
-import { formatUsd } from '../../utils/format';
+import { formatNum, formatUsd } from '../../utils/format';
 import { MonteCarloReportModal } from './MonteCarloReportModal';
 
 interface MonteCarloViewProps {
@@ -391,13 +391,22 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
                   Média: {result.summary.overallScore.mean.toFixed(2)}/10
                 </div>
                 <div className="mt-1 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>p10: {result.summary.overallScore.p10.toFixed(2)}</span>
-                  <span>p50: {result.summary.overallScore.p50.toFixed(2)}</span>
-                  <span>p90: {result.summary.overallScore.p90.toFixed(2)}</span>
+                  <span>p10: {formatNum(result.summary.overallScore.p10, 2)}</span>
+                  <span>p50: {formatNum(result.summary.overallScore.p50, 2)}</span>
+                  <span>p90: {formatNum(result.summary.overallScore.p90, 2)}</span>
                 </div>
-                <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                  Sobrev.: {Math.round(result.summary.survivalRate * 100)}% · Estab.:{' '}
-                  {Math.round(result.summary.regimeStabilityRate * 100)}%
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>
+                    Sobrev.: {Math.round(result.summary.survivalRate * 100)}% · Estab.:{' '}
+                    {Math.round(result.summary.regimeStabilityRate * 100)}%
+                  </span>
+                  {result.summary.extinctRuns > 0 && (
+                    <span className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 font-semibold text-rose-700 dark:text-rose-300">
+                      Extinto no Ano{' '}
+                      {result.summary.medianExtinctionYear ?? result.summary.minExtinctionYear ?? result.years}
+                      {result.runs > 1 ? ` (${result.summary.extinctRuns}/${result.runs})` : ''}
+                    </span>
+                  )}
                 </div>
               </div>
             )}

@@ -55,6 +55,7 @@ interface NarrativeSummaryModalProps {
   metrics: YearMetrics[];
   events: SimulationEvent[];
   civilizationEnded: boolean;
+  endCause?: string | null;
   lineageReport: LineageReport | null;
   decreesAppliedCount: number;
   city?: CityState | null;
@@ -74,6 +75,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   metrics,
   events,
   civilizationEnded,
+  endCause = null,
   lineageReport,
   decreesAppliedCount,
   city,
@@ -113,6 +115,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
       metrics,
       events,
       civilizationEnded,
+      endCause,
       lineageReport,
       decreesAppliedCount,
     });
@@ -124,6 +127,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     metrics,
     events,
     civilizationEnded,
+    endCause,
     lineageReport,
     decreesAppliedCount,
   ]);
@@ -137,6 +141,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
       metrics,
       events,
       civilizationEnded,
+      endCause,
       lineageReport,
       decreesAppliedCount,
       city,
@@ -151,6 +156,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     metrics,
     events,
     civilizationEnded,
+    endCause,
     lineageReport,
     decreesAppliedCount,
     city,
@@ -233,6 +239,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   {fullReport.scenarioNamePt} · {fullReport.environmentNamePt} · Semente{' '}
                   {fullReport.seed} · Ano {fullReport.startYear} → {fullReport.endYear}
+                  {fullReport.civilizationEnded && (
+                    <span className="ml-2 font-semibold text-rose-700 dark:text-rose-300">
+                      · Extinto no Ano {fullReport.endYear}
+                      {fullReport.endCause ? ` (${fullReport.endCause})` : ''}
+                    </span>
+                  )}
                 </p>
               )}
             </div>

@@ -88,6 +88,7 @@ export function createWorkerHandler(
               year: currentState.year,
               civilizationEnded: currentState.civilizationEnded,
               endYear: currentState.endYear,
+              endCause: currentState.endCause,
               city: currentState.city,
               households: currentState.households,
               activeGovernment: currentState.activeGovernment,

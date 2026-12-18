@@ -114,6 +114,86 @@ const INITIAL_HAPPINESS_BREAKDOWN: HappinessBreakdown = {
 /**
  * Creates a fresh deterministic SimulationState at Year 0 from humanidade_100.json + ScenarioConfig.
  */
+function inferExtinctionCausePt(
+  state: SimulationState,
+  endYear: number,
+  recentYearLogs: SimulationEvent[]
+): string {
+  const recentDeaths = [...state.events, ...recentYearLogs].filter(
+    (e) => e.type === 'death' && e.year >= Math.max(0, endYear - 12)
+  );
+  const lastAliveMetric = [...state.metrics].reverse().find((m) => m.population > 0);
+  const activeCatastrophe =
+    state.activeChallenges.find((c) => c.phase === 'active') ??
+    state.activeChallenges[state.activeChallenges.length - 1];
+  const recentGlobalCatastrophe = [...state.events, ...recentYearLogs]
+    .filter(
+      (e) =>
+        e.type === 'global_event' &&
+        e.year >= Math.max(0, endYear - 15) &&
+        (e.descriptionPt.toLowerCase().includes('peste') ||
+          e.descriptionPt.toLowerCase().includes('pandem') ||
+          e.descriptionPt.toLowerCase().includes('fome') ||
+          e.descriptionPt.toLowerCase().includes('seca') ||
+          e.descriptionPt.toLowerCase().includes('desastre') ||
+          e.descriptionPt.toLowerCase().includes('inverno') ||
+          e.descriptionPt.toLowerCase().includes('meteoro'))
+    )
+    .pop();
+
+  const lowerDeathTexts = recentDeaths.map((d) => d.descriptionPt.toLowerCase());
+  const hungerDeaths = lowerDeathTexts.filter(
+    (t) => t.includes('fome') || t.includes('inani') || t.includes('desnutri')
+  ).length;
+  const epidemicDeaths = lowerDeathTexts.filter(
+    (t) => t.includes('epidemia') || t.includes('peste') || t.includes('pandem') || t.includes('infec')
+  ).length;
+  const violenceDeaths = lowerDeathTexts.filter(
+    (t) => t.includes('violência') || t.includes('conflito') || t.includes('homicíd') || t.includes('execução')
+  ).length;
+  const disasterDeaths = lowerDeathTexts.filter(
+    (t) => t.includes('desastre') || t.includes('colapso ecol') || t.includes('catástrof')
+  ).length;
+
+  if (activeCatastrophe) {
+    const labelMap: Record<string, string> = {
+      solar_winter: 'inverno solar',
+      meteor_impact: 'impacto meteórico',
+      volcanic_eruption: 'erupção vulcânica severa',
+      super_pandemic: 'superpandemia',
+      mega_drought: 'megasseca prolongada',
+      cosmic_radiation: 'tempestade de radiação',
+    };
+    const label = labelMap[activeCatastrophe.type] ?? 'catástrofe extrema';
+    return `Catástrofe (${label}) associada a colapso alimentar e demográfico`;
+  }
+  if (disasterDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.3)) || recentGlobalCatastrophe) {
+    return 'Catástrofe severa e colapso das condições ambientais e alimentares';
+  }
+  if (
+    hungerDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.35)) ||
+    (lastAliveMetric && lastAliveMetric.avgHunger > 0.35)
+  ) {
+    return 'Fome extrema e escassez prolongada de alimentos';
+  }
+  if (
+    epidemicDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.35)) ||
+    state.activeEvents.some((e) => e.type === 'pandemic')
+  ) {
+    return 'Epidemia severa e falência da cobertura de saúde';
+  }
+  if (
+    violenceDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.35)) ||
+    state.city.security < 0.2
+  ) {
+    return 'Violência civil, colapso de segurança e conflitos contínuos';
+  }
+  if (lastAliveMetric && lastAliveMetric.totalFertilityRate < 1.9) {
+    return 'Envelhecimento populacional e fecundidade abaixo da reposição';
+  }
+  return `Esgotamento demográfico da coorte remanescente no Ano ${endYear}`;
+}
+
 export function createSimulation(
   rawData: RawHumanityData,
   scenario: ScenarioConfig,
@@ -291,6 +371,7 @@ export function createSimulation(
     nextHouseholdId: loaded.nextHouseholdId,
     civilizationEnded: loaded.persons.length === 0,
     endYear: loaded.persons.length === 0 ? 0 : null,
+    endCause: loaded.persons.length === 0 ? 'Coorte inicial sem habitantes vivos.' : null,
     snapshotsByYear: initialSnapshots ? { 0: initialSnapshots } : {},
     events: [],
     metrics: [initialMetrics],
@@ -322,6 +403,7 @@ export function stepYear(
   if (livingBefore.length === 0) {
     state.civilizationEnded = true;
     state.endYear = state.year;
+    state.endCause = state.endCause ?? inferExtinctionCausePt(state, state.year, []);
     return state;
   }
 
@@ -674,12 +756,14 @@ export function stepYear(
 
   const totalInfantDeaths = adultChildInfantDeaths + neonatalDeaths;
   if (livingAfter.length === 0) {
+    const endCause = inferExtinctionCausePt(state, nextYear, yearLogs);
     state.civilizationEnded = true;
     state.endYear = nextYear;
+    state.endCause = endCause;
     yearLogs.push({
       year: nextYear,
       type: 'civilization_end',
-      descriptionPt: `Fim da civilização no ano ${nextYear}: a população chegou a 0 habitantes.`,
+      descriptionPt: `Fim da civilização no ano ${nextYear}: ${endCause}.`,
     });
   }
 
@@ -1018,6 +1102,7 @@ export function aggregateMonteCarloRuns(
   }
 
   let survivingRuns = 0;
+  const extinctionYears: number[] = [];
   let stableRegimeRuns = 0;
   let totalRegimeChanges = 0;
   let totalElections = 0;
@@ -1027,7 +1112,11 @@ export function aggregateMonteCarloRuns(
   for (let i = 0; i < safeRuns; i++) {
     const run = ordered[i]!;
     const last = finalMetrics[i]!;
-    if (last.population > 0) survivingRuns++;
+    if (last.population > 0) {
+      survivingRuns++;
+    } else {
+      extinctionYears.push(last.year);
+    }
     const evs = allEvents[i]!;
     const regChanges = evs.filter((e) => e.type === 'regime_change').length;
     if (regChanges === 0) stableRegimeRuns++;
@@ -1056,6 +1145,12 @@ export function aggregateMonteCarloRuns(
 
   const envPreset = getCityEnvironment(scenario.environmentId);
 
+  const sortedExtinctionYears = [...extinctionYears].sort((a, b) => a - b);
+  const extinctRuns = sortedExtinctionYears.length;
+  const minExtinctionYear = extinctRuns > 0 ? sortedExtinctionYears[0]! : null;
+  const medianExtinctionYear =
+    extinctRuns > 0 ? sortedExtinctionYears[Math.floor(extinctRuns / 2)]! : null;
+
   return {
     scenarioId: scenario.id,
     scenarioNamePt: scenario.namePt,
@@ -1079,6 +1174,9 @@ export function aggregateMonteCarloRuns(
       gradeLabelPt: gradeLabelForScore(overallSummary.mean),
       pillars: pillarsSummary,
       survivalRate: Number((survivingRuns / Math.max(1, safeRuns)).toFixed(3)),
+      extinctRuns,
+      minExtinctionYear,
+      medianExtinctionYear,
       regimeStabilityRate: Number((stableRegimeRuns / Math.max(1, safeRuns)).toFixed(3)),
       avgRegimeChanges: Number((totalRegimeChanges / Math.max(1, safeRuns)).toFixed(2)),
       avgElections: Number((totalElections / Math.max(1, safeRuns)).toFixed(2)),
@@ -1133,6 +1231,7 @@ export function buildWorkerInitPayload(state: SimulationState): WorkerInitPayloa
     year: state.year,
     civilizationEnded: state.civilizationEnded,
     endYear: state.endYear,
+    endCause: state.endCause,
     city: state.city,
     households: state.households,
     activeGovernment: state.activeGovernment,
@@ -1214,6 +1313,7 @@ export function getSimulationSummary(state: SimulationState): SimulationSummary 
     year: state.year,
     civilizationEnded: state.civilizationEnded,
     endYear: state.endYear,
+    endCause: state.endCause,
     latestMetrics,
     metricsCount: state.metrics.length,
     eventsCount: state.events.length,
@@ -1232,6 +1332,7 @@ export function exportSimulationJSON(state: SimulationState): string {
       year: state.year,
       civilizationEnded: state.civilizationEnded,
       endYear: state.endYear,
+      endCause: state.endCause,
       metrics: state.metrics,
       events: state.events,
       appliedDecrees: state.appliedDecrees,

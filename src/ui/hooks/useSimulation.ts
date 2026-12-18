@@ -56,6 +56,7 @@ export function useSimulation() {
 
   const [civilizationEnded, setCivilizationEnded] = useState(false);
   const [endYear, setEndYear] = useState<number | null>(null);
+  const [endCause, setEndCause] = useState<string | null>(null);
   const [city, setCity] = useState<CityState | null>(null);
   const [households, setHouseholds] = useState<Household[]>([]);
   const [activeGovernment, setActiveGovernment] = useState<GovernmentModule>(
@@ -104,6 +105,7 @@ export function useSimulation() {
       setViewYear(payload.year);
       setCivilizationEnded(payload.civilizationEnded);
       setEndYear(payload.endYear);
+      setEndCause(payload.endCause ?? null);
       setCity(payload.city);
       setHouseholds(payload.households);
       setActiveGovernment(payload.activeGovernment);
@@ -158,6 +160,7 @@ export function useSimulation() {
         setViewYear(delta.year);
         setCivilizationEnded(delta.civilizationEnded);
         setEndYear(delta.endYear);
+        setEndCause(delta.endCause ?? null);
         setCity(delta.city);
         setHouseholds(delta.households);
         setActiveGovernment(delta.activeGovernment);
@@ -502,6 +505,7 @@ export function useSimulation() {
     setSpeed,
     civilizationEnded,
     endYear,
+    endCause,
     city,
     households,
     activeGovernment,
