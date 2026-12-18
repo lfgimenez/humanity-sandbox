@@ -165,9 +165,9 @@ export const SIMULATION_CONFIG = {
     unpartneredMultiplier: 0.15,
     twinsProbability: 0.015,
     parentReligionInheritanceProb: 0.9,
-    fertilityCalibrationMultiplier: 1.66,
+    fertilityCalibrationMultiplier: 2.97,
     minFertilityFactor: 0,
-    maxFertilityFactor: 2.4,
+    maxFertilityFactor: 4.5,
   },
 
   culture: {

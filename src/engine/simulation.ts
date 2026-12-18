@@ -55,6 +55,7 @@ import { SeededPRNG } from './prng';
 import {
   SCORE_PILLAR_META,
   computeScenarioScore,
+  computeSmoothedInfantMortalityRate,
   computeSnapshotScore,
   gradeLabelForScore,
 } from './scoring';
@@ -590,7 +591,8 @@ export function stepYear(
     state.activeGovernment,
     nextIdRef,
     yearLogs,
-    prng
+    prng,
+    state.activeEconomy.id
   );
   state.nextPersonId = nextIdRef.value;
   state.lastYearBirthsByAgeGroup = birthsByAgeBracket;
@@ -838,6 +840,10 @@ export function stepYear(
   state.ledgers.push(yearLedger);
 
   state.metrics.push(metrics);
+  if (state.metrics.slice(-10).some((m) => m.births > 0)) {
+    const imr10 = computeSmoothedInfantMortalityRate(state.metrics, state.metrics.length - 1, 10);
+    state.city.recentInfantSurvival10y = Math.max(0.5, Math.min(1.0, 1 - imr10 / 1000));
+  }
   if (lightMode) {
     if (state.snapshotsByYear[nextYear - 1]) {
       delete state.snapshotsByYear[nextYear - 1];

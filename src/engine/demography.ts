@@ -13,6 +13,7 @@ import {
 import type { SeededPRNG } from './prng';
 import type {
   CityState,
+  EconomicPresetId,
   EconomicSystemModule,
   GovernmentModule,
   Household,
@@ -685,13 +686,16 @@ export function runFamiliesStep(
       const maxAgeDiff = 16;
       if (ageDiff > maxAgeDiff) continue;
 
-      let compat = 0.2;
+      const avgCoupleReligiosity = (woman.religiosity + man.religiosity) / 2;
+      const relWeight = 0.12 + 0.18 * Math.max(avgCoupleReligiosity, gov.religiousInfluence * 0.6);
+
+      let compat = 0.23;
       if (sameDistrict) compat += 0.16;
-      else if (!hasTie && !sameSector) compat -= 0.06; // inter-district encounters are rarer
+      else if (!hasTie && !sameSector) compat -= 0.05; // inter-district encounters are rarer
       if (hasTie) compat += 0.16;
       if (sameSector) compat += 0.08;
-      if (man.religion === woman.religion) compat += 0.28;
-      if (man.ethnicity === woman.ethnicity) compat += 0.14;
+      if (man.religion === woman.religion) compat += relWeight;
+      if (man.ethnicity === woman.ethnicity) compat += 0.12;
       compat += (1 - ageDiff / maxAgeDiff) * 0.2;
       compat += (1 - valuesDistance(man.values, woman.values)) * 0.24;
       compat += (1 - Math.abs(man.education - woman.education) / 5) * 0.14;
@@ -786,45 +790,60 @@ export function computeCarryingCapacity(
   };
 }
 
+export interface FertilityContextOptions {
+  costIndex?: number;
+  infantSurvival10y?: number;
+}
+
 export function computeFertilityFactor(
   woman: Person,
   avgIncome: number,
   _housingRatio: number,
-  gov: GovernmentModule
+  gov: GovernmentModule,
+  options?: FertilityContextOptions
 ): number {
   const fCfg = SIMULATION_CONFIG.fertility;
 
-  const effectiveEdu =
-    woman.education <= 3 ? woman.education : 3 + (woman.education - 3) * 0.5;
-  const eduEffect = 1 - 0.085 * effectiveEdu;
-  const relIncomeRatio = woman.annualIncome / Math.max(1000, avgIncome);
-  const incomeEffect = relIncomeRatio > 1 ? Math.max(0.72, 1 - 0.12 * (relIncomeRatio - 1)) : 1.05;
-  const religionEffect = 0.86 + 0.34 * woman.religiosity;
-  const confessionalNormEffect = 1 + gov.religiousInfluence * 0.1;
+  // 1) Female schooling (1.0 at edu=0 down to 0.35 at edu=5; early transition + secondary stability + tertiary floor)
+  const eduNorm = clamp(woman.education / 5, 0, 1);
+  const eduRaw =
+    0.98 / (1 + Math.exp(-10.2 * (eduNorm - 0.178))) + 0.02 * Math.pow(eduNorm, 6);
+  const eduMin = 0.98 / (1 + Math.exp(10.2 * 0.178)); // eduNorm = 0
+  const eduMax = 0.98 / (1 + Math.exp(-10.2 * 0.822)) + 0.02; // eduNorm = 1
+  const eduProgress = clamp((eduRaw - eduMin) / (eduMax - eduMin), 0, 1);
+  const eduEffect = clamp(1 - 0.65 * eduProgress, 0.35, 1.0);
+
+  // 2) Real income per capita (logistic demographic transition curve on deflated USD)
+  const costIdx = Math.max(0.5, options?.costIndex ?? 1.0);
+  const realAvgIncome = Math.max(300, avgIncome / costIdx);
+  const logRealInc = Math.log10(realAvgIncome);
+  const incomeEffect = 0.95 + 0.16 / (1 + Math.exp(4.2 * (logRealInc - 3.0)));
+
+  // 3) 10-year infant survival rate (higher child mortality raises insurance fertility)
+  const infantSurvival10y = clamp(options?.infantSurvival10y ?? 0.985, 0.5, 1.0);
+  const infantSurvivalEffect = clamp(1 + 1.95 * Math.max(0, 0.99 - infantSurvival10y), 1.0, 1.42);
+
+  // 4) Religiosity & confessional norm effect (bounded to prevent runaway divergence)
+  const religionEffect =
+    (0.98 + 0.08 * woman.religiosity) * (1 + gov.religiousInfluence * 0.03);
+
+  // 5) Non-thermostat physiological/deprivation constraints
   const foodEffect = Math.max(
     0,
-    1 - 0.75 * woman.hunger - Math.max(0, woman.hunger - 0.35) * 0.65
+    1 - 1.1 * woman.hunger - Math.max(0, woman.hunger - 0.25) * 0.8
   );
   const healthEffect = woman.health < 45 ? clamp(woman.health / 45, 0, 1) : 1.0;
-  const stressEffect = 1 - 0.25 * (woman.stress / 100);
-  const modernTransitionAccess =
-    clamp(0.6 * gov.healthSpending + 0.4 * gov.educationSpending, 0, 1) *
-    (0.5 + 0.5 * gov.stateCapacity);
-  const contraceptionEffect =
-    1 - 0.24 * modernTransitionAccess * (1 - gov.religiousInfluence * 0.75);
-  const familySafetyNetEffect = 1 + (1 - gov.stateCapacity) * 0.2;
+  const stressEffect = 1 - 0.22 * (woman.stress / 100);
   const homelessEffect = woman.homeless ? 0.45 : 1.0;
 
   const raw =
     eduEffect *
     incomeEffect *
+    infantSurvivalEffect *
     religionEffect *
-    confessionalNormEffect *
     foodEffect *
     healthEffect *
     stressEffect *
-    contraceptionEffect *
-    familySafetyNetEffect *
     homelessEffect *
     fCfg.fertilityCalibrationMultiplier;
 
@@ -842,7 +861,8 @@ export function runReproductionStep(
   gov: GovernmentModule,
   nextPersonIdRef: { value: number },
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  econId: EconomicPresetId = 'mixed_economy'
 ): {
   births: number;
   infantDeaths: number;
@@ -879,6 +899,8 @@ export function runReproductionStep(
 
   const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
   const effectiveUnpartneredMult = fCfg.unpartneredMultiplier;
+  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, econId);
+  const infantSurvival10y = city.recentInfantSurvival10y ?? 0.985;
 
   for (const woman of living) {
     if (woman.sex !== 'F') continue;
@@ -886,7 +908,10 @@ export function runReproductionStep(
     const baseRate = baseFertilityRateForAge(age);
     if (baseRate <= 0) continue;
 
-    const factor = computeFertilityFactor(woman, avgIncome, housingRatio, gov);
+    const factor = computeFertilityFactor(woman, avgIncome, housingRatio, gov, {
+      costIndex,
+      infantSurvival10y,
+    });
     const partnerMult = woman.partnerId !== null ? 1.0 : effectiveUnpartneredMult;
     const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult, 0, 0.65);
 

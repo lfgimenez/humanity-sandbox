@@ -686,6 +686,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
     priceIndex: 1.0,
     treasury: 0,
     medicalMortalityMultiplier: 1.0,
+    recentInfantSurvival10y: 0.985,
     environmentHealth: SIMULATION_CONFIG.environment.initialHealth,
     soilFertility: 1.0,
     sectorProductivityA: {

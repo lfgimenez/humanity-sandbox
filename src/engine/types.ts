@@ -186,6 +186,8 @@ export interface CityState {
   treasury: number;
   /** Cumulative medical mortality reduction factor (starts at 1.0) */
   medicalMortalityMultiplier: number;
+  /** 10-year smoothed infant survival rate (1 - IMR/1000) used by demographic transition (M-06) */
+  recentInfantSurvival10y?: number;
   /** 0 to 100 environmental health index */
   environmentHealth: number;
   /** 0.5 to 1.2 soil fertility multiplier */

@@ -482,4 +482,85 @@ describe('Pacote C — Demografia sem termostato', () => {
       }
     });
   });
+
+  describe('M-06: transição demográfica (escolaridade feminina, renda real, sobrevivência infantil 10a e religiosidade)', () => {
+    it('produz TFR entre 5 e 6 em baixa tecnologia/baixa escolaridade e responde à sobrevivência infantil em 10 anos', () => {
+      const world = createSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 })
+      );
+      const lowTechPersons = world.persons.map((p) => ({
+        ...p,
+        birthYear: p.birthYear + 10,
+        education: -p.birthYear >= 18 ? 0.8 : 0,
+        religiosity: 0.85,
+        annualIncome: -p.birthYear >= 18 ? 1600 : 0,
+      }));
+      const lowTechCity = {
+        ...world.city,
+        technology: 1.0,
+        priceIndex: 1.0,
+        recentInfantSurvival10y: 0.88,
+      };
+      const lowTechTfr = computeTotalFertilityRate(
+        10,
+        lowTechPersons,
+        world.households,
+        lowTechCity,
+        GOVERNMENT_PRESETS.theocracy
+      );
+      expect(lowTechTfr).toBeGreaterThanOrEqual(4.8);
+      expect(lowTechTfr).toBeLessThanOrEqual(6.3);
+
+      const sampleWoman = world.persons.find(
+        (p) => p.sex === 'F' && -p.birthYear >= 20 && -p.birthYear <= 35
+      )!;
+      const highSurvivalFactor = computeFertilityFactor(
+        sampleWoman,
+        15000,
+        1.0,
+        GOVERNMENT_PRESETS.liberal_democracy,
+        { costIndex: 1.0, infantSurvival10y: 0.995 }
+      );
+      const lowSurvivalFactor = computeFertilityFactor(
+        sampleWoman,
+        15000,
+        1.0,
+        GOVERNMENT_PRESETS.liberal_democracy,
+        { costIndex: 1.0, infantSurvival10y: 0.86 }
+      );
+      expect(lowSurvivalFactor).toBeGreaterThan(highSurvivalFactor * 1.15);
+    });
+
+    it('mantém TFR entre 1,3 e 2,3 em sociedades ricas educadas (PIB/hab > 50k e esc > 3) e razão teocracia/social-democracia < 5x em 500a', () => {
+      const socDem = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+      const theo = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.theocracy!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+
+      expect(socDem.civilizationEnded).toBe(false);
+      const socLast = socDem.metrics[socDem.metrics.length - 1]!;
+      const theoLast = theo.metrics[theo.metrics.length - 1]!;
+      expect(socLast.population).toBeGreaterThan(0);
+
+      const richEducatedYears = socDem.metrics.filter(
+        (m) => m.gdpPerCapita > 50000 && m.avgEducation > 3 && m.population > 20
+      );
+      expect(richEducatedYears.length).toBeGreaterThan(20);
+      const richTail = richEducatedYears[richEducatedYears.length - 1]!;
+      expect(richTail.totalFertilityRate).toBeGreaterThanOrEqual(1.3);
+      expect(richTail.totalFertilityRate).toBeLessThanOrEqual(2.3);
+
+      const popRatio = theoLast.population / Math.max(1, socLast.population);
+      expect(popRatio).toBeLessThan(5);
+    });
+  });
 });

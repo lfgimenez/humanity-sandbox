@@ -716,9 +716,9 @@ export function runProductionStep(
 
   // Food supply (diminishing agricultural returns from frontier technology & finite arable land)
   const effectiveFarmEffort =
-    agriEffectiveEffort <= 35
+    agriEffectiveEffort <= 28
       ? agriEffectiveEffort
-      : 35 * Math.pow(agriEffectiveEffort / 35, 0.72);
+      : 28 + 27 * (1 - Math.exp(-(agriEffectiveEffort - 28) / 40));
   city.food =
     effectiveFarmEffort *
     city.foodPerFarmerBase *
@@ -1203,7 +1203,7 @@ export function runCapitalAndInfrastructureStep(
   const bedUnitCost = SIMULATION_CONFIG.economy.bedExpansionCostPerSlot * costScale;
   const seatUnitCost = SIMULATION_CONFIG.economy.schoolSeatExpansionCostPerSlot * costScale;
   const densityCostMult =
-    1 + Math.pow(Math.max(0, currentTotalHousing - 80) / (260 * verticalizationScale), 1.35);
+    1 + Math.pow(Math.max(0, currentTotalHousing - 180) / (90 * verticalizationScale), 2.4);
   const housingUnitCost =
     SIMULATION_CONFIG.economy.housingExpansionCostPerUnit * costScale * densityCostMult;
   const housingCapped = currentTotalHousing >= desiredHousing;

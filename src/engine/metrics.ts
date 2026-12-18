@@ -122,7 +122,8 @@ export function computeTotalFertilityRate(
   livingPersons: Person[],
   households: Household[],
   city: CityState,
-  gov: GovernmentModule
+  gov: GovernmentModule,
+  econId: YearMetrics['economyId'] = 'mixed_economy'
 ): number {
   const women15_49 = livingPersons.filter((p) => {
     const age = year - p.birthYear;
@@ -144,9 +145,19 @@ export function computeTotalFertilityRate(
   const housingRatio = activeHouseholds / totalHousingCap;
 
   const effectiveGov = year === 0 ? GOVERNMENT_PRESETS.liberal_democracy : gov;
+  const effectiveEconId = year === 0 ? 'mixed_economy' : econId;
+  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, effectiveEconId);
+  const infantSurvival10y = city.recentInfantSurvival10y ?? 0.985;
   const avgFactor =
-    women15_49.reduce((s, w) => s + computeFertilityFactor(w, avgIncome, housingRatio, effectiveGov), 0) /
-    women15_49.length;
+    women15_49.reduce(
+      (s, w) =>
+        s +
+        computeFertilityFactor(w, avgIncome, housingRatio, effectiveGov, {
+          costIndex,
+          infantSurvival10y,
+        }),
+      0
+    ) / women15_49.length;
 
   const partneredCount = women15_49.filter((w) => w.partnerId !== null).length;
   const actualUnionShare = partneredCount / women15_49.length;
@@ -466,7 +477,8 @@ export function computeYearMetrics(params: {
   const wealthGini = computeGini(wealths);
   const lifeExpectancy = computeLifeExpectancy(living, city, eventEffects);
   const totalFertilityRate =
-    params.fixedTotalFertilityRate ?? computeTotalFertilityRate(year, living, households, city, gov);
+    params.fixedTotalFertilityRate ??
+    computeTotalFertilityRate(year, living, households, city, gov, econId);
   const highlights = computeHighlights(living, prevSnapshots, opinionLeaders);
 
   const safeDiv = (num: number, den: number) => (den > 0 ? num / den : 0);
