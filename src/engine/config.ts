@@ -9,7 +9,6 @@ export const SIMULATION_CONFIG = {
     initialJobSlackRatio: 0.03,
     initialHealthBedsPerPerson: 0.15,
     initialSchoolSeatsSlack: 0.18,
-    maxPopulationMultiplierCap: 12,
   },
 
   initialCohort: {
@@ -167,7 +166,7 @@ export const SIMULATION_CONFIG = {
     twinsProbability: 0.015,
     parentReligionInheritanceProb: 0.9,
     fertilityCalibrationMultiplier: 1.66,
-    minFertilityFactor: 0.2,
+    minFertilityFactor: 0,
     maxFertilityFactor: 2.4,
   },
 

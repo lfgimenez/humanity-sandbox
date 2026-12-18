@@ -152,6 +152,7 @@ export interface CityState {
     seats: number;
     bedDecay?: number;
     seatDecay?: number;
+    housingDecay?: number;
   };
   /** 0 to 1 effective public security index */
   security: number;
@@ -453,6 +454,7 @@ export interface ScenarioConfig {
   environmentId?: CityEnvironmentId;
   seed: number;
   durationYears: number;
+  immigrationPerYear?: number;
   government: GovernmentModule;
   economy: EconomicSystemModule;
   religiousPolicy: ReligiousPolicyModule;
@@ -599,6 +601,7 @@ export interface YearMetrics {
   population: number;
   householdsCount: number;
   births: number;
+  immigrants?: number;
   deaths: number;
   infantDeaths: number;
   infantMortalityRate: number;

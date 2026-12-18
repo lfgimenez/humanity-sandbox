@@ -5,7 +5,8 @@ import type { RawHumanityData } from '../src/data/rawTypes';
 import { createScheduledChallenge } from '../src/engine/challenges';
 import {
   computeAnnualDeathProbability,
-  computeSmallPopFertilityContext,
+  computeCarryingCapacity,
+  computeFertilityFactor,
   runHealthStep,
 } from '../src/engine/demography';
 import { processGlobalEvents } from '../src/engine/events';
@@ -884,9 +885,33 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     expect(meanRelig).toBeGreaterThan(0.7);
     expect(meanTrad).toBeGreaterThan(-0.15);
 
-    // 4) Small-population viability gate preserves healthy stabilizer but removes rescue in famine collapse -> extinction
-    expect(computeSmallPopFertilityContext(20, 0, 80).smallPopStabilizer).toBeGreaterThan(2.0);
-    expect(computeSmallPopFertilityContext(20, 0.45, 35).smallPopStabilizer).toBe(1);
+    // 4) No artificial small-population fertility rescue: famine collapses fertility toward 0 -> extinction,
+    // and carrying capacity K is bounded by min(food / need, housing * avgHouseholdSize)
+    const sampleBase = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 }),
+      0
+    );
+    const sampleWoman = sampleBase.persons.find(
+      (p) => p.sex === 'F' && -p.birthYear >= 20 && -p.birthYear <= 35
+    )!;
+    expect(
+      computeFertilityFactor(
+        { ...sampleWoman, hunger: 0.95, health: 10 },
+        10000,
+        1.0,
+        GOVERNMENT_PRESETS.anarchy
+      )
+    ).toBeLessThan(0.15);
+    const kBase = computeCarryingCapacity(
+      0,
+      sampleBase.city,
+      sampleBase.households,
+      sampleBase.persons
+    );
+    expect(kBase.carryingCapacityK).toBe(
+      Math.min(kBase.foodCapacity, kBase.housingCapacityPeople)
+    );
 
     const extinctionRun = runSimulation(
       cohortData,

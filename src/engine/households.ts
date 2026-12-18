@@ -519,6 +519,20 @@ export function emancipateYoungAdults(
   const byId = new Map<number, Person>(persons.filter((p) => p.alive).map((p) => [p.id, p]));
   const cfg = SIMULATION_CONFIG.households;
 
+  const activeHouseholdsCount = households.filter((h) => h.memberIds.length > 0).length;
+  const totalHousingCap =
+    city.districts.center.housingCapacity +
+    city.districts.industrial.housingCapacity +
+    city.districts.popular.housingCapacity +
+    city.districts.upscale.housingCapacity +
+    city.districts.agricultural.housingCapacity;
+  const housingOccupancy = activeHouseholdsCount / Math.max(1, totalHousingCap);
+  if (housingOccupancy >= 1.0) return;
+  const occupancyMult =
+    housingOccupancy > 0.85
+      ? Math.max(0.05, Math.min(1, (1.0 - housingOccupancy) / 0.15))
+      : 1;
+
   for (const hh of [...households]) {
     if (hh.memberIds.length <= 1) continue;
     for (const mid of [...hh.memberIds]) {
@@ -530,7 +544,7 @@ export function emancipateYoungAdults(
 
       const distState = city.districts[p.district];
       if (distState.householdsCount >= distState.housingCapacity) continue;
-      if (!prng.chance(cfg.emancipationCheckProb)) continue;
+      if (!prng.chance(cfg.emancipationCheckProb * occupancyMult)) continue;
 
       hh.memberIds = hh.memberIds.filter((id) => id !== p.id);
       const newHid = nextHouseholdIdRef.value++;

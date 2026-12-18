@@ -454,6 +454,20 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     durationYears = durRes.value;
   }
 
+  let immigrationPerYear = 0;
+  if (candidate.immigrationPerYear !== undefined) {
+    const immRes = validateNumberField(
+      candidate,
+      'immigrationPerYear',
+      'immigrationPerYear',
+      0,
+      50,
+      true
+    );
+    if (!immRes.ok) return immRes;
+    immigrationPerYear = immRes.value;
+  }
+
   let environmentId: CityEnvironmentId = 'balanced';
   if (candidate.environmentId !== undefined) {
     if (
@@ -522,6 +536,7 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     environmentId,
     seed,
     durationYears,
+    immigrationPerYear,
     government: govRes.value,
     economy: econRes.value,
     religiousPolicy: relRes.value,

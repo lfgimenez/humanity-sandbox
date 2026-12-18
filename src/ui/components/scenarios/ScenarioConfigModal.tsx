@@ -241,6 +241,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                     setDraft((prev) => ({
                       ...p,
                       durationYears: prev.durationYears,
+                      immigrationPerYear: p.immigrationPerYear ?? 0,
                       environmentId: p.environmentId ?? 'balanced',
                       government: cloneGovernment(p.government),
                       economy: cloneEconomy(p.economy),
@@ -349,6 +350,27 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="w-40">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+                Imigração anual
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                step={1}
+                value={draft.immigrationPerYear ?? 0}
+                onChange={(e) => {
+                  const parsed = Number(e.target.value);
+                  const clamped = Number.isFinite(parsed)
+                    ? Math.max(0, Math.min(50, Math.round(parsed)))
+                    : 0;
+                  markAsCustom((prev) => ({ ...prev, immigrationPerYear: clamped }));
+                }}
+                aria-label="Imigração anual (pessoas por ano)"
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
             </label>
             <p className="flex-1 pt-3 text-[11px] text-slate-600 dark:text-slate-400">
               {CITY_ENVIRONMENTS[draft.environmentId ?? 'balanced'].descriptionPt}

@@ -3,7 +3,6 @@ import {
   baseFertilityRateForAge,
   computeAnnualDeathProbability,
   computeFertilityFactor,
-  computeSmallPopFertilityContext,
 } from './demography';
 import { getCityEnvironment } from './environments';
 import { GOVERNMENT_PRESETS } from './institutions';
@@ -142,12 +141,7 @@ export function computeTotalFertilityRate(
       city.districts.agricultural.housingCapacity
   );
   const activeHouseholds = Math.max(1, households.filter((h) => h.memberIds.length > 0).length);
-  const baseSpatialPopCap = 100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap * 1.4;
-  const housingRatio = Math.max(
-    activeHouseholds / totalHousingCap,
-    livingPersons.length / Math.max(1, totalHousingCap * 2.8),
-    livingPersons.length / Math.max(1, baseSpatialPopCap)
-  );
+  const housingRatio = activeHouseholds / totalHousingCap;
 
   const effectiveGov = year === 0 ? GOVERNMENT_PRESETS.liberal_democracy : gov;
   const avgFactor =
@@ -158,15 +152,7 @@ export function computeTotalFertilityRate(
   const actualUnionShare = partneredCount / women15_49.length;
   const effectiveUnionShare = actualUnionShare;
 
-  const livingPopCount = Math.max(1, livingPersons.length);
-  const avgHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
-  const avgHealth = livingPersons.reduce((s, p) => s + p.health, 0) / livingPopCount;
-  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(
-    livingPersons.length,
-    avgHunger,
-    avgHealth,
-    women15_49.length
-  );
+  const effectiveUnpartneredMult = SIMULATION_CONFIG.fertility.unpartneredMultiplier;
   const unionMultiplier = effectiveUnionShare * 1.0 + (1 - effectiveUnionShare) * effectiveUnpartneredMult;
 
   let tfr = 0;
@@ -175,7 +161,7 @@ export function computeTotalFertilityRate(
     tfr += b.rate * width * avgFactor * unionMultiplier;
   }
   tfr *= 1 + SIMULATION_CONFIG.fertility.twinsProbability;
-  tfr *= getCityEnvironment(city.environmentId).fertilityMultiplier * smallPopStabilizer;
+  tfr *= getCityEnvironment(city.environmentId).fertilityMultiplier;
 
   return Number(tfr.toFixed(2));
 }
@@ -280,6 +266,7 @@ export function computeYearMetrics(params: {
   econId: YearMetrics['economyId'];
   gdp: number;
   births: number;
+  immigrants?: number;
   deaths: number;
   infantDeaths: number;
   legitimacy: number;
@@ -303,6 +290,7 @@ export function computeYearMetrics(params: {
     econId,
     gdp,
     births,
+    immigrants = 0,
     deaths,
     infantDeaths,
     legitimacy,
@@ -489,6 +477,7 @@ export function computeYearMetrics(params: {
     population: pop,
     householdsCount: activeHouseholdsCount,
     births,
+    immigrants,
     deaths,
     infantDeaths,
     infantMortalityRate: births > 0 ? Number(((infantDeaths / births) * 1000).toFixed(2)) : 0,

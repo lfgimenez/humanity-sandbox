@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import rawCohort from '../humanidade_100.json';
 import { loadInitialCohort } from '../src/data/loader';
-import { areCloseBloodRelatives } from '../src/engine/demography';
+import { createScheduledChallenge } from '../src/engine/challenges';
+import { SIMULATION_CONFIG } from '../src/engine/config';
+import * as demographyEngine from '../src/engine/demography';
+import { areCloseBloodRelatives, computeFertilityFactor } from '../src/engine/demography';
+import { emancipateYoungAdults } from '../src/engine/households';
 import { GOVERNMENT_PRESETS } from '../src/engine/institutions';
 import { computeTotalFertilityRate } from '../src/engine/metrics';
 import { SeededPRNG } from '../src/engine/prng';
-import { createSimulation } from '../src/engine/simulation';
+import { exportSimulationJSON, runSimulation, createSimulation } from '../src/engine/simulation';
 import type { RawHumanityData } from '../src/data/rawTypes';
+import { ECONOMY_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
+import { parseImportedScenarioJson } from '../src/ui/utils/scenarioIO';
 
 const cohortData = rawCohort as RawHumanityData;
 
@@ -155,6 +161,171 @@ describe('Pacote C — Demografia sem termostato', () => {
       const expectedY0Tfr = y0Tfrs[0]!.tfr;
       for (const entry of y0Tfrs) {
         expect(entry.tfr, `${entry.id} Ano 0 TFR divergente`).toBe(expectedY0Tfr);
+      }
+    });
+  });
+
+  describe('M-05: remove termostato populacional e aplica capacidade de suporte emergente', () => {
+    it('remove resgate <88, teto 12x e piso artificial de fecundidade 0,2', () => {
+      expect((demographyEngine as Record<string, unknown>).computeSmallPopFertilityContext).toBeUndefined();
+      expect((SIMULATION_CONFIG.city as Record<string, unknown>).maxPopulationMultiplierCap).toBeUndefined();
+      expect(SIMULATION_CONFIG.fertility.minFertilityFactor).toBe(0);
+
+      const world = loadInitialCohort(cohortData, new SeededPRNG(42));
+      const starvingWoman = {
+        ...world.persons.find((p) => p.sex === 'F' && -p.birthYear >= 20 && -p.birthYear <= 35)!,
+        hunger: 0.95,
+        health: 10,
+      };
+      const starvingFactor = computeFertilityFactor(
+        starvingWoman,
+        10000,
+        1.0,
+        GOVERNMENT_PRESETS.liberal_democracy
+      );
+      expect(starvingFactor).toBeLessThan(0.15);
+    });
+
+    it('calcula K emergente = min(alimento/necessidade, moradias*tamanho domicílio) e restringe emancipação sem cortar fecundidade conjugal', () => {
+      const world = createSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 })
+      );
+      const ccFn = (demographyEngine as Record<string, unknown>).computeCarryingCapacity as
+        | ((
+            year: number,
+            city: typeof world.city,
+            households: typeof world.households,
+            living: typeof world.persons
+          ) => {
+            foodCapacity: number;
+            housingCapacityPeople: number;
+            carryingCapacityK: number;
+            avgHouseholdSize: number;
+          })
+        | undefined;
+      expect(ccFn).toBeTypeOf('function');
+      const cap = ccFn!(0, world.city, world.households, world.persons);
+      expect(cap.foodCapacity).toBeGreaterThan(0);
+      expect(cap.housingCapacityPeople).toBeGreaterThan(0);
+      expect(cap.carryingCapacityK).toBeCloseTo(
+        Math.min(cap.foodCapacity, cap.housingCapacityPeople),
+        4
+      );
+
+      // A escassez habitacional não deve reduzir diretamente computeFertilityFactor de uma mulher casada
+      const marriedWoman = world.persons.find(
+        (p) => p.sex === 'F' && p.partnerId !== null && -p.birthYear >= 20 && -p.birthYear <= 35
+      )!;
+      const factorLowHousing = computeFertilityFactor(
+        marriedWoman,
+        15000,
+        0.5,
+        GOVERNMENT_PRESETS.liberal_democracy
+      );
+      const factorHighHousing = computeFertilityFactor(
+        marriedWoman,
+        15000,
+        1.8,
+        GOVERNMENT_PRESETS.liberal_democracy
+      );
+      expect(factorHighHousing).toBeCloseTo(factorLowHousing, 5);
+
+      // Porém quando as moradias estão esgotadas, emancipateYoungAdults não cria novos domicílios
+      for (const d of ['center', 'industrial', 'popular', 'upscale', 'agricultural'] as const) {
+        world.city.districts[d].housingCapacity = world.city.districts[d].householdsCount;
+      }
+      const youngAdult = world.persons.find(
+        (p) => -p.birthYear >= 22 && p.partnerId === null && p.employed
+      )!;
+      const parentHh = world.households.find((h) => h.id === youngAdult.householdId)!;
+      if (parentHh.headId === youngAdult.id) {
+        parentHh.memberIds.push(youngAdult.id);
+      }
+      const hhBefore = world.households.length;
+      emancipateYoungAdults(
+        0,
+        world.households,
+        world.persons,
+        world.city,
+        { value: world.nextHouseholdId },
+        new SeededPRNG(42)
+      );
+      expect(world.households.length).toBe(hhBefore);
+    });
+
+    it('leva custom_anarchy_fm_arid à extinção em >10 de 20 sementes e mantém TFR de technocracy < 2,2 no Ano 500', () => {
+      const scenarioBase = createScenario({
+        id: 'custom_anarchy_fm_arid',
+        namePt: 'Anarquia Livre Mercado Árido',
+        descriptionPt: 'Anarquia livre mercado em clima árido com catástrofe composta.',
+        environmentId: 'arid_climate',
+        government: { ...GOVERNMENT_PRESETS.anarchy },
+        economy: { ...ECONOMY_PRESETS.free_market },
+        religiousPolicy: { ...RELIGIOUS_POLICY_PRESETS.secular },
+        durationYears: 500,
+        challenges: [
+          createScheduledChallenge('solar_winter', {
+            announceYear: 38,
+            targetYear: 40,
+            durationYears: 15,
+            severity: 1.5,
+          }),
+          createScheduledChallenge('meteor_impact', {
+            announceYear: 42,
+            targetYear: 45,
+            durationYears: 1,
+            severity: 1.5,
+          }),
+        ],
+      });
+
+      let extinctCount = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const st = runSimulation(cohortData, { ...scenarioBase, seed }, 500, { lightMode: true });
+        if (st.civilizationEnded || st.metrics[st.metrics.length - 1]!.population === 0) {
+          extinctCount += 1;
+        }
+      }
+      expect(extinctCount).toBeGreaterThan(10);
+
+      const tech500 = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.technocracy!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+      expect(tech500.metrics[tech500.metrics.length - 1]!.totalFertilityRate).toBeLessThan(2.2);
+    });
+
+    it('suporta immigrationPerYear opcional no cenário (padrão 0) com round-trip e efeito determinístico', () => {
+      const baseScen = createScenario({ ...SCENARIO_PRESETS.baseline! });
+      expect((baseScen as unknown as { immigrationPerYear?: number }).immigrationPerYear).toBe(0);
+
+      const withImmScen = createScenario({
+        ...SCENARIO_PRESETS.baseline!,
+        durationYears: 10,
+        seed: 42,
+        immigrationPerYear: 4,
+      } as unknown as Parameters<typeof createScenario>[0]);
+      const noImm = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 10, seed: 42 }),
+        10
+      );
+      const withImm = runSimulation(cohortData, withImmScen, 10);
+
+      const totalImmigrants = withImm.metrics
+        .slice(1)
+        .reduce((s, m) => s + ((m as unknown as { immigrants?: number }).immigrants ?? 0), 0);
+      expect(totalImmigrants).toBe(40);
+      expect(withImm.metrics[10]!.population).toBeGreaterThan(noImm.metrics[10]!.population + 25);
+
+      const exported = exportSimulationJSON(withImm);
+      const validated = parseImportedScenarioJson(exported);
+      expect(validated.ok).toBe(true);
+      if (validated.ok) {
+        expect((validated.scenario as unknown as { immigrationPerYear?: number }).immigrationPerYear).toBe(4);
       }
     });
   });

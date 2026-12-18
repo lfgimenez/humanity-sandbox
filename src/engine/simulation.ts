@@ -7,6 +7,7 @@ import {
 } from './culture';
 import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
 import {
+  applyAnnualImmigration,
   runEducationStep,
   runFamiliesStep,
   runHealthStep,
@@ -234,6 +235,7 @@ export function createSimulation(
     econId: econ.id,
     gdp: initialGdp,
     births: 0,
+    immigrants: 0,
     deaths: 0,
     infantDeaths: 0,
     legitimacy: initialLegitimacy,
@@ -486,7 +488,8 @@ export function stepYear(
     state.activeReligionPolicy,
     nextHhIdRef,
     yearLogs,
-    prng
+    prng,
+    state.city
   );
 
   // 10. Reproduction
@@ -566,6 +569,26 @@ export function stepYear(
   state.nextHouseholdId = nextHhIdRef.value;
   // Prune empty households cleanly
   state.households = state.households.filter((h) => h.memberIds.length > 0);
+
+  let immigrants = 0;
+  if ((state.scenario.immigrationPerYear ?? 0) > 0) {
+    const immPersonIdRef = { value: state.nextPersonId };
+    const immHhIdRef = { value: state.nextHouseholdId };
+    immigrants = applyAnnualImmigration(
+      nextYear,
+      state.persons,
+      state.households,
+      state.city,
+      state.scenario.immigrationPerYear ?? 0,
+      immPersonIdRef,
+      immHhIdRef,
+      yearLogs,
+      prng
+    );
+    state.nextPersonId = immPersonIdRef.value;
+    state.nextHouseholdId = immHhIdRef.value;
+  }
+
   updateHousingAndHomelessStatus(state.households, state.persons, state.city);
 
   // 15. Institutions, emergent leaders, active ruler, periodic elections & political stability
@@ -669,6 +692,7 @@ export function stepYear(
     econId: state.activeEconomy.id,
     gdp,
     births,
+    immigrants,
     deaths: deaths + neonatalDeaths + maternalDeaths,
     infantDeaths: totalInfantDeaths,
     legitimacy,

@@ -1143,18 +1143,25 @@ export function runCapitalAndInfrastructureStep(
     }
   }
 
-  // Urban capacity expansion (household housing units, jobs, health beds, school seats)
+  // Urban capacity expansion (housing units, jobs, health beds, school seats) — emergent K (M-05)
   const expansionBudget = urbanExpansionAllocated;
-  const baseHouseholdCap = (100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap) / 2;
-  const verticalizationScale =
-    1 + Math.min(0.75, Math.log1p(Math.max(0, city.technology - 1)) * 0.3);
-  const maxHouseholdCap = Math.round(baseHouseholdCap * verticalizationScale);
+  const activeHouseholds = Math.max(
+    1,
+    city.districts.center.householdsCount +
+      city.districts.industrial.householdsCount +
+      city.districts.popular.householdsCount +
+      city.districts.upscale.householdsCount +
+      city.districts.agricultural.householdsCount
+  );
   const currentTotalHousing =
     city.districts.center.housingCapacity +
     city.districts.industrial.housingCapacity +
     city.districts.popular.housingCapacity +
     city.districts.upscale.housingCapacity +
     city.districts.agricultural.housingCapacity;
+  const verticalizationScale =
+    1 + Math.min(1.5, Math.log1p(Math.max(0, city.technology - 1)) * 0.45);
+  const desiredHousing = Math.max(Math.ceil(activeHouseholds * 1.15), Math.ceil(pop * 0.46));
 
   let workforceCount = 0;
   for (const p of living) {
@@ -1195,18 +1202,22 @@ export function runCapitalAndInfrastructureStep(
   );
   const bedUnitCost = SIMULATION_CONFIG.economy.bedExpansionCostPerSlot * costScale;
   const seatUnitCost = SIMULATION_CONFIG.economy.schoolSeatExpansionCostPerSlot * costScale;
-  const housingCapped = currentTotalHousing >= maxHouseholdCap;
+  const densityCostMult =
+    1 + Math.pow(Math.max(0, currentTotalHousing - 80) / (260 * verticalizationScale), 1.35);
+  const housingUnitCost =
+    SIMULATION_CONFIG.economy.housingExpansionCostPerUnit * costScale * densityCostMult;
+  const housingCapped = currentTotalHousing >= desiredHousing;
   const totalFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
   const maxBeds = Math.max(20, Math.ceil(pop * 0.35));
   const maxSeats = Math.max(30, Math.ceil(pop * 0.55));
 
+  let housingFunds = 0;
   let bedFunds = 0;
   let schoolFunds = 0;
 
   if (expansionBudget > 0) {
     if (!housingCapped) {
-      const housingUnitCost = SIMULATION_CONFIG.economy.housingExpansionCostPerUnit * costScale;
-      const housingFunds = expansionBudget * 0.42;
+      housingFunds = expansionBudget * 0.42;
       const totalHousingFunds = reserves.housing + housingFunds;
       const newHouses = Math.floor(totalHousingFunds / housingUnitCost);
       reserves.housing = Math.max(0, totalHousingFunds - newHouses * housingUnitCost);
@@ -1291,6 +1302,49 @@ export function runCapitalAndInfrastructureStep(
     } else {
       reserves.seats = 0;
     }
+  }
+
+  // Depreciate unfunded housing units down to minimal community shelter floor
+  const minCommunityHousing = Math.max(8, Math.round(pop * 0.18));
+  const housingMaintenanceBudget = housingCapped ? expansionBudget * 0.42 : housingFunds;
+  const housingMaintenanceNeed = currentTotalHousing * housingUnitCost * 0.02;
+  if (
+    currentTotalHousing > minCommunityHousing &&
+    housingMaintenanceBudget < housingMaintenanceNeed
+  ) {
+    const deficit = clamp(
+      1 - housingMaintenanceBudget / Math.max(1, housingMaintenanceNeed),
+      0,
+      1
+    );
+    reserves.housingDecay =
+      (reserves.housingDecay ?? 0) + currentTotalHousing * 0.015 * deficit;
+    const lostHouses = Math.floor(reserves.housingDecay);
+    if (lostHouses > 0) {
+      reserves.housingDecay -= lostHouses;
+      const resDistricts = [
+        city.districts.center,
+        city.districts.industrial,
+        city.districts.popular,
+        city.districts.upscale,
+        city.districts.agricultural,
+      ];
+      let remainingLoss = Math.min(
+        lostHouses,
+        Math.max(0, currentTotalHousing - minCommunityHousing)
+      );
+      while (remainingLoss > 0) {
+        resDistricts.sort(
+          (a, b) => b.housingCapacity - b.householdsCount - (a.housingCapacity - a.householdsCount)
+        );
+        const target = resDistricts[0]!;
+        if (target.housingCapacity <= 1) break;
+        target.housingCapacity -= 1;
+        remainingLoss -= 1;
+      }
+    }
+  } else {
+    reserves.housingDecay = 0;
   }
 
   // Depreciate unfunded hospital beds and school seats down to minimal community floors

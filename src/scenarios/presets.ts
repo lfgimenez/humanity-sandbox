@@ -27,6 +27,7 @@ export function createScenario(
     environmentId: overrides.environmentId ?? 'balanced',
     seed: overrides.seed ?? 42,
     durationYears: overrides.durationYears ?? 100,
+    immigrationPerYear: overrides.immigrationPerYear ?? 0,
     government: overrides.government ?? cloneGovernment(GOVERNMENT_PRESETS.liberal_democracy),
     economy: overrides.economy ?? cloneEconomy(ECONOMY_PRESETS.mixed_economy),
     religiousPolicy: overrides.religiousPolicy ?? cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular),

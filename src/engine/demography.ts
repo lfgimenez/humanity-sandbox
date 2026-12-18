@@ -1,4 +1,5 @@
 import { generateCulturalName, type ParentNameInfo } from '../data/nameGenerator';
+import { assignHouseholdTile } from './cityLayout';
 import { computeLivingCostIndex, SIMULATION_CONFIG } from './config';
 import { getCityEnvironment } from './environments';
 import type { EventAggregatedEffects } from './events';
@@ -18,6 +19,7 @@ import type {
   Person,
   Religion,
   ReligiousPolicyModule,
+  ResidentialDistrictId,
   SimulationEvent,
 } from './types';
 
@@ -194,6 +196,136 @@ export function updateHousingAndHomelessStatus(
   city: CityState
 ): void {
   syncDistrictHousingCountsAndHomeless(households, persons, city);
+}
+
+/**
+ * Optional deterministic annual immigration (M-05): disabled by default (immigrationPerYear = 0).
+ */
+export function applyAnnualImmigration(
+  year: number,
+  persons: Person[],
+  households: Household[],
+  city: CityState,
+  immigrationPerYear: number,
+  nextPersonIdRef: { value: number },
+  nextHouseholdIdRef: { value: number },
+  logs: SimulationEvent[],
+  prng: SeededPRNG
+): number {
+  const rate = Math.max(0, immigrationPerYear);
+  if (rate <= 0) return 0;
+
+  const whole = Math.floor(rate);
+  const frac = rate - whole;
+  const count = whole + (frac > 0 && prng.chance(frac) ? 1 : 0);
+  if (count <= 0) return 0;
+
+  const living = persons.filter((p) => p.alive);
+  if (living.length === 0) return 0;
+
+  const resDistricts: ResidentialDistrictId[] = [
+    'popular',
+    'industrial',
+    'center',
+    'agricultural',
+    'upscale',
+  ];
+  const avgEdu = living.reduce((s, p) => s + p.education, 0) / living.length;
+  const avgIncome = living.reduce((s, p) => s + p.annualIncome, 0) / living.length;
+
+  for (let i = 0; i < count; i++) {
+    const template = prng.pick(living);
+    const sex = prng.chance(0.5) ? 'F' : 'M';
+    const age = prng.int(20, 35);
+    const { fullName, firstName } = generateCulturalName(
+      prng,
+      sex,
+      template.country,
+      template.region,
+      template.religion,
+      []
+    );
+
+    const openDistrict =
+      resDistricts.find(
+        (d) => city.districts[d].householdsCount < city.districts[d].housingCapacity
+      ) ?? 'popular';
+    const distState = city.districts[openDistrict];
+    const hid = nextHouseholdIdRef.value++;
+    const tile = assignHouseholdTile(openDistrict, hid, prng);
+    const pid = nextPersonIdRef.value++;
+    const isHomeless = distState.householdsCount >= distState.housingCapacity;
+
+    const immigrant: Person = {
+      id: pid,
+      name: fullName,
+      firstName,
+      sex,
+      birthYear: year - age,
+      alive: true,
+      deathYear: null,
+      deathCause: null,
+      country: template.country,
+      region: template.region,
+      district: openDistrict,
+      householdId: hid,
+      ethnicity: template.ethnicity,
+      religion: template.religion,
+      religiosity: clamp(prng.range(0.15, 0.85), 0.05, 0.95),
+      education: clamp(Math.round(avgEdu + prng.range(-0.6, 0.6)), 0, 5),
+      educationProgress: 0,
+      health: prng.range(72, 88),
+      happiness: 60,
+      annualIncome: 0,
+      wealth: Math.round(Math.max(200, avgIncome * 0.25)),
+      roleTier: 1.0,
+      sector: 'none',
+      employed: false,
+      homeless: isHomeless,
+      hunger: 0,
+      maritalStatus: 'single',
+      partnerId: null,
+      parentIds: [],
+      childrenIds: [],
+      ancestorFounderIds: [],
+      values: {
+        tradition: clamp(template.values.tradition + prng.range(-0.35, 0.35), -1, 1),
+        collectivism: clamp(template.values.collectivism + prng.range(-0.35, 0.35), -1, 1),
+        authority: clamp(template.values.authority + prng.range(-0.35, 0.35), -1, 1),
+        nationalism: clamp(template.values.nationalism + prng.range(-0.35, 0.35), -1, 1),
+        pragmatism: clamp(template.values.pragmatism + prng.range(-0.35, 0.35), -1, 1),
+      },
+      engagement: prng.range(0.25, 0.7),
+      conscientiousness: prng.range(0.35, 0.8),
+      riskPropensity: prng.range(0.35, 0.8),
+      healthFragility: prng.range(0.08, 0.35),
+      stress: 18,
+      ties: [],
+      originalBio: 'Imigrante recém-chegado à cidade.',
+      originalOccupation: 'imigrante',
+    };
+
+    persons.push(immigrant);
+    households.push({
+      id: hid,
+      district: openDistrict,
+      memberIds: [pid],
+      headId: pid,
+      homeless: isHomeless,
+      tileX: tile.tileX,
+      tileY: tile.tileY,
+    });
+    distState.householdsCount += 1;
+  }
+
+  logs.push({
+    year,
+    type: 'migration',
+    district: 'popular',
+    descriptionPt: `Imigração anual trouxe ${count} novo${count === 1 ? '' : 's'} habitante${count === 1 ? '' : 's'} à cidade.`,
+  });
+
+  return count;
 }
 
 /**
@@ -425,7 +557,8 @@ export function runFamiliesStep(
   relPolicy: ReligiousPolicyModule,
   nextHouseholdIdRef: { value: number },
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  city?: CityState
 ): void {
   const fCfg = SIMULATION_CONFIG.family;
   const byId = new Map<number, Person>();
@@ -498,13 +631,27 @@ export function runFamiliesStep(
     else eligibleWomen.push(p);
   }
 
-  const livingCount = byId.size;
   prng.shuffle(eligibleWomen);
   const takenIds = new Set<number>();
 
+  let marriageHousingMult = 1.0;
+  if (city) {
+    const activeHouseholds = households.filter((h) => h.memberIds.length > 0).length;
+    const totalHousingCap =
+      city.districts.center.housingCapacity +
+      city.districts.industrial.housingCapacity +
+      city.districts.popular.housingCapacity +
+      city.districts.upscale.housingCapacity +
+      city.districts.agricultural.housingCapacity;
+    const housingOccupancy = activeHouseholds / Math.max(1, totalHousingCap);
+    if (housingOccupancy > 0.92) {
+      marriageHousingMult = clamp(1 - (housingOccupancy - 0.92) * 2.5, 0.2, 1.0);
+    }
+  }
+
   for (const woman of eligibleWomen) {
     if (takenIds.has(woman.id)) continue;
-    if (!prng.chance(fCfg.baseMarriageProbability)) continue;
+    if (!prng.chance(fCfg.baseMarriageProbability * marriageHousingMult)) continue;
 
     const womanAge = year - woman.birthYear;
     const womanTies = new Set(woman.ties.map((t) => t.targetId));
@@ -513,8 +660,8 @@ export function runFamiliesStep(
     let bestScore = -1;
 
     const totalMen = eligibleMen.length;
-    const scanLimit = totalMen > 60 ? 48 : totalMen;
-    const startIdx = totalMen > 60 ? prng.int(0, totalMen - 1) : 0;
+    const scanLimit = Math.min(totalMen, 48);
+    const startIdx = totalMen > 48 ? prng.int(0, totalMen - 1) : 0;
 
     for (let idx = 0; idx < scanLimit; idx++) {
       const man = eligibleMen[(startIdx + idx) % totalMen]!;
@@ -535,7 +682,7 @@ export function runFamiliesStep(
 
       const manAge = year - man.birthYear;
       const ageDiff = Math.abs(womanAge - manAge);
-      const maxAgeDiff = livingCount < 60 ? 22 : 16;
+      const maxAgeDiff = 16;
       if (ageDiff > maxAgeDiff) continue;
 
       let compat = 0.2;
@@ -556,7 +703,7 @@ export function runFamiliesStep(
       }
     }
 
-    const minMatchScore = livingCount < 60 ? 0.34 : 0.48;
+    const minMatchScore = 0.48;
     if (bestPartner && bestScore >= minMatchScore) {
       takenIds.add(woman.id);
       takenIds.add(bestPartner.id);
@@ -599,45 +746,50 @@ export function baseFertilityRateForAge(age: number): number {
   return 0;
 }
 
-export function computeSmallPopFertilityContext(
-  livingCount: number,
-  avgHunger = 0,
-  avgHealth = 75,
-  fertileWomenCount?: number
+export function computeCarryingCapacity(
+  year: number,
+  city: CityState,
+  households: Household[],
+  living: Person[]
 ): {
-  smallPopStabilizer: number;
-  effectiveUnpartneredMult: number;
+  foodCapacity: number;
+  housingCapacityPeople: number;
+  carryingCapacityK: number;
+  avgHouseholdSize: number;
 } {
-  const fCfg = SIMULATION_CONFIG.fertility;
-  // Severe starvation or health collapse revokes artificial demographic rescue so catastrophic collapse can genuinely go extinct
-  const viabilityFactor =
-    clamp(1 - Math.max(0, avgHunger - 0.08) * 5.0, 0, 1) *
-    clamp((avgHealth - 50) / 18, 0, 1) *
-    (livingCount < 14 && avgHealth < 58 ? 0 : 1);
-  const popShortage = livingCount < 88 ? clamp((88 - livingCount) / 68, 0, 1) : 0;
-  // Threshold < 23 preserves exact Year 0 initial calibration (25 women aged 15-49) while rescuing aging low-fertility cities early
-  const womenShortage =
-    fertileWomenCount !== undefined && fertileWomenCount < 23
-      ? clamp((23 - fertileWomenCount) / 16, 0, 1)
-      : 0;
-  const shortage = Math.max(popShortage, womenShortage) * viabilityFactor;
-  const smallPopStabilizer = 1 + shortage * 0.92 + shortage * shortage * 0.65;
-  const unpartneredShortage = Math.max(
-    livingCount < 65 ? clamp((65 - livingCount) / 55, 0, 1) : 0,
-    fertileWomenCount !== undefined && fertileWomenCount < 20
-      ? clamp((20 - fertileWomenCount) / 15, 0, 1)
-      : 0
+  const ecoCfg = SIMULATION_CONFIG.economy;
+  const pop = living.length;
+  const totalFoodNeed = living.reduce(
+    (s, p) =>
+      s + (year - p.birthYear < 18 ? ecoCfg.childFoodUnitRequirement : ecoCfg.adultFoodUnitRequirement),
+    0
   );
-  const rawUnpartnered = Math.min(0.58, fCfg.unpartneredMultiplier + unpartneredShortage * 0.4);
-  const effectiveUnpartneredMult =
-    fCfg.unpartneredMultiplier + (rawUnpartnered - fCfg.unpartneredMultiplier) * viabilityFactor;
-  return { smallPopStabilizer, effectiveUnpartneredMult };
+  const avgNeedPerCapita = pop > 0 ? totalFoodNeed / pop : ecoCfg.adultFoodUnitRequirement;
+  const foodCapacity = avgNeedPerCapita > 0 ? city.food / avgNeedPerCapita : 0;
+
+  const totalHousing =
+    city.districts.center.housingCapacity +
+    city.districts.industrial.housingCapacity +
+    city.districts.popular.housingCapacity +
+    city.districts.upscale.housingCapacity +
+    city.districts.agricultural.housingCapacity;
+  const activeHouseholds = households.filter((h) => h.memberIds.length > 0).length;
+  const avgHouseholdSize =
+    activeHouseholds > 0 && pop > 0 ? Math.max(1.5, pop / activeHouseholds) : 2.5;
+  const housingCapacityPeople = totalHousing * avgHouseholdSize;
+
+  return {
+    foodCapacity,
+    housingCapacityPeople,
+    carryingCapacityK: Math.min(foodCapacity, housingCapacityPeople),
+    avgHouseholdSize,
+  };
 }
 
 export function computeFertilityFactor(
   woman: Person,
   avgIncome: number,
-  housingRatio: number,
+  _housingRatio: number,
   gov: GovernmentModule
 ): number {
   const fCfg = SIMULATION_CONFIG.fertility;
@@ -649,13 +801,11 @@ export function computeFertilityFactor(
   const incomeEffect = relIncomeRatio > 1 ? Math.max(0.72, 1 - 0.12 * (relIncomeRatio - 1)) : 1.05;
   const religionEffect = 0.86 + 0.34 * woman.religiosity;
   const confessionalNormEffect = 1 + gov.religiousInfluence * 0.1;
-  const housingEffect =
-    housingRatio > 1 ? Math.max(0.18, 1 / (1 + 0.75 * (housingRatio - 1))) : 1.04;
   const foodEffect = Math.max(
-    0.12,
+    0,
     1 - 0.75 * woman.hunger - Math.max(0, woman.hunger - 0.35) * 0.65
   );
-  const healthEffect = woman.health < 45 ? clamp(woman.health / 45, 0.2, 1) : 1.0;
+  const healthEffect = woman.health < 45 ? clamp(woman.health / 45, 0, 1) : 1.0;
   const stressEffect = 1 - 0.25 * (woman.stress / 100);
   const modernTransitionAccess =
     clamp(0.6 * gov.healthSpending + 0.4 * gov.educationSpending, 0, 1) *
@@ -670,7 +820,6 @@ export function computeFertilityFactor(
     incomeEffect *
     religionEffect *
     confessionalNormEffect *
-    housingEffect *
     foodEffect *
     healthEffect *
     stressEffect *
@@ -720,12 +869,7 @@ export function runReproductionStep(
       city.districts.agricultural.housingCapacity
   );
   const activeHouseholds = Math.max(1, households.filter((h) => h.memberIds.length > 0).length);
-  const baseSpatialPopCap = 100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap * 1.4;
-  const housingRatio = Math.max(
-    activeHouseholds / totalHousingCap,
-    living.length / Math.max(1, totalHousingCap * 2.8),
-    living.length / Math.max(1, baseSpatialPopCap)
-  );
+  const housingRatio = activeHouseholds / totalHousingCap;
 
   let births = 0;
   let infantDeaths = 0;
@@ -734,22 +878,7 @@ export function runReproductionStep(
   const birthsByAgeBracket: Record<string, number> = {};
 
   const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
-  const livingPopCount = Math.max(1, living.length);
-  const avgHunger = living.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
-  const avgHealth = living.reduce((s, p) => s + p.health, 0) / livingPopCount;
-  let fertileWomenCount = 0;
-  for (const p of living) {
-    if (p.sex === 'F') {
-      const age = year - p.birthYear;
-      if (age >= 15 && age <= 49) fertileWomenCount += 1;
-    }
-  }
-  const { smallPopStabilizer, effectiveUnpartneredMult } = computeSmallPopFertilityContext(
-    living.length,
-    avgHunger,
-    avgHealth,
-    fertileWomenCount
-  );
+  const effectiveUnpartneredMult = fCfg.unpartneredMultiplier;
 
   for (const woman of living) {
     if (woman.sex !== 'F') continue;
@@ -759,7 +888,7 @@ export function runReproductionStep(
 
     const factor = computeFertilityFactor(woman, avgIncome, housingRatio, gov);
     const partnerMult = woman.partnerId !== null ? 1.0 : effectiveUnpartneredMult;
-    const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult * smallPopStabilizer, 0, 0.65);
+    const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult, 0, 0.65);
 
     if (!prng.chance(pBirth)) continue;
 
