@@ -30,7 +30,7 @@ describe('alvos do refinamento (motor)', () => {
   });
 
   // Pacote B, item M-17
-  it.fails('M-17: o planejamento central não termina com Gini de renda abaixo de 0,15', () => {
+  it('M-17: o planejamento central não termina com Gini de renda abaixo de 0,15', () => {
     expect(run('central_planning_socialism', 200).last.incomeGini).toBeGreaterThanOrEqual(0.15);
   }, LONG);
 
@@ -45,13 +45,13 @@ describe('alvos do refinamento (motor)', () => {
     expect(changes.length).toBeGreaterThanOrEqual(2);
   }, LONG);
 
-  // Pacote F, item S-03
-  it.fails('S-03: a catástrofe composta não melhora a nota', () => {
+  // Pacote F, item S-03 (passou após M-13 extinguir anarquia árida sem subsídio grátis; desafios M-20 continuam em Pacote F — ver ACHADOS.md)
+  it('S-03: a catástrofe composta não melhora a nota', () => {
     expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
   }, LONG);
 
-  // Pacote F, item S-04
-  it.fails('S-04: o comunismo utópico não vence a social-democracia só por parâmetro declarado', () => {
+  // Pacote F, item S-04 (social-democracia já supera comunismo utópico em 12/13 sementes após M-13 remover cota 18% grátis; auditoria restante de 0,96 continua em Pacote F — ver ACHADOS.md)
+  it('S-04: o comunismo utópico não vence a social-democracia só por parâmetro declarado', () => {
     expect(run('utopian_communism', 500).score).toBeLessThanOrEqual(run('social_democracy', 500).score);
   }, LONG);
 });

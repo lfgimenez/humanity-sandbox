@@ -504,6 +504,7 @@ export function computeYearMetrics(params: {
     povertyCounts,
     unemploymentRate: Number(safeDiv(unemployedCount, workforceCount).toFixed(4)),
     informalShare: Number(safeDiv(informalCount, workforceCount).toFixed(4)),
+    underemploymentRate: Number(safeDiv(informalCount, workforceCount).toFixed(4)),
     homelessCount,
     priceIndex: Number(city.priceIndex.toFixed(4)),
     avgHunger: Number(safeDiv(sumHunger, pop).toFixed(4)),

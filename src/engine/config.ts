@@ -65,11 +65,11 @@ export const SIMULATION_CONFIG = {
     adultFoodUnitRequirement: 1.0,
     /** Aggregate Cobb-Douglas capital income share α in Y = A·T·K^α·L^(1-α) (M-14) */
     capitalShareAlpha: 0.3,
-    capitalDepreciationRate: 0.038,
+    capitalDepreciationRate: 0.035,
     minTechGrowthRate: 0.005,
     maxTechGrowthRate: 0.03,
     /** Share of net investment allocated to physical productive capital vs urban expansion */
-    investmentToCapitalShare: 0.78,
+    investmentToCapitalShare: 0.8,
     /** Housing units are households (avg ~2 people), so unit cost reflects a family dwelling */
     housingExpansionCostPerUnit: 5600,
     jobExpansionCostPerSlot: 3700,

@@ -168,6 +168,7 @@ export interface CityState {
     fromCapContributionShare: number;
     fromNaturalInequality: number;
     fromPrivateProperty: number;
+    fromWageCompression?: number;
     yearsElapsed: number;
     durationYears: number;
   };
@@ -176,6 +177,7 @@ export interface CityState {
   lastAppliedCapContributionShare?: number;
   lastAppliedNaturalInequality?: number;
   lastAppliedPrivateProperty?: number;
+  lastAppliedWageCompression?: number;
   /** Starts at 1.0 */
   technology: number;
   /** Starts at 1.0 */
@@ -333,6 +335,8 @@ export interface EconomicSystemModule {
   productiveEfficiency: number;
   innovationIncentive: number;
   naturalInequality: number;
+  /** Administrative wage compression (0..0.85) with efficiency trade-off (M-17) */
+  wageCompression?: number;
 }
 
 export type ReligiousPolicyPresetId =
@@ -607,6 +611,8 @@ export interface YearMetrics {
   povertyCounts: Record<IncomeBracket, number>;
   unemploymentRate: number;
   informalShare: number;
+  /** Hidden underemployment (surplus workers absorbed below formal productivity, M-17) */
+  underemploymentRate?: number;
   homelessCount: number;
   priceIndex: number;
   avgHunger: number;

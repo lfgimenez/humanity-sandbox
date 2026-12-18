@@ -253,7 +253,7 @@ export function runHealthStep(
     p.stress = clamp(0.6 * p.stress + 0.4 * targetStress, 0, 100);
 
     const privateAccess =
-      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (30000 * costIdx), 0, 1) * 0.55;
+      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
     const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
     const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
     const effectiveCareAccess = clamp(careLevel, 0.2, 1.0);

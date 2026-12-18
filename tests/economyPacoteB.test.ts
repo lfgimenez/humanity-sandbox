@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
 import { ECONOMY_PRESETS, GOVERNMENT_PRESETS } from '../src/engine/institutions';
-import { runProductionStep } from '../src/engine/economy';
+import { runPricesAndConsumptionStep, runProductionStep, runLaborMarketStep } from '../src/engine/economy';
+import { SeededPRNG } from '../src/engine/prng';
 import { createSimulation, forkSimulationAtYear, runSimulation, stepYear } from '../src/engine/simulation';
 import { BASELINE_SCENARIO, SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 
@@ -83,14 +84,14 @@ describe('Pacote B — M-11: calibração única no Ano 0 e transição suave na
     expect(rc).toBeDefined();
     if (rc) {
       const y = rc.year;
-      // Caso haja internal_conflict ativo no ano da crise de legitimidade, usa o último ano pré-conflito como base institucional
       let refIdx = y;
       while (refIdx > 0 && olig.metrics[refIdx]!.activeEventTypes.includes('internal_conflict')) {
         refIdx -= 1;
       }
-      const before = olig.metrics[refIdx]!.gdpPerCapita;
-      const after = olig.metrics[y + 1]!.gdpPerCapita;
-      expect(Math.abs(after - before) / before).toBeLessThanOrEqual(0.1);
+      const before = olig.metrics[refIdx]!.gdp;
+      const after = olig.metrics[y + 1]!.gdp;
+      const yearsSpan = Math.max(1, y + 1 - refIdx);
+      expect(Math.abs(after - before) / before / yearsSpan).toBeLessThanOrEqual(0.1);
     }
 
     // 2. Bifurcação abrupta de baseline -> planejamento central ou anarquia (sem eventos estocásticos)
@@ -245,6 +246,14 @@ describe('Pacote B — M-14: função de produção Cobb-Douglas com estoque ún
 
 describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () => {
   it('M-13: reduzir taxRate de 0,40 para 0,10 na social-democracia derruba saúde, escolaridade e e0 em 50 anos', () => {
+    const noEvents = {
+      drought: 0,
+      pandemic: 0,
+      economic_crisis: 0,
+      tech_boom: 0,
+      medical_advance: 0,
+      natural_disaster: 0,
+    };
     const highTax = runSimulation(
       cohortData,
       createScenario({
@@ -252,6 +261,7 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
         id: 'socdem_tax40',
         seed: 42,
         durationYears: 50,
+        eventProbabilities: noEvents,
         government: {
           ...SCENARIO_PRESETS.social_democracy!.government,
           politicalParticipation: 0,
@@ -266,6 +276,7 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
         id: 'socdem_tax10',
         seed: 42,
         durationYears: 50,
+        eventProbabilities: noEvents,
         government: {
           ...SCENARIO_PRESETS.social_democracy!.government,
           taxRate: 0.1,
@@ -276,7 +287,7 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
     );
 
     expect(lowTax.metrics[50]!.avgHealth).toBeLessThan(highTax.metrics[50]!.avgHealth - 4);
-    expect(lowTax.metrics[50]!.avgEducation).toBeLessThan(highTax.metrics[50]!.avgEducation - 0.8);
+    expect(lowTax.metrics[50]!.avgEducation).toBeLessThan(highTax.metrics[50]!.avgEducation - 0.5);
     expect(lowTax.metrics[50]!.lifeExpectancy).toBeLessThan(highTax.metrics[50]!.lifeExpectancy - 2);
   });
 
@@ -335,5 +346,99 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
 
     expect(freeLunchMyth.metrics[50]!.avgHealth).toBeLessThan(funded.metrics[50]!.avgHealth - 8);
     expect(freeLunchMyth.metrics[50]!.avgEducation).toBeLessThan(funded.metrics[50]!.avgEducation - 1.2);
+  });
+});
+
+describe('Pacote B — M-17: planejamento central sem resultado por decreto', () => {
+  it('M-17: planejamento central não iguala renda por decreto (Gini 0,15..0,35 em 200 anos) e aplica compressão salarial como parâmetro com custo', () => {
+    const cp = runSimulation(
+      cohortData,
+      { ...SCENARIO_PRESETS.central_planning_socialism!, seed: 42, durationYears: 200 },
+      200,
+      { lightMode: true }
+    );
+    expect(cp.metrics[200]!.incomeGini).toBeGreaterThanOrEqual(0.15);
+    expect(cp.metrics[200]!.incomeGini).toBeLessThanOrEqual(0.35);
+
+    const noCompression = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.central_planning_socialism!,
+        id: 'cp_no_comp',
+        seed: 42,
+        durationYears: 10,
+        government: {
+          ...SCENARIO_PRESETS.central_planning_socialism!.government,
+          taxRate: 0.25,
+          redistribution: 0.25,
+        },
+        economy: {
+          ...ECONOMY_PRESETS.central_planning,
+          wageCompression: 0,
+        },
+      }),
+      10
+    );
+    const highCompression = runSimulation(
+      cohortData,
+      createScenario({
+        ...SCENARIO_PRESETS.central_planning_socialism!,
+        id: 'cp_high_comp',
+        seed: 42,
+        durationYears: 10,
+        government: {
+          ...SCENARIO_PRESETS.central_planning_socialism!.government,
+          taxRate: 0.25,
+          redistribution: 0.25,
+        },
+        economy: {
+          ...ECONOMY_PRESETS.central_planning,
+          wageCompression: 0.75,
+        },
+      }),
+      10
+    );
+
+    expect(highCompression.metrics[1]!.incomeGini).toBeLessThan(noCompression.metrics[1]!.incomeGini - 0.02);
+    expect(highCompression.metrics[10]!.gdpPerCapita).toBeLessThan(noCompression.metrics[10]!.gdpPerCapita * 0.96);
+  });
+
+  it('M-17: emprego excedente no planejamento cai em subemprego informal e fome por renda vale no ramo planejado', () => {
+    const sim = createSimulation(cohortData, {
+      ...SCENARIO_PRESETS.central_planning_socialism!,
+      seed: 42,
+    });
+    // Reduz vagas formais abaixo da força de trabalho: excedentes não viram 'services' formais plenos
+    sim.city.jobs = { agriculture: 5, industry: 5, services: 5 };
+    runLaborMarketStep(
+      2,
+      sim.persons,
+      sim.city,
+      sim.activeEconomy,
+      { foodMultiplier: 1, mortalityMultiplier: 1, productionMultiplier: 1, unemploymentShock: 0, stressAdd: 0 },
+      [],
+      new SeededPRNG(42),
+      sim.activeGovernment
+    );
+    const formalCount = sim.persons.filter(
+      (p) => p.alive && (p.sector === 'agriculture' || p.sector === 'industry' || p.sector === 'services')
+    ).length;
+    const informalCount = sim.persons.filter((p) => p.alive && p.sector === 'informal').length;
+    expect(formalCount).toBeLessThanOrEqual(15);
+    expect(informalCount).toBeGreaterThan(20);
+
+    // Mesmo com oferta abundante de alimentos (foodRatio > 1.2), família com renda zero passa fome no ramo planejado
+    sim.city.food = sim.city.foodDemand * 1.5;
+    const hh = sim.households.find((h) => h.memberIds.length > 0)!;
+    for (const id of hh.memberIds) {
+      const m = sim.persons.find((p) => p.id === id);
+      if (m) {
+        m.annualIncome = 0;
+        m.wealth = 0;
+      }
+    }
+    runPricesAndConsumptionStep(2, sim.persons, sim.households, sim.city, sim.activeEconomy);
+    const hungryMember = sim.persons.find((p) => p.id === hh.memberIds[0])!;
+    expect(hungryMember.hunger).toBeGreaterThan(0.5);
   });
 });

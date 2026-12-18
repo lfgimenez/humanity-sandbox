@@ -182,7 +182,7 @@ function validateEconomyModule(raw: unknown): FieldResult<EconomicSystemModule> 
   const nameRes = validateNonEmptyString(raw, 'namePt', 'economy.namePt');
   if (!nameRes.ok) return nameRes;
 
-  const ranges: Array<[keyof Omit<EconomicSystemModule, 'id' | 'namePt'>, number, number]> = [
+  const ranges: Array<[keyof Omit<EconomicSystemModule, 'id' | 'namePt' | 'wageCompression'>, number, number]> = [
     ['privateProperty', 0, 1],
     ['market', 0, 1],
     ['planning', 0, 1],
@@ -191,11 +191,18 @@ function validateEconomyModule(raw: unknown): FieldResult<EconomicSystemModule> 
     ['naturalInequality', 0, 1],
   ];
 
-  const nums: Partial<Record<keyof Omit<EconomicSystemModule, 'id' | 'namePt'>, number>> = {};
+  const nums: Partial<Record<keyof Omit<EconomicSystemModule, 'id' | 'namePt' | 'wageCompression'>, number>> = {};
   for (const [key, min, max] of ranges) {
     const res = validateNumberField(raw, key, `economy.${key}`, min, max);
     if (!res.ok) return res;
     nums[key] = res.value;
+  }
+
+  let wageCompression = ECONOMY_PRESETS[idRes.value as EconomicPresetId].wageCompression ?? 0;
+  if (raw.wageCompression !== undefined) {
+    const wcRes = validateNumberField(raw, 'wageCompression', 'economy.wageCompression', 0, 0.85);
+    if (!wcRes.ok) return wcRes;
+    wageCompression = wcRes.value;
   }
 
   return {
@@ -209,6 +216,7 @@ function validateEconomyModule(raw: unknown): FieldResult<EconomicSystemModule> 
       productiveEfficiency: nums.productiveEfficiency!,
       innovationIncentive: nums.innovationIncentive!,
       naturalInequality: nums.naturalInequality!,
+      wageCompression,
     },
   };
 }

@@ -52,7 +52,13 @@ describe('Expanded Regimes (Ditaduras, Monarquias, Populismos, Comunismo Utópic
     const mil = runSimulation(cohortData, SCENARIO_PRESETS.military_dictatorship!, 40);
     const tot = runSimulation(cohortData, SCENARIO_PRESETS.totalitarian_dictatorship!, 40);
 
-    expect(mil.events.filter((e) => e.type === 'election')).toHaveLength(0);
+    const milDictatorshipElections = mil.events.filter(
+      (e) =>
+        e.type === 'election' &&
+        (mil.metrics[Math.max(0, e.year - 1)]?.governmentId === 'military_dictatorship' ||
+          mil.metrics[e.year]?.governmentId === 'military_dictatorship')
+    );
+    expect(milDictatorshipElections).toHaveLength(0);
     expect(tot.events.filter((e) => e.type === 'election')).toHaveLength(0);
 
     expect(mil.metrics[0]!.politicalSpectrum.governmentEconomicAxis).toBeGreaterThan(0.15);

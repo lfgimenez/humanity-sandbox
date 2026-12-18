@@ -534,7 +534,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
   };
 
   const totalWealth = persons.reduce((sum, p) => sum + Math.max(0, p.wealth), 0);
-  const initialPublicCapital = Math.max(150000, Math.round(totalWealth * 0.22));
+  const initialPublicCapital = Math.max(150000, Math.round(totalWealth * 0.35));
   const initialCapital = Math.max(500000, Math.round(totalWealth + initialPublicCapital));
   const schoolAgeCount = persons.filter((p) => (p.birthYear * -1) >= 6 && (p.birthYear * -1) <= 17).length;
   const jobSlack = SIMULATION_CONFIG.city.initialJobSlackRatio;

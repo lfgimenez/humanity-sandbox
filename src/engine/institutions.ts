@@ -323,6 +323,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 1.15,
     innovationIncentive: 0.9,
     naturalInequality: 0.85,
+    wageCompression: 0,
   },
   mixed_economy: {
     id: 'mixed_economy',
@@ -333,6 +334,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 1.05,
     innovationIncentive: 0.65,
     naturalInequality: 0.5,
+    wageCompression: 0.06,
   },
   central_planning: {
     id: 'central_planning',
@@ -342,7 +344,8 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     planning: 0.95,
     productiveEfficiency: 0.85,
     innovationIncentive: 0.25,
-    naturalInequality: 0.15,
+    naturalInequality: 0.24,
+    wageCompression: 0.28,
   },
   cooperativism: {
     id: 'cooperativism',
@@ -353,6 +356,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 0.95,
     innovationIncentive: 0.5,
     naturalInequality: 0.25,
+    wageCompression: 0.38,
   },
   gift_economy: {
     id: 'gift_economy',
@@ -363,6 +367,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 0.8,
     innovationIncentive: 0.3,
     naturalInequality: 0.1,
+    wageCompression: 0.5,
   },
   utopian_common: {
     id: 'utopian_common',
@@ -373,6 +378,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 0.95,
     innovationIncentive: 0.45,
     naturalInequality: 0.05,
+    wageCompression: 0.6,
   },
   state_capitalism: {
     id: 'state_capitalism',
@@ -383,6 +389,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 1.12,
     innovationIncentive: 0.78,
     naturalInequality: 0.6,
+    wageCompression: 0.08,
   },
   green_economy: {
     id: 'green_economy',
@@ -393,6 +400,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 0.96,
     innovationIncentive: 0.68,
     naturalInequality: 0.32,
+    wageCompression: 0.22,
   },
   crony_extractivism: {
     id: 'crony_extractivism',
@@ -403,6 +411,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     productiveEfficiency: 0.98,
     innovationIncentive: 0.4,
     naturalInequality: 0.95,
+    wageCompression: 0,
   },
 };
 
