@@ -113,13 +113,10 @@ export const SIMULATION_CONFIG = {
     ageCeilingFloor: 28,
     careAccessCenter: 0.55,
     careAccessScale: 13,
-    maxMedicalTechBonus: 9,
-    medicalTechLogScale: 6.5,
     fragilityTargetPenalty: 18,
     stressTargetWeight: 0.24,
     envTargetPenaltyMultiplier: 4.5,
     homelessTargetPenalty: 16,
-    hungerTargetPenalty: 36,
     targetMin: 8,
     targetMax: 96,
     recoveryRate: 0.22,
@@ -127,20 +124,15 @@ export const SIMULATION_CONFIG = {
   },
 
   mortality: {
-    infantBaseRate: 0.02, // 0 to 1 year
-    childBaseRate: 0.001, // 1 to 14 years
-    adultGompertzCoeff: 0.0002,
-    adultGompertzExp: 0.085,
-    adultBaseCap: 0.6,
+    infantBaseRate: 0.015, // 0 to 1 year
+    childBaseRate: 0.00024, // 1 to 14 years (strictly below age 15 Gompertz start)
+    adultGompertzCoeff: 0.000075,
+    adultGompertzExp: 0.086,
     healthFactorMin: 0.56,
     healthFactorMax: 4.0,
     hungerMortalityMultiplier: 2.0,
-    /**
-     * Calibrates raw Gompertz+health curve to initial baseline life expectancy ≈ 72 years (Section 4.8).
-     */
-    mortalityCalibrationMultiplier: 0.64,
-    techMortalityReductionCoeff: 0.22,
-    minTechMortalityFactor: 0.56,
+    techMortalityReductionCoeff: 0.38,
+    minTechMortalityFactor: 0.36,
     maxAnnualMortalityProb: 0.95,
     maternalBaseRisk: 0.004,
   },

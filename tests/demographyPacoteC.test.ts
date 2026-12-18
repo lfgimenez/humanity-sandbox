@@ -4,7 +4,13 @@ import { loadInitialCohort } from '../src/data/loader';
 import { createScheduledChallenge } from '../src/engine/challenges';
 import { SIMULATION_CONFIG } from '../src/engine/config';
 import * as demographyEngine from '../src/engine/demography';
-import { areCloseBloodRelatives, computeFertilityFactor } from '../src/engine/demography';
+import {
+  areCloseBloodRelatives,
+  baseMortalityRate,
+  computeAnnualDeathProbability,
+  computeFertilityFactor,
+} from '../src/engine/demography';
+import * as eventsEngine from '../src/engine/events';
 import { emancipateYoungAdults } from '../src/engine/households';
 import { GOVERNMENT_PRESETS } from '../src/engine/institutions';
 import { computeLifeExpectancy, computeTotalFertilityRate } from '../src/engine/metrics';
@@ -667,5 +673,167 @@ describe('Pacote C — Demografia sem termostato', () => {
       );
       expect(deathAgeRow).toBeDefined();
     });
+  });
+
+  describe('M-09: mortalidade com canal único por causa, desvio de idade, peso médico por idade e avanço médico endógeno', () => {
+    it('remove mortalityCalibrationMultiplier e adultBaseCap, elimina degrau invertido aos 15 anos e usa health como desvio da idade sem dupla contagem de ambiente', () => {
+      const mCfg = SIMULATION_CONFIG.mortality as Record<string, unknown>;
+      expect(mCfg.mortalityCalibrationMultiplier).toBeUndefined();
+      expect(mCfg.adultBaseCap).toBeUndefined();
+
+      // Sem degrau invertido aos 15 anos e sem teto artificial adultBaseCap (0.6)
+      expect(baseMortalityRate(15)).toBeGreaterThanOrEqual(baseMortalityRate(14));
+      expect(baseMortalityRate(105)).toBeGreaterThan(0.6);
+
+      const ageBaseCeilingFn = (
+        demographyEngine as unknown as { ageBaseCeiling?: (age: number) => number }
+      ).ageBaseCeiling;
+      const medAgeWeightFn = (
+        demographyEngine as unknown as { computeMedicalAgeWeight?: (age: number) => number }
+      ).computeMedicalAgeWeight;
+      expect(ageBaseCeilingFn).toBeTypeOf('function');
+      expect(medAgeWeightFn).toBeTypeOf('function');
+
+      expect(medAgeWeightFn!(3)).toBeCloseTo(1.0, 4);
+      expect(medAgeWeightFn!(5)).toBeCloseTo(1.0, 4);
+      expect(medAgeWeightFn!(15)).toBeCloseTo(0.7, 4);
+      expect(medAgeWeightFn!(45)).toBeCloseTo(0.7, 4);
+      expect(medAgeWeightFn!(60)).toBeCloseTo(0.7, 4);
+      expect(medAgeWeightFn!(90)).toBeCloseTo(0.2, 4);
+
+      const world = loadInitialCohort(cohortData, new SeededPRNG(42));
+      const neutralEvents = {
+        foodMultiplier: 1,
+        mortalityMultiplier: 1,
+        productionMultiplier: 1,
+        unemploymentShock: 0,
+        stressAdd: 0,
+      };
+      world.city.technology = 1.0;
+      world.city.medicalMortalityMultiplier = 1.0;
+      world.city.environmentHealth = 82;
+
+      // Para indivíduos com saúde exatamente esperada pela idade (desvio = 0), razão q(75)/q(25) == base(75)/base(25)
+      const q25Healthy = computeAnnualDeathProbability(
+        25,
+        ageBaseCeilingFn!(25),
+        0,
+        world.city,
+        neutralEvents,
+        0,
+        1.0
+      );
+      const q75Healthy = computeAnnualDeathProbability(
+        75,
+        ageBaseCeilingFn!(75),
+        0,
+        world.city,
+        neutralEvents,
+        0,
+        1.0
+      );
+      expect(q75Healthy / q25Healthy).toBeCloseTo(baseMortalityRate(75) / baseMortalityRate(25), 3);
+
+      // Ambiente atua por canal único (health); fixando health, ambiente não multiplica computeAnnualDeathProbability de novo
+      const pollutedCity = { ...world.city, environmentHealth: 10 };
+      const q60Clean = computeAnnualDeathProbability(
+        60,
+        ageBaseCeilingFn!(60),
+        0,
+        world.city,
+        neutralEvents,
+        0,
+        1.0
+      );
+      const q60PollutedFixedHealth = computeAnnualDeathProbability(
+        60,
+        ageBaseCeilingFn!(60),
+        0,
+        pollutedCity,
+        neutralEvents,
+        0,
+        1.0
+      );
+      expect(q60PollutedFixedHealth).toBeCloseTo(q60Clean, 6);
+
+      // Redução médica ponderada por idade: 1.0 <= 5a, 0.7 em 15-60a, 0.2 em 90a
+      const advancedCity = { ...world.city, medicalMortalityMultiplier: 0.6, technology: 1.0 };
+      const q4Base = computeAnnualDeathProbability(4, ageBaseCeilingFn!(4), 0, world.city, neutralEvents, 0, 1.0);
+      const q4Adv = computeAnnualDeathProbability(4, ageBaseCeilingFn!(4), 0, advancedCity, neutralEvents, 0, 1.0);
+      expect(q4Adv / q4Base).toBeCloseTo(0.6, 3);
+
+      const q40Base = computeAnnualDeathProbability(40, ageBaseCeilingFn!(40), 0, world.city, neutralEvents, 0, 1.0);
+      const q40Adv = computeAnnualDeathProbability(40, ageBaseCeilingFn!(40), 0, advancedCity, neutralEvents, 0, 1.0);
+      expect(q40Adv / q40Base).toBeCloseTo(1 - 0.4 * 0.7, 3);
+
+      const q90Base = computeAnnualDeathProbability(90, ageBaseCeilingFn!(90), 0, world.city, neutralEvents, 0, 1.0);
+      const q90Adv = computeAnnualDeathProbability(90, ageBaseCeilingFn!(90), 0, advancedCity, neutralEvents, 0, 1.0);
+      expect(q90Adv / q90Base).toBeCloseTo(1 - 0.4 * 0.2, 3);
+    });
+
+    it('zera probabilidade de avanço médico na anarquia sem hospitais e mantém e0 de democracias ricas entre 80 e 90 no Ano 500', () => {
+      const world = loadInitialCohort(cohortData, new SeededPRNG(42));
+      const medProbFn = (
+        eventsEngine as unknown as {
+          computeMedicalAdvanceProbability?: (
+            baseProb: number,
+            city: typeof world.city,
+            persons: typeof world.persons,
+            gov: (typeof GOVERNMENT_PRESETS)['social_democracy']
+          ) => number;
+        }
+      ).computeMedicalAdvanceProbability;
+      expect(medProbFn).toBeTypeOf('function');
+
+      const noHospitalsCity = { ...world.city, healthBeds: 0, technology: 1.5 };
+      expect(
+        medProbFn!(0.03, noHospitalsCity, world.persons, GOVERNMENT_PRESETS.anarchy)
+      ).toBe(0);
+      expect(
+        medProbFn!(0.03, noHospitalsCity, world.persons, GOVERNMENT_PRESETS.social_democracy)
+      ).toBe(0);
+      expect(
+        medProbFn!(0.03, world.city, world.persons, GOVERNMENT_PRESETS.anarchy)
+      ).toBe(0);
+      expect(
+        medProbFn!(0.03, { ...world.city, technology: 2.0 }, world.persons, GOVERNMENT_PRESETS.social_democracy)
+      ).toBeGreaterThan(0);
+
+      // Anarquia sem hospitais não recebe avanço médico ao longo de 500 anos
+      const anarchyNoHospScenario = createScenario({
+        ...SCENARIO_PRESETS.anarchy!,
+        seed: 42,
+        durationYears: 500,
+      });
+      const anarchySim = createSimulation(cohortData, anarchyNoHospScenario);
+      anarchySim.city.healthBeds = 0;
+      let s = anarchySim;
+      for (let y = 0; y < 500 && !s.civilizationEnded; y++) {
+        s = stepYear(s);
+      }
+      const anarchyMedAdvances = s.events.filter((e) => e.metadata?.eventType === 'medical_advance');
+      expect(anarchyMedAdvances.length).toBe(0);
+      expect(s.city.medicalMortalityMultiplier).toBe(1.0);
+
+      // Democracias ricas no Ano 500 atingem e0 entre 80 e 90
+      for (const presetId of ['social_democracy', 'baseline'] as const) {
+        const sim = runSimulation(
+          cohortData,
+          createScenario({ ...SCENARIO_PRESETS[presetId]!, seed: 42, durationYears: 500 }),
+          500,
+          { lightMode: true }
+        );
+        expect(sim.civilizationEnded).toBe(false);
+        const y500 = sim.metrics[500]!;
+        expect(
+          y500.lifeExpectancy,
+          `${presetId} Y500 e0 = ${y500.lifeExpectancy}`
+        ).toBeGreaterThanOrEqual(80);
+        expect(
+          y500.lifeExpectancy,
+          `${presetId} Y500 e0 = ${y500.lifeExpectancy}`
+        ).toBeLessThanOrEqual(90);
+      }
+    }, 30000);
   });
 });

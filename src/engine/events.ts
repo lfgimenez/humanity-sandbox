@@ -133,13 +133,13 @@ function triggerSingleEvent(
 
     case 'medical_advance': {
       city.medicalMortalityMultiplier = Math.max(
-        0.35,
+        0.3,
         city.medicalMortalityMultiplier * (1 - cfg.medicalAdvanceMortalityReduction)
       );
       logs.push({
         year,
         type: 'global_event',
-        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu permanentemente a mortalidade base em 5%.`,
+        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu em 5% a mortalidade sensível à medicina (ponderada por idade e acesso).`,
         metadata: {
           eventType: type,
           medicalMortalityMultiplier: Number(city.medicalMortalityMultiplier.toFixed(3)),
@@ -186,6 +186,35 @@ function triggerSingleEvent(
       break;
     }
   }
+}
+
+export function computeMedicalAdvanceProbability(
+  baseProb: number,
+  city: CityState,
+  persons: Person[],
+  gov: GovernmentModule
+): number {
+  if (baseProb <= 0 || city.healthBeds <= 0 || gov.healthSpending <= 0) return 0;
+  const living = persons.filter((p) => p.alive);
+  const livingCount = living.length;
+  if (livingCount < 25) return 0;
+
+  const avgEdu = living.reduce((s, p) => s + p.education, 0) / livingCount;
+  if (avgEdu <= 0) return 0;
+
+  const popCriticalMass = Math.max(0.05, Math.min(1, livingCount / 60));
+  const hospitalCoverage = Math.min(1.2, city.healthBeds / Math.max(1, livingCount * 0.14));
+  const techFactor = Math.max(0, Math.min(2.2, city.technology));
+  const eduFactor = Math.max(0, Math.min(1.4, avgEdu / 2.2));
+  const healthSpendingFactor = Math.max(0, Math.min(1.6, gov.healthSpending / 0.5));
+  return (
+    baseProb *
+    popCriticalMass *
+    hospitalCoverage *
+    techFactor *
+    eduFactor *
+    healthSpendingFactor
+  );
 }
 
 /**
@@ -255,6 +284,9 @@ export function processGlobalEvents(
       let p = (probabilities[evType] ?? 0) * envMult;
       if (evType === 'tech_boom') {
         p *= popTechCriticalMass * humanCapitalTechFactor;
+      }
+      if (evType === 'medical_advance') {
+        p = computeMedicalAdvanceProbability(p, city, persons, gov);
       }
       if (evType === 'drought' && p > 0) {
         p = Math.min(0.4, p + envDroughtExtra);

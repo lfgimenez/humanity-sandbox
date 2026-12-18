@@ -28,7 +28,7 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function ageBaseCeiling(age: number): number {
+export function ageBaseCeiling(age: number): number {
   const hCfg = SIMULATION_CONFIG.health;
   if (age <= 25) return hCfg.youngAdultBaseCeiling;
   const at50 = hCfg.youngAdultBaseCeiling - 25 * hCfg.midLifeSlopePerYear;
@@ -38,11 +38,23 @@ function ageBaseCeiling(age: number): number {
   return Math.max(hCfg.ageCeilingFloor, at75 - (age - 75) * hCfg.elderSlopePerYear);
 }
 
+/**
+ * Age weight for medical & technological mortality reduction (M-09):
+ * 1.0 up to age 5, linear decay to 0.7 at age 15..60, linear decay to 0.2 at age 90+.
+ */
+export function computeMedicalAgeWeight(age: number): number {
+  if (age <= 5) return 1.0;
+  if (age < 15) return 1.0 - ((age - 5) / 10) * 0.3;
+  if (age <= 60) return 0.7;
+  if (age < 90) return 0.7 - ((age - 60) / 30) * 0.5;
+  return 0.2;
+}
+
 export function baseMortalityRate(age: number): number {
   const m = SIMULATION_CONFIG.mortality;
   if (age <= 1) return m.infantBaseRate;
   if (age <= 14) return m.childBaseRate;
-  return Math.min(m.adultBaseCap, m.adultGompertzCoeff * Math.exp(m.adultGompertzExp * age));
+  return m.adultGompertzCoeff * Math.exp(m.adultGompertzExp * age);
 }
 
 export function computeAnnualDeathProbability(
@@ -56,7 +68,10 @@ export function computeAnnualDeathProbability(
 ): number {
   const m = SIMULATION_CONFIG.mortality;
   const base = baseMortalityRate(age);
-  const healthFactor = clamp(1 + (60 - health) / 60, m.healthFactorMin, m.healthFactorMax);
+  // Health enters as deviation from expected baseline at this age (single age channel, M-09)
+  const expectedHealth = ageBaseCeiling(age);
+  const healthDeviation = expectedHealth - health;
+  const healthFactor = clamp(1 + healthDeviation / 54, m.healthFactorMin, m.healthFactorMax);
 
   let eventMult = eventEffects.mortalityMultiplier;
   if (eventMult > 1.2 && (age >= 60 || healthFragility > 0.6)) {
@@ -70,33 +85,20 @@ export function computeAnnualDeathProbability(
     1.0
   );
 
-  // Effective medical/tech reduction requires actual hospital & care access
+  // Effective medical/tech reduction requires hospital access and decays with biological age
   const effectiveAccess = clamp(careAccessRatio, 0.15, 1.0);
   const rawCombinedMedTech = city.medicalMortalityMultiplier * techMortalityFactor;
-  const effectiveMedTechFactor = 1 - (1 - rawCombinedMedTech) * effectiveAccess;
+  const rawMedReduction = Math.max(0, 1 - rawCombinedMedTech);
+  const effectiveMedTechFactor =
+    1 - rawMedReduction * effectiveAccess * computeMedicalAgeWeight(age);
 
-  // Non-linear mortality escalation under severe ecological collapse
-  const envMortalityFactor =
-    city.environmentHealth < 25
-      ? 1 + Math.pow((25 - city.environmentHealth) / 25, 1.2) * 0.55
-      : 1.0;
-
-  const baselineDeath =
-    base *
-    healthFactor *
-    eventMult *
-    effectiveMedTechFactor *
-    envMortalityFactor *
-    m.mortalityCalibrationMultiplier;
+  // Environment enters solely via p.health (runHealthStep); hunger enters solely via hungerExcess (M-09)
+  const baselineDeath = base * healthFactor * eventMult * effectiveMedTechFactor;
 
   // Starvation / acute malnutrition excess mortality is not discounted by medicine/technology
   const hungerExcess =
     hunger > 0.05
-      ? base *
-          healthFactor *
-          m.hungerMortalityMultiplier *
-          hunger *
-          m.mortalityCalibrationMultiplier +
+      ? base * m.hungerMortalityMultiplier * hunger +
         Math.pow(Math.max(0, hunger - 0.15), 1.6) * 0.22
       : 0;
 
@@ -389,30 +391,22 @@ export function runHealthStep(
       econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
     const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
     const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
-    const effectiveCareAccess = clamp(careLevel, 0.2, 1.0);
-    const medTechBonus =
-      Math.min(
-        hCfg.maxMedicalTechBonus,
-        Math.log1p(Math.max(0, city.technology - 1)) * hCfg.medicalTechLogScale
-      ) * effectiveCareAccess;
     const districtEnvPenalty = p.district === 'industrial' ? envPenaltyBase * 1.6 : envPenaltyBase;
 
+    // Single-channel causality (M-09): technology/medicine and hunger act strictly through mortality channels
     const targetHealth = clamp(
       ageBaseCeiling(age) +
-        careBonus +
-        medTechBonus -
+        careBonus -
         p.healthFragility * hCfg.fragilityTargetPenalty -
         p.stress * hCfg.stressTargetWeight -
         districtEnvPenalty * hCfg.envTargetPenaltyMultiplier -
-        (p.homeless ? hCfg.homelessTargetPenalty : 0) -
-        p.hunger * hCfg.hungerTargetPenalty,
+        (p.homeless ? hCfg.homelessTargetPenalty : 0),
       hCfg.targetMin,
       hCfg.targetMax
     );
 
     const rate = targetHealth < p.health ? hCfg.declineRate : hCfg.recoveryRate;
     const acuteShock =
-      p.hunger * 10 +
       (p.homeless ? 3.5 : 0) +
       (eventEffects.mortalityMultiplier > 1.2 ? (eventEffects.mortalityMultiplier - 1) * 5 : 0);
 
