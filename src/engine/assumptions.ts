@@ -43,7 +43,7 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'mortality-calibration',
     topicPt: 'Calibração da expectativa de vida, leitos hospitalares e longevidade tecnológica',
     assumptionPt:
-      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, capacidade de leitos hospitalares, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base de Gompertz usa mortalityCalibrationMultiplier (0,64) para atingir e0 ≈ 72,0 anos no Ano 0 (chegando perto de 80 anos no Ano 100 do baseline), com redução gradual via tecnologia médica limitada por minTechMortalityFactor e penalidade severa quando há déficit crítico de leitos e infraestrutura.',
+      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, capacidade de leitos hospitalares, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base usa mortalidade infantil (0–1 ano, com acesso a cuidados individuais/públicos e teto/piso fisiológicos), mortalidade de 1–4 e 5–14 anos, e curva de Gompertz a partir dos 15 anos calibrada por adultGompertzCoeff para atingir e0 ≈ 72 anos no Ano 0 do baseline, com redução gradual via tecnologia médica limitada por minTechMortalityFactor e penalidade severa quando há déficit crítico de leitos e infraestrutura.',
   },
   {
     id: 'tech-frontier-and-baumol',
@@ -61,7 +61,7 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'fertility-calibration',
     topicPt: 'Calibração da fertilidade total e transição demográfica',
     assumptionPt:
-      'Como apenas 1 casal está formalmente casado no JSON inicial (preservando as biografias originais), a TFR potencial do ano 0 usa a prevalência de união de referência enquanto casamentos se formam a partir do ano 1; fertilityCalibrationMultiplier calibra o baseline para TFR ≈ 2,3 no início, evoluindo organicamente na transição demográfica para ~1,6 filho por mulher no Ano 100 conforme crescem renda, escolaridade e longevidade.',
+      'A fecundidade responde organicamente a renda, escolaridade, acesso a moradia, intervalo pós-parto (lastBirthYear) e sobrevivência infantil (média móvel de 10 anos), sem teto rígido artificial nem termostato de população-alvo. fertilityCalibrationMultiplier calibra o baseline inicial para TFR ≈ 2,3 filhos por mulher, evoluindo na transição demográfica conforme mudam escolaridade, saúde infantil e urbanização.',
   },
   {
     id: 'endogenous-politics-and-elections',

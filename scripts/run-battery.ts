@@ -53,6 +53,7 @@ for (const sc of scenarios) {
     const regime = st.events.filter((e: any) => e.type === 'regime_change');
     let e0MaxJump = 0;
     for (let i = 1; i < m.length; i++) {
+      if (m[i].population === 0 || m[i - 1].population === 0) continue;
       e0MaxJump = Math.max(e0MaxJump, Math.abs(m[i].lifeExpectancy - m[i - 1].lifeExpectancy));
     }
     const min = (k: string) => Math.min(...m.map((x) => x[k]));

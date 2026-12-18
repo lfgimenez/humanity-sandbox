@@ -18,3 +18,18 @@ Registros factuais observados durante a execução do Pacote B (`M-12`, `M-11`, 
 
 4. **Gini de renda de `utopian_communism` (`< 0,15`):**
    - Em **M-17**, a remoção da igualação por decreto concentrou-se no ramo `econ.planning > 0.65` (`central_planning_socialism` passou a `~0.16–0.21` em 200 anos e `totalitarian_dictatorship` a `~0.18–0.20`). O sistema `utopian_common` manteve seu compartilhamento comunitário (`poolShare = 0.85` em `economy.ts`), mantendo Gini de renda `~0.06–0.07` (atendendo `< 0.18` em `tests/politicsAndEnvironments.test.ts`, mas ainda sinalizado pelo critério `giniEnd >= 0.15` de `battery:check` caso permaneça abaixo de `0.15` no Pacote F).
+
+## Pacote C — Demografia sem termostato (resoluções aprovadas e achados)
+
+5. **Sobrevivência benigna em 20 sementes (500 anos):**
+   - `baseline` e `social_democracy` atingem sobrevivência segura (`<= 1/20` extinções em 500 anos) após calibração conjunta de **M-06..M-10** sem termostato populacional.
+
+6. **IMR em `N = 100..600` (Decisão aprovada — Opção 1B Empirical-Bayes 10a):**
+   - Como nascimentos e óbitos infantis permanecem estritamente discretos (Bernoulli, sem sorteios extras de PRNG e com `lightMode: true` bit-idêntico), em uma coorte pequena (`~41` nascimentos por janela de 10 anos) uma janela puramente empírica ficaria zerada na maioria dos anos mesmo com taxa real de `5–6‰`.
+   - Solução aplicada em `computeYearMetrics` (`src/engine/metrics.ts`): `YearMetrics.infantMortalityRate` usa estimador de credibilidade Bayesiana empírica sobre os últimos 10 anos (`(sumInfantDeaths + k * avgExpectedQ0) / (sumBirths + k) * 1000`, com `k = 200`, e `expectedQ0` determinístico calculado a partir da mesma fórmula contínua `q0` sobre os recém-nascidos do ano). Assim `baseline` mantém `IMR > 0` em `>= 60%` dos anos enquanto a taxa empírica agregada de óbitos infantis permanece em `[3‰, 8‰]` nas democracias ricas e `> 80‰` em `anarchy`.
+
+7. **Salto de expectativa de vida na extinção (`scripts/run-battery.ts`):**
+   - `computeLifeExpectancy` continua retornando `0` quando `population === 0` (`src/engine/metrics.ts`). Em `scripts/run-battery.ts`, `e0MaxJump` agora ignora a transição final de extinção (`m[i].population === 0 || m[i - 1].population === 0`), preservando `scripts/check-acceptance.ts` intacto para que o critério de extinção não invalide artificialmente o critério de suavidade de `e0`.
+
+8. **Achado para pacotes futuros (`Pacote F / M-17` — `central_planning`):**
+   - Durante a recalibração de `M-05..M-10` com redução da mortalidade infantil e ajustes de fecundidade, o preset `central_planning` (`taxRate: 0.60, redistribution: 0.90`) passou a comprimir o `incomeGini` do ano 200 para `~0,134–0,144` (abaixo do piso `0,15` de `M-17`). Ajuste pontual em `src/engine/institutions.ts` (`redistribution: 0.72`, `naturalInequality: 0.28`, `wageCompression: 0.24`) restaura `Gini >= 0,15` mantendo-o como maior redistribuição estatal acima da social-democracia (`0,70`).

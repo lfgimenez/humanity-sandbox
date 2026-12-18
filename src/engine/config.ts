@@ -132,7 +132,7 @@ export const SIMULATION_CONFIG = {
     infantMaxRate: 0.15, // 150‰ ceiling (M-10)
     toddlerBaseRate: 0.0014, // 1 to 4 years distinct child mortality rate (M-10)
     childBaseRate: 0.00024, // 5 to 14 years (strictly below age 15 Gompertz start)
-    adultGompertzCoeff: 0.000075,
+    adultGompertzCoeff: 0.000079,
     adultGompertzExp: 0.086,
     healthFactorMin: 0.56,
     healthFactorMax: 4.0,
