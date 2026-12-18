@@ -151,7 +151,6 @@ export const SIMULATION_CONFIG = {
     marriageMaxAge: 50,
     baseMarriageProbability: 0.25,
     baseDivorceProbability: 0.02,
-    referenceUnionPrevalenceYear0: 0.62,
   },
 
   fertility: {

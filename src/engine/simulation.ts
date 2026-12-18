@@ -46,6 +46,7 @@ import {
   captureYearSnapshots,
   computeGini,
   computeLineageReport,
+  computeTotalFertilityRate,
   computeYearMetrics,
   toPersonStaticMeta,
 } from './metrics';
@@ -186,6 +187,14 @@ export function createSimulation(
     unemploymentShock: 0,
     stressAdd: 0,
   };
+  const year0BaselineTfr = computeTotalFertilityRate(
+    0,
+    loaded.persons,
+    loaded.households,
+    loaded.city,
+    GOVERNMENT_PRESETS.liberal_democracy
+  );
+
   const year0Prod = runProductionStep(loaded.persons, loaded.city, gov, econ, neutralEvents, {
     skipEnvironmentUpdate: true,
     isYear0Init: true,
@@ -195,6 +204,13 @@ export function createSimulation(
   // Evaluate disposable Year-0 income/transfers on a shallow copy of city so Year-0 Gini & poverty
   // align consistently with Years 1..N without altering Year-0 treasury or security stocks.
   runTaxationAndBudgetStep(0, loaded.persons, { ...loaded.city }, gov, econ, initialGdp, neutralEvents);
+
+  for (const p of loaded.persons) {
+    if (-p.birthYear < 18) {
+      p.annualIncome = 0;
+      p.wealth = 0;
+    }
+  }
   const initialIncomeGini = computeAdultIncomeGini(0, loaded.persons);
   const initialLeaders = identifyOpinionLeaders(0, loaded.persons);
   const initialRuler = initializeActiveRuler(0, loaded.persons, initialLeaders, gov, econ);
@@ -209,6 +225,7 @@ export function createSimulation(
     );
 
   const initialMetrics = computeYearMetrics({
+    fixedTotalFertilityRate: year0BaselineTfr,
     year: 0,
     persons: loaded.persons,
     households: loaded.households,

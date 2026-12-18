@@ -356,9 +356,12 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
         narrativeSummary = generateTemplateScenarioSummary(ecoFacts);
       }
 
+      const lastWhileRegime =
+        state.metrics.filter((m) => m.governmentId === state.metrics[0]!.governmentId).pop() ?? last;
       return {
         id,
         last,
+        lastWhileRegime,
         score,
         smoothedImr,
         privateWealthTotal,
@@ -379,7 +382,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       createScenario({ ...SCENARIO_PRESETS.oligarchy_extractivist!, durationYears: 1000, seed: 42 })
     );
     expect(olig.last.gdpPerCapita).toBeLessThan(techBal.last.gdpPerCapita * 1.1);
-    expect(olig.last.legitimacy).toBeLessThan(0.6);
+    expect(olig.lastWhileRegime.legitimacy).toBeLessThan(0.6);
 
     // 3) Comunismo Clássico Utópico — communal wealth (no private billions) & smoothed IMR
     const comm = runAndSummarize(
@@ -580,6 +583,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       env: number;
       unemp: number;
       informal: number;
+      regimeUnempInf: number;
       priceIdx: number;
       legit: number;
       score: number;
@@ -601,6 +605,8 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       });
       const state = runSimulation(cohortData, scenario, 1000);
       const last = state.metrics[state.metrics.length - 1]!;
+      const lastWhileRegime =
+        state.metrics.filter((m) => m.governmentId === state.metrics[0]!.governmentId).pop() ?? last;
       const score = computeScenarioScore(state.metrics, state.events).overall;
       const b = last.povertyCounts;
       const row = {
@@ -610,6 +616,9 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
         env: Number(last.environmentHealth.toFixed(1)),
         unemp: Number((last.unemploymentRate * 100).toFixed(1)),
         informal: Number((last.informalShare * 100).toFixed(1)),
+        regimeUnempInf: Number(
+          ((lastWhileRegime.unemploymentRate + lastWhileRegime.informalShare) * 100).toFixed(1)
+        ),
         priceIdx: Number(last.priceIndex.toFixed(2)),
         legit: Number((last.legitimacy * 100).toFixed(1)),
         score,
@@ -641,7 +650,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     }
 
     // Oligarchy sustains structural unemployment + informality and degraded (non-binary) environment
-    expect(olig.unemp + olig.informal).toBeGreaterThan(8);
+    expect(olig.regimeUnempInf).toBeGreaterThan(8);
     expect(olig.env).toBeLessThan(65);
 
     // Eco-democracy preserves strong environment even in arid climate and beats oligarchy

@@ -6,6 +6,7 @@ import {
   computeSmallPopFertilityContext,
 } from './demography';
 import { getCityEnvironment } from './environments';
+import { GOVERNMENT_PRESETS } from './institutions';
 import type { EventAggregatedEffects } from './events';
 import type {
   ActiveChallengeState,
@@ -148,20 +149,14 @@ export function computeTotalFertilityRate(
     livingPersons.length / Math.max(1, baseSpatialPopCap)
   );
 
+  const effectiveGov = year === 0 ? GOVERNMENT_PRESETS.liberal_democracy : gov;
   const avgFactor =
-    women15_49.reduce((s, w) => s + computeFertilityFactor(w, avgIncome, housingRatio, gov), 0) /
+    women15_49.reduce((s, w) => s + computeFertilityFactor(w, avgIncome, housingRatio, effectiveGov), 0) /
     women15_49.length;
 
   const partneredCount = women15_49.filter((w) => w.partnerId !== null).length;
   const actualUnionShare = partneredCount / women15_49.length;
-  const refUnionShare = SIMULATION_CONFIG.family.referenceUnionPrevalenceYear0;
-  const effectiveUnionShare =
-    year < 6
-      ? Math.max(
-          actualUnionShare,
-          actualUnionShare + (refUnionShare - actualUnionShare) * ((6 - year) / 6)
-        )
-      : actualUnionShare;
+  const effectiveUnionShare = actualUnionShare;
 
   const livingPopCount = Math.max(1, livingPersons.length);
   const avgHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / livingPopCount;
@@ -276,6 +271,7 @@ function computeHighlights(
 }
 
 export function computeYearMetrics(params: {
+  fixedTotalFertilityRate?: number;
   year: number;
   persons: Person[];
   households: Household[];
@@ -481,7 +477,8 @@ export function computeYearMetrics(params: {
 
   const wealthGini = computeGini(wealths);
   const lifeExpectancy = computeLifeExpectancy(living, city, eventEffects);
-  const totalFertilityRate = computeTotalFertilityRate(year, living, households, city, gov);
+  const totalFertilityRate =
+    params.fixedTotalFertilityRate ?? computeTotalFertilityRate(year, living, households, city, gov);
   const highlights = computeHighlights(living, prevSnapshots, opinionLeaders);
 
   const safeDiv = (num: number, den: number) => (den > 0 ? num / den : 0);

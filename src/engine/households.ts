@@ -83,6 +83,74 @@ export function buildInitialHouseholds(
     else groups.set(root, [p]);
   }
 
+  // Ensure every minor (<18) in the initial cohort belongs to an adult-headed household
+  // (preferring same region, fewer existing minors, same district/religion, with global fallback)
+  const sortedInitialRoots = [...groups.keys()].sort((a, b) => a - b);
+  const adultGroupRoots: number[] = [];
+  const minorOnlyGroupRoots: number[] = [];
+  for (const r of sortedInitialRoots) {
+    const members = groups.get(r)!;
+    if (members.some((m) => -m.birthYear >= 18)) {
+      adultGroupRoots.push(r);
+    } else {
+      minorOnlyGroupRoots.push(r);
+    }
+  }
+
+  if (adultGroupRoots.length > 0 && minorOnlyGroupRoots.length > 0) {
+    for (const minorRoot of minorOnlyGroupRoots) {
+      const minorGroup = groups.get(minorRoot);
+      if (!minorGroup || minorGroup.length === 0) continue;
+      const leadMinor = minorGroup[0]!;
+      const minorIsRural = leadMinor.district === 'agricultural';
+
+      let bestAdultRoot = adultGroupRoots[0]!;
+      let bestScore = -Infinity;
+
+      for (const candidateRoot of adultGroupRoots) {
+        const resolvedRoot = find(candidateRoot);
+        const adultMembers = groups.get(resolvedRoot);
+        if (!adultMembers || adultMembers.length === 0) continue;
+
+        const sameRegion = adultMembers.some((m) => m.region === leadMinor.region) ? 1000 : 0;
+        const existingMinors = adultMembers.filter((m) => -m.birthYear < 18).length;
+        const hasCouple = adultMembers.some((m) => m.partnerId !== null) ? 25 : 0;
+        const hasPrimeAdult = adultMembers.some(
+          (m) => -m.birthYear >= 22 && -m.birthYear <= 55
+        )
+          ? 15
+          : 0;
+        const sameDistrict = adultMembers.some((m) => m.district === leadMinor.district)
+          ? 18
+          : adultMembers.some((m) => (m.district === 'agricultural') === minorIsRural)
+            ? 6
+            : 0;
+        const sameReligion = adultMembers.some((m) => m.religion === leadMinor.religion) ? 12 : 0;
+
+        const score =
+          sameRegion -
+          existingMinors * 40 +
+          hasCouple +
+          hasPrimeAdult +
+          sameDistrict +
+          sameReligion +
+          prng.next() * 0.5;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestAdultRoot = resolvedRoot;
+        }
+      }
+
+      union(minorRoot, bestAdultRoot);
+      const mergedRoot = find(bestAdultRoot);
+      const existing = groups.get(bestAdultRoot) ?? [];
+      groups.delete(minorRoot);
+      groups.delete(bestAdultRoot);
+      groups.set(mergedRoot, [...existing, ...minorGroup]);
+    }
+  }
+
   const households: Household[] = [];
   let nextHouseholdId = 1;
 

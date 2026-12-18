@@ -395,7 +395,7 @@ const BLOCKED_FAMILY_WORDS = [
   'pai',
 ] as const;
 
-function areCloseBloodRelatives(a: Person, b: Person): boolean {
+export function areCloseBloodRelatives(a: Person, b: Person): boolean {
   if (a.parentIds.includes(b.id) || a.childrenIds.includes(b.id)) return true;
   if (b.parentIds.includes(a.id) || b.childrenIds.includes(a.id)) return true;
   // Share any parent -> siblings / half-siblings
