@@ -104,6 +104,8 @@ export interface Person {
   partnerId: number | null;
   parentIds: number[];
   childrenIds: number[];
+  /** Last year this person gave birth (used for postpartum birth spacing, M-10) */
+  lastBirthYear?: number | null;
   /** Original cohort founder IDs (1..100) from which this person descends */
   ancestorFounderIds: number[];
   values: ValuesAxes;
@@ -188,6 +190,13 @@ export interface CityState {
   medicalMortalityMultiplier: number;
   /** 10-year smoothed infant survival rate (1 - IMR/1000) used by demographic transition (M-06) */
   recentInfantSurvival10y?: number;
+  /** Trailing 10-year births, infant deaths, and deterministic expected q0 for M-10 IMR */
+  recentInfantHistory10y?: Array<{
+    year: number;
+    births: number;
+    infantDeaths: number;
+    expectedQ0: number;
+  }>;
   /** Trailing 5-year age-bracket health/hunger/fragility snapshot history for life expectancy (M-08) */
   recentBracketStats5y?: Array<{
     year: number;
@@ -535,6 +544,8 @@ export interface PersonRelationsSnapshot {
   partnerId: number | null;
   parentIds: number[];
   childrenIds: number[];
+  /** Last year this person gave birth (used for postpartum birth spacing, M-10) */
+  lastBirthYear?: number | null;
   ties: SocialTie[];
 }
 

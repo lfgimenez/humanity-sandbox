@@ -9,6 +9,8 @@ import {
   baseMortalityRate,
   computeAnnualDeathProbability,
   computeFertilityFactor,
+  runMortalityStep,
+  runReproductionStep,
 } from '../src/engine/demography';
 import * as eventsEngine from '../src/engine/events';
 import { emancipateYoungAdults } from '../src/engine/households';
@@ -834,6 +836,157 @@ describe('Pacote C — Demografia sem termostato', () => {
           `${presetId} Y500 e0 = ${y500.lifeExpectancy}`
         ).toBeLessThanOrEqual(90);
       }
+    }, 30000);
+  });
+
+  describe('M-10: mortalidade infantil (q0 em <1a), taxa 1-4a, parto antes da morte materna, lastBirthYear e média móvel 10a', () => {
+    it('usa age < 1 com q0 em [3‰, 150‰], taxa distinta de 1 a 4 anos e não conta morte com 1 ano como mortalidade infantil', () => {
+      const mCfg = SIMULATION_CONFIG.mortality as Record<string, unknown>;
+      expect(mCfg.toddlerBaseRate).toBeTypeOf('number');
+      const q0Fn = (
+        demographyEngine as unknown as {
+          computeInfantDeathProbability?: (
+            hunger: number,
+            careAccess: number,
+            homeless: boolean | number,
+            city: ReturnType<typeof loadInitialCohort>['city']
+          ) => number;
+        }
+      ).computeInfantDeathProbability;
+      expect(q0Fn).toBeTypeOf('function');
+
+      const world = loadInitialCohort(cohortData, new SeededPRNG(42));
+      const bestCity = { ...world.city, technology: 20, medicalMortalityMultiplier: 0.3 };
+      expect(q0Fn!(0, 1.0, false, bestCity)).toBeGreaterThanOrEqual(0.003);
+      expect(q0Fn!(1.0, 0.15, true, world.city)).toBeLessThanOrEqual(0.15);
+      expect(q0Fn!(0.5, 0.3, true, world.city)).toBeGreaterThan(
+        q0Fn!(0, 1.0, false, world.city)
+      );
+
+      // Distinta taxa de 1 a 4 anos vs < 1 e vs 5..14
+      expect(baseMortalityRate(1)).toBeCloseTo(mCfg.toddlerBaseRate as number, 6);
+      expect(baseMortalityRate(4)).toBeCloseTo(mCfg.toddlerBaseRate as number, 6);
+      expect(baseMortalityRate(1)).toBeGreaterThan(baseMortalityRate(5));
+      expect(baseMortalityRate(0)).toBeGreaterThan(baseMortalityRate(1));
+
+      // Criança com exato 1 ano (age = 1) morrendo em runMortalityStep NÃO conta em infantDeaths
+      const testWorld = loadInitialCohort(cohortData, new SeededPRNG(7));
+      const toddler = { ...testWorld.persons[0]! };
+      toddler.id = 9999;
+      toddler.birthYear = 9; // age = 1 no ano 10
+      toddler.alive = true;
+      toddler.health = 0;
+      toddler.hunger = 1;
+      toddler.partnerId = null;
+      testWorld.persons = [toddler];
+      const mortRes = runMortalityStep(
+        10,
+        testWorld.persons,
+        testWorld.households,
+        testWorld.city,
+        {
+          foodMultiplier: 1,
+          mortalityMultiplier: 500,
+          productionMultiplier: 1,
+          unemploymentShock: 0,
+          stressAdd: 0,
+        },
+        [],
+        new SeededPRNG(7)
+      );
+      expect(mortRes.deaths).toBe(1);
+      expect(mortRes.infantDeaths).toBe(0);
+    });
+
+    it('sorteia nascimento antes da morte materna e registra lastBirthYear para espaçamento entre partos', () => {
+      const world = loadInitialCohort(cohortData, new SeededPRNG(123));
+      const woman = world.persons.find((p) => p.alive && p.sex === 'F' && -p.birthYear >= 22 && -p.birthYear <= 32)!;
+      expect(woman).toBeDefined();
+      woman.hunger = 0;
+      woman.homeless = false;
+
+      const nextId = { value: world.nextPersonId };
+      const origMaternalRisk = SIMULATION_CONFIG.mortality.maternalBaseRisk;
+      let res: ReturnType<typeof runReproductionStep>;
+      try {
+        (SIMULATION_CONFIG.mortality as { maternalBaseRisk: number }).maternalBaseRisk = 2.0;
+        res = runReproductionStep(
+          1,
+          world.persons,
+          world.households,
+          world.city,
+          GOVERNMENT_PRESETS.theocracy,
+          nextId,
+          [],
+          new SeededPRNG(123),
+          'mixed_economy'
+        );
+      } finally {
+        (SIMULATION_CONFIG.mortality as { maternalBaseRisk: number }).maternalBaseRisk = origMaternalRisk;
+      }
+
+      // Pelo menos uma mãe morreu no parto E seu nascimento foi efetivamente registrado (morte materna não cancela nascimento)
+      expect(res.maternalDeaths).toBeGreaterThanOrEqual(1);
+      expect(res.births).toBeGreaterThanOrEqual(1);
+      const deceasedMother = res.maternalDeceased[0]!.person;
+      expect(deceasedMother.lastBirthYear).toBe(1);
+
+      // Espaçamento mínimo via lastBirthYear impede novo parto no ano imediatamente seguinte pela mesma mulher
+      const survivingMother = world.persons.find(
+        (p) => p.alive && p.sex === 'F' && p.lastBirthYear === 1
+      );
+      if (survivingMother) {
+        survivingMother.hunger = 0;
+        const nextRes = runReproductionStep(
+          2,
+          [survivingMother],
+          world.households,
+          world.city,
+          GOVERNMENT_PRESETS.theocracy,
+          nextId,
+          [],
+          new SeededPRNG(999),
+          'mixed_economy'
+        );
+        expect(nextRes.births).toBe(0);
+      }
+    });
+
+    it('mantém IMR agregada entre 3‰ e 8‰ em democracias ricas, acima de 80‰ na anarquia e baseline > 0 em >= 60% dos anos (média móvel 10a)', () => {
+      const aggImr = (metrics: ReturnType<typeof runSimulation>['metrics']) => {
+        const births = metrics.slice(1).reduce((s, m) => s + m.births, 0);
+        const deaths = metrics.slice(1).reduce((s, m) => s + m.infantDeaths, 0);
+        return births > 0 ? (deaths / births) * 1000 : 0;
+      };
+
+      const socDem = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.social_democracy!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+      const socImr = aggImr(socDem.metrics);
+      expect(socImr, `social_democracy IMR = ${socImr}`).toBeGreaterThanOrEqual(3);
+      expect(socImr, `social_democracy IMR = ${socImr}`).toBeLessThanOrEqual(8);
+
+      const anarchy = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.anarchy!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+      const anarchyImr = aggImr(anarchy.metrics);
+      expect(anarchyImr, `anarchy IMR = ${anarchyImr}`).toBeGreaterThan(80);
+
+      const base = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42, durationYears: 500 }),
+        500,
+        { lightMode: true }
+      );
+      const nonZeroShare =
+        base.metrics.slice(1).filter((m) => m.infantMortalityRate > 0).length / 500;
+      expect(nonZeroShare, `baseline IMR > 0 share = ${nonZeroShare}`).toBeGreaterThanOrEqual(0.6);
     }, 30000);
   });
 });

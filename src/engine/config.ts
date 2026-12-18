@@ -112,7 +112,7 @@ export const SIMULATION_CONFIG = {
     elderSlopePerYear: 1.05,
     ageCeilingFloor: 28,
     careAccessCenter: 0.55,
-    careAccessScale: 13,
+    careAccessScale: 13.5,
     fragilityTargetPenalty: 18,
     stressTargetWeight: 0.24,
     envTargetPenaltyMultiplier: 4.5,
@@ -124,15 +124,21 @@ export const SIMULATION_CONFIG = {
   },
 
   mortality: {
-    infantBaseRate: 0.015, // 0 to 1 year
-    childBaseRate: 0.00024, // 1 to 14 years (strictly below age 15 Gompertz start)
+    infantBaseRate: 0.017, // q0_ref (age < 1)
+    infantHungerCoeff: 2.4, // a
+    infantCareLackCoeff: 2.0, // b
+    infantHomelessCoeff: 1.05, // c
+    infantMinRate: 0.003, // 3‰ floor (M-10)
+    infantMaxRate: 0.15, // 150‰ ceiling (M-10)
+    toddlerBaseRate: 0.0014, // 1 to 4 years distinct child mortality rate (M-10)
+    childBaseRate: 0.00024, // 5 to 14 years (strictly below age 15 Gompertz start)
     adultGompertzCoeff: 0.000075,
     adultGompertzExp: 0.086,
     healthFactorMin: 0.56,
     healthFactorMax: 4.0,
     hungerMortalityMultiplier: 2.0,
-    techMortalityReductionCoeff: 0.38,
-    minTechMortalityFactor: 0.36,
+    techMortalityReductionCoeff: 0.42,
+    minTechMortalityFactor: 0.31,
     maxAnnualMortalityProb: 0.95,
     maternalBaseRisk: 0.004,
   },
@@ -157,7 +163,7 @@ export const SIMULATION_CONFIG = {
     unpartneredMultiplier: 0.15,
     twinsProbability: 0.015,
     parentReligionInheritanceProb: 0.9,
-    fertilityCalibrationMultiplier: 2.97,
+    fertilityCalibrationMultiplier: 3.4,
     minFertilityFactor: 0,
     maxFertilityFactor: 4.5,
   },

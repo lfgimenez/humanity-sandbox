@@ -476,6 +476,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
       partnerId: null,
       parentIds: [],
       childrenIds: [],
+      lastBirthYear: null,
       ancestorFounderIds: [raw.id],
       values,
       engagement,
@@ -538,10 +539,16 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
         // A is parent of B
         addUniqueId(personA.childrenIds, personB.id);
         addUniqueId(personB.parentIds, personA.id);
+        if (personA.sex === 'F') {
+          personA.lastBirthYear = Math.max(personA.lastBirthYear ?? -999, personB.birthYear);
+        }
       } else if (info.familyRole === 'child') {
         // A is child of B
         addUniqueId(personA.parentIds, personB.id);
         addUniqueId(personB.childrenIds, personA.id);
+        if (personB.sex === 'F') {
+          personB.lastBirthYear = Math.max(personB.lastBirthYear ?? -999, personA.birthYear);
+        }
       } else if (info.familyRole === 'spouse') {
         personA.maritalStatus = 'married';
         personA.partnerId = personB.id;
@@ -687,6 +694,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
     treasury: 0,
     medicalMortalityMultiplier: 1.0,
     recentInfantSurvival10y: 0.985,
+    recentInfantHistory10y: [],
     environmentHealth: SIMULATION_CONFIG.environment.initialHealth,
     soilFertility: 1.0,
     sectorProductivityA: {

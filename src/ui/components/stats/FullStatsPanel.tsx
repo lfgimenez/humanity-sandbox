@@ -127,7 +127,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             ? Math.round(m.meanAgeAtDeath * 10) / 10
             : null,
         tfr: Number(m.totalFertilityRate.toFixed(2)),
-        infantMortalityRate: Number(m.infantMortalityRate.toFixed(1)),
+        infantMortalityRate: Math.round(m.infantMortalityRate * 10) / 10,
         gdpPerCapita: Math.round(m.gdpPerCapita),
         priceIndex,
         incomeGini: Number(m.incomeGini.toFixed(3)),
@@ -328,7 +328,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard title="Mortalidade Infantil (por 1.000 nascidos)" heightClass={chartHeightClass}>
+            <ChartCard title="Mortalidade Infantil (média móvel 10a, ‰)" heightClass={chartHeightClass}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
                   <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
@@ -337,10 +337,10 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
                     labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 1)}‰`, 'Mortalidade infantil']}
+                    formatter={(v: number) => [`${formatNum(v, 1)}‰`, 'Mortalidade infantil (10a)']}
                   />
                   <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="infantMortalityRate" name="Mort. infantil (‰)" stroke="#f97316" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="infantMortalityRate" name="Mort. infantil (10a, ‰)" stroke="var(--color-amber-500, currentColor)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>

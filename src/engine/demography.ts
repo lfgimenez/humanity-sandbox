@@ -50,9 +50,87 @@ export function computeMedicalAgeWeight(age: number): number {
   return 0.2;
 }
 
+/**
+ * Computes public health care coverage & funding index in [0, 1.3] (shared by health & reproduction).
+ */
+export function computePublicHealthAccess(
+  livingCount: number,
+  city: CityState,
+  gov: GovernmentModule,
+  healthBudgetPerCapita: number,
+  costIdx: number
+): number {
+  if (livingCount <= 0) return 0;
+  const bedCoverage = clamp(city.healthBeds / (livingCount * 0.14), 0.25, 1.3);
+  const refHealthCost = 1400 * costIdx;
+  const healthRatio = Math.max(0, healthBudgetPerCapita) / Math.max(1, refHealthCost);
+  const healthFundingAccess = clamp(
+    (healthRatio / (0.55 + healthRatio)) * 1.15 * (0.4 + 0.6 * gov.stateCapacity),
+    0,
+    1
+  );
+  return healthFundingAccess * bedCoverage;
+}
+
+/**
+ * Computes an individual's effective healthcare access level in [0, 1.45].
+ */
+export function computeIndividualCareAccess(
+  person: Pick<Person, 'annualIncome' | 'wealth'>,
+  publicHealthAccess: number,
+  econMarket: number,
+  costIdx: number
+): number {
+  const privateAccess =
+    econMarket *
+    clamp((person.annualIncome + person.wealth * 0.05) / (18000 * costIdx), 0, 1) *
+    0.65;
+  return clamp(publicHealthAccess + privateAccess, 0, 1.45);
+}
+
+/**
+ * M-10 infant mortality q0 (age < 1):
+ * q0 = q0_ref * exp(a * hunger + b * (1 - careAccess) + c * homeless) * medicalFactor,
+ * bounded strictly to [3‰, 150‰].
+ */
+export function computeInfantDeathProbability(
+  hunger: number,
+  careAccess: number,
+  homeless: boolean | number,
+  city: CityState,
+  eventEffects?: EventAggregatedEffects
+): number {
+  const m = SIMULATION_CONFIG.mortality;
+  const h = clamp(hunger, 0, 1);
+  const access = clamp(careAccess, 0.15, 1.0);
+  const homelessFactor =
+    typeof homeless === 'boolean' ? (homeless ? 1 : 0) : clamp(homeless, 0, 1);
+  const techExcess = Math.max(0, city.technology - 1);
+  const techMortalityFactor = clamp(
+    1 / (1 + techExcess * m.techMortalityReductionCoeff),
+    m.minTechMortalityFactor,
+    1.0
+  );
+  const rawMedReduction = Math.max(0, 1 - city.medicalMortalityMultiplier * techMortalityFactor);
+  // Age weight at age < 1 is strictly 1.0; congenital/perinatal floor keeps modern frontier ~4.25‰ within [3‰, 150‰]
+  const medicalFactor = Math.max(0.25, 1 - rawMedReduction * access * computeMedicalAgeWeight(0));
+  const eventMult = eventEffects ? Math.max(0.5, eventEffects.mortalityMultiplier) : 1.0;
+  const raw =
+    m.infantBaseRate *
+    Math.exp(
+      m.infantHungerCoeff * h +
+        m.infantCareLackCoeff * (1 - access) +
+        m.infantHomelessCoeff * homelessFactor
+    ) *
+    medicalFactor *
+    eventMult;
+  return clamp(raw, m.infantMinRate, m.infantMaxRate);
+}
+
 export function baseMortalityRate(age: number): number {
   const m = SIMULATION_CONFIG.mortality;
-  if (age <= 1) return m.infantBaseRate;
+  if (age < 1) return m.infantBaseRate;
+  if (age <= 4) return m.toddlerBaseRate;
   if (age <= 14) return m.childBaseRate;
   return m.adultGompertzCoeff * Math.exp(m.adultGompertzExp * age);
 }
@@ -64,8 +142,12 @@ export function computeAnnualDeathProbability(
   city: CityState,
   eventEffects: EventAggregatedEffects,
   healthFragility: number,
-  careAccessRatio = 1.0
+  careAccessRatio = 1.0,
+  homeless = false
 ): number {
+  if (age < 1) {
+    return computeInfantDeathProbability(hunger, careAccessRatio, homeless, city, eventEffects);
+  }
   const m = SIMULATION_CONFIG.mortality;
   const base = baseMortalityRate(age);
   // Health enters as deviation from expected baseline at this age (single age channel, M-09)
@@ -348,15 +430,13 @@ export function runHealthStep(
   if (living.length === 0) return;
 
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
-  const bedCoverage = clamp(city.healthBeds / (living.length * 0.14), 0.25, 1.3);
-  const refHealthCost = 1400 * costIdx;
-  const healthRatio = Math.max(0, healthBudgetPerCapita) / Math.max(1, refHealthCost);
-  const healthFundingAccess = clamp(
-    (healthRatio / (0.55 + healthRatio)) * 1.15 * (0.4 + 0.6 * gov.stateCapacity),
-    0,
-    1
+  const publicHealthAccess = computePublicHealthAccess(
+    living.length,
+    city,
+    gov,
+    healthBudgetPerCapita,
+    costIdx
   );
-  const publicHealthAccess = healthFundingAccess * bedCoverage;
 
   const envBaseLinear =
     city.environmentHealth < 55 ? ((55 - city.environmentHealth) / 55) * 2.2 : 0;
@@ -387,9 +467,7 @@ export function runHealthStep(
     );
     p.stress = clamp(0.6 * p.stress + 0.4 * targetStress, 0, 100);
 
-    const privateAccess =
-      econ.market * clamp((p.annualIncome + p.wealth * 0.05) / (18000 * costIdx), 0, 1) * 0.65;
-    const careLevel = clamp(publicHealthAccess + privateAccess, 0, 1.45);
+    const careLevel = computeIndividualCareAccess(p, publicHealthAccess, econ.market, costIdx);
     const careBonus = (careLevel - hCfg.careAccessCenter) * hCfg.careAccessScale;
     const districtEnvPenalty = p.district === 'industrial' ? envPenaltyBase * 1.6 : envPenaltyBase;
 
@@ -429,7 +507,13 @@ export function runMortalityStep(
   city: CityState,
   eventEffects: EventAggregatedEffects,
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  careContext?: {
+    gov: GovernmentModule;
+    econMarket: number;
+    econId: EconomicPresetId;
+    healthBudgetPerCapita: number;
+  }
 ): { deaths: number; infantDeaths: number; newlyDeceased: DeceasedRecord[] } {
   const byId = new Map<number, Person>();
   for (const p of persons) {
@@ -441,10 +525,29 @@ export function runMortalityStep(
   let infantDeaths = 0;
   const newlyDeceased: DeceasedRecord[] = [];
   const careAccessRatio = clamp(city.healthBeds / Math.max(1, byId.size * 0.14), 0.15, 1.0);
+  const costIdx = careContext
+    ? computeLivingCostIndex(city.technology, city.priceIndex, careContext.econId)
+    : 1.0;
+  const publicHealthAccess = careContext
+    ? computePublicHealthAccess(
+        byId.size,
+        city,
+        careContext.gov,
+        careContext.healthBudgetPerCapita,
+        costIdx
+      )
+    : careAccessRatio;
 
   for (const p of persons) {
     if (!p.alive) continue;
     const age = year - p.birthYear;
+    const personCareAccess = careContext
+      ? clamp(
+          computeIndividualCareAccess(p, publicHealthAccess, careContext.econMarket, costIdx),
+          0.15,
+          1.0
+        )
+      : careAccessRatio;
     const prob = computeAnnualDeathProbability(
       age,
       p.health,
@@ -452,7 +555,8 @@ export function runMortalityStep(
       city,
       eventEffects,
       p.healthFragility,
-      careAccessRatio
+      personCareAccess,
+      p.homeless
     );
 
     if (prng.chance(prob)) {
@@ -483,7 +587,7 @@ export function runMortalityStep(
       handleMemberDeathInHousehold(year, p, households, persons, prng, byId, hhById);
 
       deaths += 1;
-      if (age <= 1) infantDeaths += 1;
+      if (age < 1) infantDeaths += 1;
       newlyDeceased.push({ person: p, partnerIdAtDeath });
 
       logs.push({
@@ -811,15 +915,15 @@ export function computeFertilityFactor(
   const costIdx = Math.max(0.5, options?.costIndex ?? 1.0);
   const realAvgIncome = Math.max(300, avgIncome / costIdx);
   const logRealInc = Math.log10(realAvgIncome);
-  const incomeEffect = 0.95 + 0.16 / (1 + Math.exp(4.2 * (logRealInc - 3.0)));
+  const incomeEffect = 0.93 + 0.21 / (1 + Math.exp(4.2 * (logRealInc - 3.0)));
 
   // 3) 10-year infant survival rate (higher child mortality raises insurance fertility)
   const infantSurvival10y = clamp(options?.infantSurvival10y ?? 0.985, 0.5, 1.0);
-  const infantSurvivalEffect = clamp(1 + 1.95 * Math.max(0, 0.99 - infantSurvival10y), 1.0, 1.42);
+  const infantSurvivalEffect = clamp(1 + 3.0 * Math.max(0, 0.985 - infantSurvival10y), 1.0, 1.55);
 
   // 4) Religiosity & confessional norm effect (bounded to prevent runaway divergence)
   const religionEffect =
-    (0.98 + 0.08 * woman.religiosity) * (1 + gov.religiousInfluence * 0.03);
+    (0.99 + 0.04 * woman.religiosity) * (1 + gov.religiousInfluence * 0.015);
 
   // 5) Non-thermostat physiological/deprivation constraints
   const foodEffect = Math.max(
@@ -856,7 +960,8 @@ export function runReproductionStep(
   nextPersonIdRef: { value: number },
   logs: SimulationEvent[],
   prng: SeededPRNG,
-  econId: EconomicPresetId = 'mixed_economy'
+  econOrId: EconomicPresetId | EconomicSystemModule = 'mixed_economy',
+  healthBudgetPerCapita = 0
 ): {
   births: number;
   infantDeaths: number;
@@ -867,6 +972,13 @@ export function runReproductionStep(
   const fCfg = SIMULATION_CONFIG.fertility;
   const living = persons.filter((p) => p.alive);
   const careAccessRatio = clamp(city.healthBeds / Math.max(1, living.length * 0.14), 0.15, 1.0);
+  const econId: EconomicPresetId = typeof econOrId === 'string' ? econOrId : econOrId.id;
+  const econMarket = typeof econOrId === 'string' ? 0.5 : econOrId.market;
+  const hasPublicContext = typeof econOrId !== 'string';
+  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, econId);
+  const publicHealthAccess = hasPublicContext
+    ? computePublicHealthAccess(living.length, city, gov, healthBudgetPerCapita, costIndex)
+    : careAccessRatio;
   const byId = new Map<number, Person>();
   for (const p of living) byId.set(p.id, p);
   const hhById = new Map<number, Household>(households.map((h) => [h.id, h]));
@@ -893,11 +1005,18 @@ export function runReproductionStep(
 
   const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
   const effectiveUnpartneredMult = fCfg.unpartneredMultiplier;
-  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, econId);
   const infantSurvival10y = city.recentInfantSurvival10y ?? 0.985;
 
   for (const woman of living) {
     if (woman.sex !== 'F') continue;
+    // Biological postpartum birth spacing via lastBirthYear (M-10)
+    if (
+      woman.lastBirthYear !== null &&
+      woman.lastBirthYear !== undefined &&
+      year - woman.lastBirthYear < 2
+    ) {
+      continue;
+    }
     const age = year - woman.birthYear;
     const baseRate = baseFertilityRateForAge(age);
     if (baseRate <= 0) continue;
@@ -907,44 +1026,18 @@ export function runReproductionStep(
       infantSurvival10y,
     });
     const partnerMult = woman.partnerId !== null ? 1.0 : effectiveUnpartneredMult;
-    const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult, 0, 0.65);
+    const pBirth = clamp(baseRate * factor * partnerMult * envFertilityMult, 0, 1);
 
     if (!prng.chance(pBirth)) continue;
 
-    const maternalRisk =
-      SIMULATION_CONFIG.mortality.maternalBaseRisk *
-      clamp(1 + (60 - woman.health) / 60, 0.3, 3.5) *
-      (1 + woman.hunger) *
-      city.medicalMortalityMultiplier;
-
-    if (prng.chance(maternalRisk)) {
-      const partnerIdAtDeath = woman.partnerId;
-      woman.alive = false;
-      woman.deathYear = year;
-      woman.deathCause = 'complicações no parto';
-      woman.employed = false;
-      woman.sector = 'none';
-      byId.delete(woman.id);
-      if (partnerIdAtDeath !== null) {
-        const partner = byId.get(partnerIdAtDeath);
-        if (partner) {
-          partner.partnerId = null;
-          partner.maritalStatus = 'widowed';
-        }
-        woman.partnerId = null;
-      }
-      handleMemberDeathInHousehold(year, woman, households, persons, prng, byId, hhById);
-      maternalDeaths += 1;
-      maternalDeceased.push({ person: woman, partnerIdAtDeath });
-      logs.push({
-        year,
-        type: 'death',
-        personId: woman.id,
-        district: woman.district,
-        descriptionPt: `${woman.name} faleceu no parto aos ${age} anos.`,
-      });
-      continue;
-    }
+    woman.lastBirthYear = year;
+    const motherCareAccess = hasPublicContext
+      ? clamp(
+          computeIndividualCareAccess(woman, publicHealthAccess, econMarket, costIndex),
+          0.15,
+          1.0
+        )
+      : careAccessRatio;
 
     const father = woman.partnerId !== null ? byId.get(woman.partnerId) ?? null : null;
     const numBabies = prng.chance(fCfg.twinsProbability) ? 2 : 1;
@@ -1065,6 +1158,7 @@ export function runReproductionStep(
         partnerId: null,
         parentIds: father ? [woman.id, father.id] : [woman.id],
         childrenIds: [],
+        lastBirthYear: null,
         ancestorFounderIds: [...founderSet],
         values: childValues,
         engagement: 0.2,
@@ -1105,14 +1199,11 @@ export function runReproductionStep(
 
       addNewbornToHousehold(woman, newborn, households, hhById);
 
-      const neonatalDeathProb = computeAnnualDeathProbability(
-        0,
-        newborn.health,
+      const neonatalDeathProb = computeInfantDeathProbability(
         newborn.hunger,
-        city,
-        { foodMultiplier: 1, mortalityMultiplier: 1, productionMultiplier: 1, unemploymentShock: 0, stressAdd: 0 },
-        newborn.healthFragility,
-        careAccessRatio
+        motherCareAccess,
+        woman.homeless,
+        city
       );
       if (prng.chance(neonatalDeathProb)) {
         newborn.alive = false;
@@ -1135,6 +1226,43 @@ export function runReproductionStep(
         relatedPersonId: woman.id,
         district: woman.district,
         descriptionPt: `Nasceu ${newborn.name}, filho(a) de ${woman.name}${father ? ` e ${father.name}` : ''}.`,
+      });
+    }
+
+    // Draw maternal mortality AFTER birth registration so maternal death never cancels childbirth (M-10)
+    const maternalHealthFactor = clamp(1 + (ageBaseCeiling(age) - woman.health) / 54, 0.3, 3.5);
+    const maternalMedFactor =
+      1 - Math.max(0, 1 - city.medicalMortalityMultiplier) * clamp(motherCareAccess, 0.15, 1.0);
+    const maternalRisk =
+      SIMULATION_CONFIG.mortality.maternalBaseRisk *
+      maternalHealthFactor *
+      (1 + woman.hunger) *
+      maternalMedFactor;
+    if (prng.chance(maternalRisk)) {
+      const partnerIdAtDeath = woman.partnerId;
+      woman.alive = false;
+      woman.deathYear = year;
+      woman.deathCause = 'complicações no parto';
+      woman.employed = false;
+      woman.sector = 'none';
+      byId.delete(woman.id);
+      if (partnerIdAtDeath !== null) {
+        const partner = byId.get(partnerIdAtDeath);
+        if (partner) {
+          partner.partnerId = null;
+          partner.maritalStatus = 'widowed';
+        }
+        woman.partnerId = null;
+      }
+      handleMemberDeathInHousehold(year, woman, households, persons, prng, byId, hhById);
+      maternalDeaths += 1;
+      maternalDeceased.push({ person: woman, partnerIdAtDeath });
+      logs.push({
+        year,
+        type: 'death',
+        personId: woman.id,
+        district: woman.district,
+        descriptionPt: `${woman.name} faleceu no parto aos ${age} anos.`,
       });
     }
   }
