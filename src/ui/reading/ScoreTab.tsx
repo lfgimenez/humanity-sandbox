@@ -1,5 +1,5 @@
 import React from 'react';
-import { SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
+import { SCORE_NAMES_PT, SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
 import type { ScenarioConfig, ScenarioScoreResult } from '../../engine/types';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Button } from '../primitives/Button';
@@ -15,8 +15,8 @@ interface ScoreTabProps {
 /** Nota explicada (D-04): definição, estado final, trajetória, descontos e seis pilares com peso. */
 export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, onOpenCompare }) => {
   const band = useSeedBand(scenario);
-  if (!score) {
-    return <p className="p-[18px] text-muted">Aperte Reproduzir para gerar a primeira nota.</p>;
+  if (!score || viewYear === 0) {
+    return <p className="p-[18px] text-muted">Aperte Reproduzir para gerar a primeira nota. A {SCORE_NAMES_PT.scenario.toLowerCase()} só existe depois de simular.</p>;
   }
   const weighted = score.pillars.reduce((s, p) => s + p.score * p.weight, 0);
   const discounts = Math.max(0, roundTo(weighted - score.overall, 2));

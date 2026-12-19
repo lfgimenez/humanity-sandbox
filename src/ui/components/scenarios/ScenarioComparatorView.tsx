@@ -507,8 +507,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       const b = sideB.metrics[i];
       rows.push({
         year: i,
-        scoreA: a ? computeSnapshotScore(a).overall : null,
-        scoreB: b ? computeSnapshotScore(b).overall : null,
+        // S-05: a nota do ano pontua o crescimento desde o Ano 0 da própria execução.
+        scoreA: a ? computeSnapshotScore(a, undefined, { reference: sideA.metrics[0] }).overall : null,
+        scoreB: b ? computeSnapshotScore(b, undefined, { reference: sideB.metrics[0] }).overall : null,
         popA: a?.population ?? null,
         popB: b?.population ?? null,
         gdpA: a ? Math.round(a.gdpPerCapita) : null,
@@ -530,8 +531,14 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
 
   const mA = sideA.metrics[syncYear] ?? sideA.metrics[sideA.metrics.length - 1] ?? null;
   const mB = sideB.metrics[syncYear] ?? sideB.metrics[sideB.metrics.length - 1] ?? null;
-  const snapScoreA = useMemo(() => (mA ? computeSnapshotScore(mA) : null), [mA]);
-  const snapScoreB = useMemo(() => (mB ? computeSnapshotScore(mB) : null), [mB]);
+  const snapScoreA = useMemo(
+    () => (mA ? computeSnapshotScore(mA, undefined, { reference: sideA.metrics[0] }) : null),
+    [mA, sideA.metrics]
+  );
+  const snapScoreB = useMemo(
+    () => (mB ? computeSnapshotScore(mB, undefined, { reference: sideB.metrics[0] }) : null),
+    [mB, sideB.metrics]
+  );
   const fullScoreA = useMemo(
     () => (sideA.metrics.length > 0 ? computeScenarioScore(sideA.metrics, sideA.events) : null),
     [sideA.metrics, sideA.events]
@@ -737,7 +744,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         />
         {fullScoreA && fullScoreB && (
           <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[13px] tabular-nums">
-            <span className="font-semibold text-accent">Score Geral:</span>
+            <span className="font-semibold text-accent">Nota do cenário:</span>
             <span className="font-bold" style={{ color: colorA }}>
               A {formatNum(fullScoreA.overall, 2)}
             </span>

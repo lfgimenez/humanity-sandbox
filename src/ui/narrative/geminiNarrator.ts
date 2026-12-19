@@ -338,7 +338,7 @@ export function generateComparatorNarrative(
   const systemInstruction = [
     STRICT_GROUNDING_RULE,
     'Você é um cientista político e economista comparando dois cenários lado a lado no Sandbox da Humanidade.',
-    'Escreva exatamente de 5 a 8 frases objetivas analisando o Score Geral (0–10), os pilares com maior diferença, trade-offs entre PIB/crescimento, desigualdade (Gini), bem-estar/saúde, meio ambiente e estabilidade institucional.',
+    'Escreva exatamente de 5 a 8 frases objetivas analisando a nota do cenário (0–10), os pilares com maior diferença, trade-offs entre PIB/crescimento, desigualdade (Gini), bem-estar/saúde, meio ambiente e estabilidade institucional.',
   ].join(' ');
 
   const compactPayload = {
@@ -392,7 +392,7 @@ export function generateMonteCarloNarrative(
   const systemInstruction = [
     STRICT_GROUNDING_RULE,
     'Você é um estatístico e analista de sistemas sociais interpretando uma simulação Monte Carlo multi-sementes do Sandbox da Humanidade.',
-    'Escreva exatamente de 5 a 8 frases objetivas analisando a média, mediana (p50), dispersão (p10–p90 e desvio padrão) do Score Geral (0–10), taxa de sobrevivência e estabilidade institucional, pilares mais fortes/fracos e incerteza das principais métricas.',
+    'Escreva exatamente de 5 a 8 frases objetivas analisando a média, mediana (p50), dispersão (p10–p90 e desvio padrão) da nota do cenário (0–10), taxa de sobrevivência e estabilidade institucional, pilares mais fortes/fracos e incerteza das principais métricas.',
   ].join(' ');
 
   const compactPayload = {

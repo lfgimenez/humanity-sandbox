@@ -14,8 +14,8 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
   - `factExtractor.ts`: extração estrita de fatos do snapshot atual/anterior, eventos e métricas.
   - `templateNarrator.ts`: gerador determinístico local de diários (1ª pessoa, 2–3 frases), biografias póstumas (3–5 frases) e síntese do cenário (5–8 frases).
   - `geminiNarrator.ts`: cliente opcional `@google/genai` (dynamic import, `store: false`) com fallback automático para templates.
-  - `reportBuilder.ts`: agregador completo `Ano 0 → Ano N`, pilares do Score Composto e exportador Markdown (`.md`).
-  - `advancedReports.ts`: geração dos relatórios estendidos de **Comparador** e **Monte Carlo** (incluindo distribuição de regimes finais `finalRegimes`, distinção entre *Score Composto* e *Score Anual p50*, e `DP` formatado em moeda para PIB per capita).
+  - `reportBuilder.ts`: agregador completo `Ano 0 → Ano N`, pilares da Nota do cenário e exportador Markdown (`.md`).
+  - `advancedReports.ts`: geração dos relatórios estendidos de **Comparador** e **Monte Carlo** (incluindo distribuição de regimes finais `finalRegimes`, distinção entre *Nota do cenário* e *Nota do ano p50*, e `DP` formatado em moeda para PIB per capita).
 - `components/`:
   - Palco Visual (`views/`): `CivilizationStage.tsx` (alternância entre **Diorama Vivo** em `IsometricDioramaView.tsx`, **Núcleos & Fluxos** em `LivingHubsView.tsx`, **Rio do Tempo** em `CivilizationRiverView.tsx` e **Mapa 2D** em `CityMapCanvas.tsx`), apoiado por `viewDataHelpers.ts`.
   - Controles principais: `TopBar.tsx`, `CityMapCanvas.tsx` (offscreen static layer + rAF + Pointer Events/pinça), `TimeControlBar.tsx`, `AssumptionsModal.tsx`.

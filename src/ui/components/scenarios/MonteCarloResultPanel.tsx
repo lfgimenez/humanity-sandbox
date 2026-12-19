@@ -30,7 +30,7 @@ export const MonteCarloResultPanel: React.FC<{ result: MonteCarloResult }> = ({ 
             {finalScore && (
               <div className="rounded-xl border border-accent/35 bg-gradient-to-br from-accent/10 to-accent/10 p-3 tabular-nums">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-                  Score Composto (0–10)
+                  Nota do cenário (0–10)
                 </div>
                 <div className="mt-1 text-base font-bold text-ink">
                   Média: {formatNum(result.summary.overallScore.mean, 2)}/10
@@ -87,7 +87,7 @@ export const MonteCarloResultPanel: React.FC<{ result: MonteCarloResult }> = ({ 
 
           {/* Band Charts */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <BandChart title="Score Anual por Ano (0–10)" points={result.series.overallScore} mainColor={mainColor} medianColor={medianColor} domain={[0, 10]} />
+            <BandChart title="Nota do ano, ano a ano (0–10)" points={result.series.overallScore} mainColor={mainColor} medianColor={medianColor} domain={[0, 10]} />
             <BandChart title="População (Média + p10–p90)" points={result.series.population} mainColor={mainColor} medianColor={medianColor} />
             <BandChart title="PIB per capita (US$)" points={result.series.gdpPerCapita} mainColor={mainColor} medianColor={medianColor} />
             <BandChart title="Gini de Renda" points={result.series.incomeGini} mainColor={mainColor} medianColor={medianColor} domain={[0, 1]} />

@@ -144,7 +144,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {tab === 'report' && (
             <>
-              {/* Score Geral A vs B Banner */}
+              {/* Nota do cenário A vs B Banner */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-raised p-4 md:grid-cols-3">
                 <div className="rounded-lg border border-border bg-surface p-3">
                   <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: colorA }}>
@@ -295,7 +295,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
               {/* 6 Pillars Comparison */}
               <div className="rounded-xl border border-border bg-surface p-3.5">
                 <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Decomposição do Score por Pilares (0–10)
+                  Decomposição da Nota do cenário por pilares (0–10)
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {report.pillarComparisons.map((p) => (

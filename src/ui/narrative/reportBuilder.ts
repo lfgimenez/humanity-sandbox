@@ -583,7 +583,7 @@ export function buildScenarioFullReport(params: {
       gini: formatNum(m.incomeGini, 2),
       happiness: formatNum(m.avgHappiness, 1),
       envHealth: `${formatNum(m.environmentHealth, 1)}%`,
-      annualScore: formatNum(computeSnapshotScore(m).overall, 2),
+      annualScore: formatNum(computeSnapshotScore(m, undefined, { reference: metrics[0] }).overall, 2),
     };
   });
 
@@ -661,13 +661,13 @@ export function formatReportAsMarkdown(
   );
   lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
   lines.push(
-    `- **Score Geral (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
+    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
   );
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Decomposição do Score Geral por Pilares');
+  lines.push('## Decomposição da Nota do cenário por pilares');
   lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
   lines.push('|---|---:|---:|---|');
   for (const p of report.score.pillars) {
@@ -701,7 +701,7 @@ export function formatReportAsMarkdown(
 
   if (report.trajectoryCheckpoints.length > 0) {
     lines.push('## Marcos Temporais da Trajetória');
-    lines.push('| Ano | População | PIB/hab | Gini | Felicidade | Saúde Ambiental | Score Anual |');
+    lines.push('| Ano | População | PIB/hab | Gini | Felicidade | Saúde Ambiental | Nota do ano |');
     lines.push('|---:|---:|---:|---:|---:|---:|---:|');
     for (const cp of report.trajectoryCheckpoints) {
       lines.push(

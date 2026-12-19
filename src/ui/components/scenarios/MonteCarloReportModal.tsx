@@ -141,11 +141,11 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {tab === 'report' && (
             <>
-              {/* Score Geral Probabilístico Banner */}
+              {/* Nota do cenário probabilística Banner */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-raised p-4 md:grid-cols-4">
                 <div className="rounded-lg border border-accent/30 bg-accent/10 p-3 md:col-span-2">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-accent">
-                    Score Geral Composto (0–10)
+                    Nota do cenário (0–10)
                   </div>
                   <div className="mt-1 flex items-baseline gap-2 tabular-nums">
                     <span className="text-3xl font-extrabold text-ink">
@@ -287,7 +287,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
               {/* 6 Pillars Probabilistic Breakdown */}
               <div className="rounded-xl border border-border bg-surface p-3.5">
                 <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Score por Pilares (Média e Intervalo p10–p90)
+                  Nota do cenário por pilares (Média e Intervalo p10–p90)
                 </h4>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {report.pillars.map((p) => (
@@ -350,7 +350,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     Distribuição Completa no Ano {report.years} ({report.runs} sementes)
                   </h4>
                   <p className="mt-0.5 text-[13px] text-muted">
-                    O Score Composto pondera o estado final, a trajetória histórica e penalidades por rupturas de regime.
+                    A Nota do cenário pondera o estado final, a trajetória histórica e penalidades por rupturas de regime.
                   </p>
                 </div>
                 <div className="overflow-x-auto">
@@ -390,10 +390,10 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 <div className="rounded-xl border border-border bg-surface p-3.5">
                   <div className="mb-2">
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Marcos Temporais — Score Anual (Mediana p50)
+                      Marcos Temporais — Nota do ano (Mediana p50)
                     </h4>
                     <p className="mt-0.5 text-[13px] text-muted">
-                      Exibe o Score Anual instantâneo de cada marco temporal (sem média acumulada de trajetória nem penalidade global).
+                      Exibe a Nota do ano de cada marco temporal (sem média acumulada de trajetória nem penalidade global).
                     </p>
                   </div>
                   <div className="overflow-x-auto">
@@ -405,7 +405,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                           <th className="py-1.5 text-right font-medium">PIB/cap (p50)</th>
                           <th className="py-1.5 text-right font-medium">Gini (p50)</th>
                           <th className="py-1.5 text-right font-medium">Felic. (p50)</th>
-                          <th className="py-1.5 text-right font-medium">Score Anual (p50)</th>
+                          <th className="py-1.5 text-right font-medium">Nota do ano (p50)</th>
                           <th className="py-1.5 text-right font-medium">Faixa Anual p10–p90</th>
                         </tr>
                       </thead>

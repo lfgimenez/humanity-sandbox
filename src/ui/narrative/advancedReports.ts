@@ -166,7 +166,7 @@ export function buildComparatorReport(params: {
 
   const winnerLabelPt =
     Math.abs(scoreDelta) < 0.05
-      ? 'Empate técnico no Score Geral'
+      ? 'Empate técnico na nota do cenário'
       : scoreDelta > 0
         ? `Cenário B lidera (+${formatNum(scoreDelta, 2)} pts)`
         : `Cenário A lidera (+${formatNum(Math.abs(scoreDelta), 2)} pts)`;
@@ -186,12 +186,17 @@ export function buildComparatorReport(params: {
     };
   });
 
+  // S-05: cada lado pontua o crescimento desde o próprio Ano 0.
+  const sideAMetrics = new Set(metricsA);
+  const yearScore = (m: YearMetrics) =>
+    computeSnapshotScore(m, undefined, { reference: sideAMetrics.has(m) ? metricsA[0] : metricsB[0] }).overall;
+
   const metricComparisons: ComparatorMetricRow[] = [
     makeCompRow(
-      'Score Anual (0–10)',
+      'Nota do ano (0–10)',
       metricsA,
       metricsB,
-      (m) => computeSnapshotScore(m).overall,
+      yearScore,
       (v) => formatNum(v, 2),
       { higherIsBetter: 'positive', decimalsForDelta: 2 }
     ),
@@ -344,9 +349,9 @@ export function generateTemplateComparatorSummary(report: ComparatorFullReport):
   const topGap = sortedByGap[0];
 
   const winnerPhrase = report.winnerLabelPt.startsWith('Empate')
-    ? 'empate técnico no Score Geral'
+    ? 'empate técnico na nota do cenário'
     : report.winnerLabelPt;
-  const s1 = `Na comparação sob semente ${report.seed}, o Cenário A ("${sideA.label}", até o Ano ${sideA.finalYear}) obteve Score Geral ${formatNum(sideA.score.overall, 2)}/10 (${sideA.score.gradeLabelPt}), enquanto o Cenário B ("${sideB.label}", até o Ano ${sideB.finalYear}) atingiu ${formatNum(sideB.score.overall, 2)}/10 (${sideB.score.gradeLabelPt}), resultando em ${winnerPhrase}.`;
+  const s1 = `Na comparação sob semente ${report.seed}, o Cenário A ("${sideA.label}", até o Ano ${sideA.finalYear}) obteve nota do cenário ${formatNum(sideA.score.overall, 2)}/10 (${sideA.score.gradeLabelPt}), enquanto o Cenário B ("${sideB.label}", até o Ano ${sideB.finalYear}) atingiu ${formatNum(sideB.score.overall, 2)}/10 (${sideB.score.gradeLabelPt}), resultando em ${winnerPhrase}.`;
   const s2 = topGap
     ? `A maior divergência estrutural ocorreu no pilar "${topGap.labelPt}" (peso ${topGap.weightPct}%), no qual A marcou ${formatNum(topGap.scoreA, 2)} contra ${formatNum(topGap.scoreB, 2)} em B (diferença de ${topGap.delta >= 0 ? '+' : '−'}${formatNum(Math.abs(topGap.delta), 2)} ponto${Math.abs(topGap.delta) >= 2 ? 's' : ''}).`
     : '';
@@ -375,16 +380,16 @@ export function formatComparatorReportAsMarkdown(
   lines.push(`# Relatório Comparativo — ${sideA.label} vs ${sideB.label}`);
   lines.push(`- **Semente compartilhada:** ${report.seed} · **Resultado:** ${report.winnerLabelPt}`);
   lines.push(
-    `- **Cenário A (Ano ${sideA.finalYear}):** ${sideA.governmentPt} · ${sideA.economyPt} · ${sideA.environmentPt} · Score **${formatNum(sideA.score.overall, 2)}/10** (${sideA.score.gradeLabelPt})`
+    `- **Cenário A (Ano ${sideA.finalYear}):** ${sideA.governmentPt} · ${sideA.economyPt} · ${sideA.environmentPt} · Nota do cenário **${formatNum(sideA.score.overall, 2)}/10** (${sideA.score.gradeLabelPt})`
   );
   lines.push(
-    `- **Cenário B (Ano ${sideB.finalYear}):** ${sideB.governmentPt} · ${sideB.economyPt} · ${sideB.environmentPt} · Score **${formatNum(sideB.score.overall, 2)}/10** (${sideB.score.gradeLabelPt})`
+    `- **Cenário B (Ano ${sideB.finalYear}):** ${sideB.governmentPt} · ${sideB.economyPt} · ${sideB.environmentPt} · Nota do cenário **${formatNum(sideB.score.overall, 2)}/10** (${sideB.score.gradeLabelPt})`
   );
   lines.push('');
   lines.push('## Síntese Analítica');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Score Geral por Pilar (0–10)');
+  lines.push('## Nota do cenário por pilar (0–10)');
   lines.push('| Pilar | Peso | Cenário A | Cenário B | Δ (B − A) |');
   lines.push('|---|---:|---:|---:|---:|');
   for (const p of report.pillarComparisons) {
@@ -504,7 +509,7 @@ export function buildMonteCarloReport(
   });
 
   const distributionRows: MonteCarloDistRow[] = [
-    makeDistRow('Score Composto (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
+    makeDistRow('Nota do cenário (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
     makeDistRow('População (hab)', fs.population, (v) => `${Math.round(v)}`, 1),
     makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsd(v), 0, (v) => formatUsd(v)),
     makeDistRow('Gini de Renda', fs.incomeGini, (v) => formatNum(v, 3), 3),
@@ -581,7 +586,7 @@ export function generateTemplateMonteCarloSummary(report: MonteCarloFullReport):
   const gdpRow = findRow('PIB per capita');
   const giniRow = findRow('Gini de Renda');
 
-  const s1 = `Nas ${report.runs} simulações independentes de Monte Carlo ao longo de ${report.years} anos para "${report.scenarioNamePt}" (${report.environmentNamePt}), o Score Geral Composto alcançou média de ${formatNum(sc.mean, 2)}/10 (${report.gradeLabelPt}), mediana de ${formatNum(sc.p50, 2)} e faixa p10–p90 entre ${formatNum(sc.p10, 2)} e ${formatNum(sc.p90, 2)} (desvio padrão de ${formatNum(sc.stdDev, 2)}).`;
+  const s1 = `Nas ${report.runs} simulações independentes de Monte Carlo ao longo de ${report.years} anos para "${report.scenarioNamePt}" (${report.environmentNamePt}), a nota do cenário alcançou média de ${formatNum(sc.mean, 2)}/10 (${report.gradeLabelPt}), mediana de ${formatNum(sc.p50, 2)} e faixa p10–p90 entre ${formatNum(sc.p10, 2)} e ${formatNum(sc.p90, 2)} (desvio padrão de ${formatNum(sc.stdDev, 2)}).`;
   const s2 = `A taxa de sobrevivência civilizatória até o Ano ${report.years} foi de ${formatNum(report.survivalPct, 1)}%, enquanto ${formatNum(report.regimeStabilityPct, 1)}% das execuções atravessaram todo o horizonte sem rupturas institucionais (média de ${formatNum(report.avgRegimeChanges, 2)} ${pluralPt(report.avgRegimeChanges, 'mudança de regime', 'mudanças de regime')} e ${formatNum(report.avgGlobalEvents, 1)} eventos globais por semente).`;
   const sRegimes =
     report.finalRegimes.length > 1
@@ -614,7 +619,7 @@ export function formatMonteCarloReportAsMarkdown(
     `- **Configuração Base:** ${report.governmentPt} · ${report.economyPt} · ${report.religiousPolicyPt}`
   );
   lines.push(
-    `- **Score Geral (0–10):** Média **${formatNum(report.overallScore.mean, 2)}** (${report.gradeLabelPt}) · Mediana ${formatNum(report.overallScore.p50, 2)} · p10–p90 [${formatNum(report.overallScore.p10, 2)} – ${formatNum(report.overallScore.p90, 2)}] · DP ${formatNum(report.overallScore.stdDev, 2)}`
+    `- **Nota do cenário (0–10):** Média **${formatNum(report.overallScore.mean, 2)}** (${report.gradeLabelPt}) · Mediana ${formatNum(report.overallScore.p50, 2)} · p10–p90 [${formatNum(report.overallScore.p10, 2)} – ${formatNum(report.overallScore.p90, 2)}] · DP ${formatNum(report.overallScore.stdDev, 2)}`
   );
   lines.push(
     `- **Robustez:** Sobrevivência ${formatNum(report.survivalPct, 1)}% · Estabilidade de Regime ${formatNum(report.regimeStabilityPct, 1)}% · Média de ${formatNum(report.avgGlobalEvents, 1)} eventos globais`
@@ -623,7 +628,7 @@ export function formatMonteCarloReportAsMarkdown(
   lines.push('## Síntese Estatística');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Score por Pilar (Média e Faixa p10–p90)');
+  lines.push('## Nota do cenário por pilar (Média e Faixa p10–p90)');
   lines.push('| Pilar | Peso | Média | p10 | p90 |');
   lines.push('|---|---:|---:|---:|---:|');
   for (const p of report.pillars) {
@@ -634,7 +639,7 @@ export function formatMonteCarloReportAsMarkdown(
   lines.push('');
   lines.push(`## Distribuição no Ano ${report.years}`);
   lines.push(
-    `_Nota: **Score Composto (0–10)** considera o estado final, a trajetória média e penalidades por rupturas de regime (\`computeScenarioScore\`); os Marcos Temporais abaixo reportam o **Score Anual (p50)** (\`computeSnapshotScore\`)._`
+    `_Nota: **Nota do cenário (0–10)** considera o estado final, a trajetória média e penalidades por rupturas de regime (\`computeScenarioScore\`); os Marcos Temporais abaixo reportam a **Nota do ano (p50)** (\`computeSnapshotScore\`)._`
   );
   lines.push('| Indicador | Mín | p10 | p50 (Mediana) | Média | p90 | Máx | DP |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
@@ -656,8 +661,8 @@ export function formatMonteCarloReportAsMarkdown(
     lines.push('');
   }
   if (report.milestones.length > 0) {
-    lines.push('## Marcos Temporais — Score Anual (Mediana p50)');
-    lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Score Anual (p50) | Faixa Anual p10–p90 |');
+    lines.push('## Marcos Temporais — Nota do ano (Mediana p50)');
+    lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Nota do ano (p50) | Faixa Anual p10–p90 |');
     lines.push('|---:|---:|---:|---:|---:|---:|---:|');
     for (const m of report.milestones) {
       lines.push(

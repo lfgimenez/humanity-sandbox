@@ -148,7 +148,7 @@ const IndicatorStripImpl: React.FC<IndicatorStripProps> = ({
       {stats.map(({ key, wide, basis, ...p }) => (
         <Stat key={key} {...p} className={`${wide ? 'hidden 2xl:flex' : 'flex'} flex-none ${basis ?? 'basis-[140px]'} md:basis-auto`} />
       ))}
-      <ScoreBadge overall={score.overall} viewYear={viewYear} pillars={score.pillars} onOpen={onOpenScore} />
+      <ScoreBadge overall={viewYear > 0 ? score.overall : null} viewYear={viewYear} pillars={score.pillars} onOpen={onOpenScore} />
     </section>
   );
 };

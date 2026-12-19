@@ -1,5 +1,5 @@
 import React from 'react';
-import { gradeLabelForScore } from '../../engine/scoring';
+import { gradeLabelForScore, SCORE_NAMES_PT, SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
 import { Popover } from '../primitives/Popover';
 import { formatNum } from '../utils/format';
 
@@ -11,7 +11,8 @@ export interface ScoreBadgePillar {
 }
 
 export interface ScoreBadgeProps {
-  overall: number;
+  /** Nulo no Ano 0: a nota só aparece depois da primeira simulação. */
+  overall: number | null;
   viewYear: number;
   pillars: ScoreBadgePillar[];
   /** Quando existe, o clique abre a aba Nota. Sem ele, abre o resumo dos pilares aqui mesmo. */
@@ -20,8 +21,8 @@ export interface ScoreBadgeProps {
 
 /** Nota do cenário: número grande, conceito por extenso e a ressalva de que é uma história só. */
 export const ScoreBadge: React.FC<ScoreBadgeProps> = ({ overall, viewYear, pillars, onOpen }) => {
-  const grade = gradeLabelForScore(overall);
-  const bad = overall < 4.5;
+  const grade = overall === null ? '' : gradeLabelForScore(overall);
+  const bad = overall !== null && overall < 4.5;
 
   const body = (tp?: Record<string, unknown>) => (
     <button
@@ -31,14 +32,25 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({ overall, viewYear, pilla
       title="Ver como a nota é calculada"
       className="flex h-full w-full min-w-0 flex-col gap-1 bg-raised px-4 py-3 text-left transition hover:brightness-95"
     >
-      <span className="label truncate text-muted">Nota do cenário · {viewYear} anos</span>
-      <span className="flex items-baseline gap-2">
-        <span className={`num text-[26px] font-medium leading-8 ${bad ? 'text-bad' : 'text-accent'}`}>
-          {formatNum(overall, 1)}
-        </span>
-        <span className="text-[13px] font-semibold text-ink">{grade}</span>
-      </span>
-      <span className="text-[12px] text-muted">Uma história possível</span>
+      <span className="label truncate text-muted">{SCORE_NAMES_PT.scenario} · {viewYear} anos</span>
+      {overall === null ? (
+        <>
+          <span className="num text-[26px] font-medium leading-8 text-muted">—</span>
+          <span className="text-[12px] text-muted">Aparece depois da primeira simulação</span>
+        </>
+      ) : (
+        <>
+          <span className="flex items-baseline gap-2">
+            <span className={`num text-[26px] font-medium leading-8 ${bad ? 'text-bad' : 'text-accent'}`}>
+              {formatNum(overall, 1)}
+            </span>
+            <span className="text-[13px] font-semibold text-ink">{grade}</span>
+          </span>
+          <span className="text-[12px] text-muted">
+            {SINGLE_SEED_NOTE_PT.charAt(0).toUpperCase() + SINGLE_SEED_NOTE_PT.slice(1)}
+          </span>
+        </>
+      )}
     </button>
   );
 

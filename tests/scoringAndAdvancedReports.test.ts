@@ -127,7 +127,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     expect(report).not.toBeNull();
     expect(report!.pillarComparisons).toHaveLength(6);
     expect(report!.metricComparisons.length).toBeGreaterThanOrEqual(8);
-    expect(report!.metricComparisons.some((r) => r.label === 'Score Anual (0–10)')).toBe(true);
+    expect(report!.metricComparisons.some((r) => r.label === 'Nota do ano (0–10)')).toBe(true);
     const gdpPerCapRow = report!.metricComparisons.find((r) => r.label === 'PIB per capita');
     expect(gdpPerCapRow).toBeDefined();
     expect(gdpPerCapRow!.deltaText).toMatch(/^([+−-]?US\$)/);
@@ -140,7 +140,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     const md = formatComparatorReportAsMarkdown(report!, templateText);
     expect(md).toContain('# Relatório Comparativo —');
     expect(md).toContain('## Síntese Analítica');
-    expect(md).toContain('## Score Geral por Pilar (0–10)');
+    expect(md).toContain('## Nota do cenário por pilar (0–10)');
     expect(md).toContain('## Estatísticas Comparativas');
 
     const mockResult = await generateComparatorNarrative(report!, {
@@ -194,7 +194,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     expect(mcReport.distributionRows.length).toBeGreaterThanOrEqual(8);
     expect(mcReport.finalRegimes).toEqual(mc.summary.finalRegimes);
 
-    const scoreDistRow = mcReport.distributionRows.find((r) => r.label.includes('Score Composto'));
+    const scoreDistRow = mcReport.distributionRows.find((r) => r.label.includes('Nota do cenário'));
     expect(scoreDistRow).toBeDefined();
 
     const gdpDistRow = mcReport.distributionRows.find((r) => r.label === 'PIB per capita');
@@ -207,11 +207,11 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
 
     const md = formatMonteCarloReportAsMarkdown(mcReport, templateText);
     expect(md).toContain('# Relatório Estatístico Monte Carlo');
-    expect(md).toContain('## Score por Pilar');
+    expect(md).toContain('## Nota do cenário por pilar');
     expect(md).toContain('## Distribuição no Ano 20');
     expect(md).toContain('## Distribuição de Regimes Finais (Ano 20)');
-    expect(md).toContain('Score Composto (0–10)');
-    expect(md).toContain('Score Anual (p50)');
+    expect(md).toContain('Nota do cenário (0–10)');
+    expect(md).toContain('Nota do ano (p50)');
 
     const mockResult = await generateMonteCarloNarrative(mcReport, {
       apiKey: 'fake-key',

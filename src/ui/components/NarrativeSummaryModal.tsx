@@ -267,7 +267,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-wider text-accent">
-                      Score Geral do Cenário (0,00 – 10,00)
+                      Nota do cenário (0,00 – 10,00)
                     </div>
                     <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
                       <span className="text-2xl font-extrabold text-ink">
@@ -716,7 +716,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                           <th className="py-1 text-right font-medium">Gini</th>
                           <th className="py-1 text-right font-medium">Felicidade</th>
                           <th className="py-1 text-right font-medium">Saúde Amb.</th>
-                          <th className="py-1 text-right font-medium">Score Anual</th>
+                          <th className="py-1 text-right font-medium">Nota do ano</th>
                         </tr>
                       </thead>
                       <tbody>
