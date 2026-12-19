@@ -318,7 +318,7 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
 
       {showFooter && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface px-3.5 py-2 text-[13px]">
-          <span className="hidden text-muted sm:inline">{FOOTER_HINTS[view]}</span>
+          <span className="hidden text-muted xl:inline">{FOOTER_HINTS[view]}</span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="label">{MAP_COLOR_MODE_LABELS[colorMode]}</span>
             {legendItems.map((item) => (

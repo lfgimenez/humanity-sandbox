@@ -270,7 +270,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </Section>
 
           <Section id="setup-adjust" step={2} title="Ajuste o que quiser">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 md:max-xl:grid-cols-1">
               <Field label="Governo">
                 <Select
                   className="w-full min-w-0"
@@ -352,7 +352,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </Button>
             {moreOpen && (
               <div className="mt-2 space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 md:max-xl:grid-cols-1">
                   <Field label="Religião oficial">
                     <Select
                       className="w-full min-w-0"
