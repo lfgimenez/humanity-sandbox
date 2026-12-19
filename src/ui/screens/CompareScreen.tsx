@@ -16,11 +16,14 @@ const ScenarioComparatorView = lazy(() =>
 const RankingScreen = lazy(() =>
   import('./compare/RankingScreen').then((m) => ({ default: m.RankingScreen }))
 );
+const ValidationScreen = lazy(() =>
+  import('./compare/ValidationScreen').then((m) => ({ default: m.ValidationScreen }))
+);
 const SensitivityScreen = lazy(() =>
   import('./compare/SensitivityScreen').then((m) => ({ default: m.SensitivityScreen }))
 );
 
-type CompareTab = 'ranking' | 'pair' | 'sensitivity';
+type CompareTab = 'ranking' | 'pair' | 'sensitivity' | 'validation';
 
 interface CompareScreenProps {
   currentScenario: ScenarioConfig;
@@ -64,7 +67,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   const pendingRequest =
     seedRunRequest && seedRunRequest.id > handledRequestRef.current ? seedRunRequest : null;
   const [tab, setTab] = useState<CompareTab>('ranking');
-  const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false, sensitivity: false });
+  const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false, sensitivity: false, validation: false });
   const activeTab = tab;
 
   React.useEffect(() => {
@@ -98,6 +101,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
             { id: 'ranking', label: 'Ranking por sementes' },
             { id: 'pair', label: 'Dois cenários lado a lado' },
             { id: 'sensitivity', label: 'Sensibilidade' },
+            { id: 'validation', label: 'Validação' },
           ]}
           className="max-w-2xl border-b-0"
         />
@@ -125,6 +129,13 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
               {visited.sensitivity && (
                 <SensitivityScreen currentScenario={currentScenario} runMonteCarlo={onRunMonteCarlo} />
               )}
+            </Suspense>
+          </ErrorBoundary>
+        </TabPanel>
+        <TabPanel idBase="compare" id="validation" active={activeTab === 'validation'} className="flex min-h-0 flex-1 flex-col">
+          <ErrorBoundary regionLabel="modo validação">
+            <Suspense fallback={<Fallback label="Carregando o modo validação..." />}>
+              {visited.validation && <ValidationScreen />}
             </Suspense>
           </ErrorBoundary>
         </TabPanel>
