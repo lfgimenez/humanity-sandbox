@@ -58,17 +58,22 @@ interface CivilizationStageProps {
   opinionLeaders?: OpinionLeaderSummary[];
   governmentNamePt?: string;
   compact?: boolean;
+  /** Esconde a barra de visões: quem usa o palco duas vezes mostra um seletor só (D-09). */
+  hideBar?: boolean;
+  /** Vista da cidade controlada de fora. Sem isso, o palco guarda a sua. */
+  cityMode?: CityViewMode;
+  onChangeCityMode?: (mode: CityViewMode) => void;
   onOpenSummary?: () => void;
 }
 
-const VIEW_TABS: Array<{ id: StageViewMode; label: string; hint: string }> = [
+export const VIEW_TABS: Array<{ id: StageViewMode; label: string; hint: string }> = [
   { id: 'city', label: 'Cidade', hint: 'Cada ponto é um habitante' },
   { id: 'hubs', label: 'Fluxos', hint: 'Quem migra para onde' },
   { id: 'river', label: 'Séculos', hint: 'Como a sociedade mudou' },
   { id: 'charts', label: 'Gráficos', hint: 'Os números ano a ano' },
 ];
 
-const CITY_MODES: Array<{ id: CityViewMode; label: string; hint: string }> = [
+export const CITY_MODES: Array<{ id: CityViewMode; label: string; hint: string }> = [
   { id: 'districts', label: 'Distritos', hint: 'Cada ponto é um habitante' },
   { id: 'diorama', label: 'Vista 3D', hint: 'Veja a cidade crescer' },
   { id: 'map', label: 'Mapa', hint: 'Cada habitante no mapa' },
@@ -110,11 +115,16 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
   opinionLeaders = [],
   governmentNamePt = '',
   compact = false,
+  hideBar = false,
+  cityMode: cityModeProp,
+  onChangeCityMode,
   onOpenSummary,
 }) => {
   const base = useId();
   const [legendOpen, setLegendOpen] = useState(false);
-  const [cityMode, setCityMode] = useState<CityViewMode>('districts');
+  const [cityModeState, setCityModeState] = useState<CityViewMode>('districts');
+  const cityMode = cityModeProp ?? cityModeState;
+  const setCityMode = onChangeCityMode ?? setCityModeState;
 
   const currentMetrics = metrics[viewYear] ?? metrics[metrics.length - 1] ?? null;
   const incomeContext = useMemo(() => computeIncomeColorContext(snapshots, city), [snapshots, city]);
@@ -127,6 +137,8 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface">
+      {!hideBar && (
+        <>
       {/* Uma barra só: visões à esquerda, lente à direita (D-05) */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-3 py-2">
         <Tabs<StageViewMode>
@@ -174,6 +186,8 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
           )}
         </div>
       </div>
+        </>
+      )}
 
       <div
         id={panelId(base, view)}

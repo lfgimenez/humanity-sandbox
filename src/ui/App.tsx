@@ -6,7 +6,7 @@ import { NarrativeSummaryModal } from './components/NarrativeSummaryModal';
 import { PersonPanel } from './components/PersonPanel';
 import { ForkModal } from './components/scenarios/ForkModal';
 import { LiveDecreesModal } from './components/scenarios/LiveDecreesModal';
-import type { SeedRunRequest } from './components/scenarios/MonteCarloView';
+import type { SeedRunRequest } from './screens/compare/RankingScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { SEEDS_TO_COMPARE } from './screens/setup/scenarioDraft';
 import type { ForkComparatorSpec } from './components/scenarios/ScenarioComparatorView';
@@ -202,13 +202,15 @@ export const App: React.FC = () => {
         )}
 
         {appMode === 'simulation' && (
-          <IndicatorStrip
-            metrics={sim.metrics}
-            currentMetrics={sim.currentMetrics}
-            viewYear={sim.viewYear}
-            score={score}
-            onOpenScore={() => setReadingTab('score')}
-          />
+          <ErrorBoundary regionLabel="estatísticas">
+            <IndicatorStrip
+              metrics={sim.metrics}
+              currentMetrics={sim.currentMetrics}
+              viewYear={sim.viewYear}
+              score={score}
+              onOpenScore={() => setReadingTab('score')}
+            />
+          </ErrorBoundary>
         )}
 
         {appMode === 'simulation' && (
@@ -254,7 +256,7 @@ export const App: React.FC = () => {
               </section>
 
               <div className="flex min-h-[480px] min-w-0 flex-col lg:col-span-5 lg:min-h-0 xl:col-span-4">
-                <ErrorBoundary regionLabel="painel de leitura">
+                <ErrorBoundary regionLabel="painel">
                   <ReadingPanel
                     tab={readingTab}
                     onChangeTab={setReadingTab}

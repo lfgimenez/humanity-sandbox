@@ -1,19 +1,20 @@
 import React, { lazy, Suspense, useState } from 'react';
 import type { ScenarioConfig } from '../../engine/types';
 import type { MonteCarloProgress, MonteCarloResult } from '../../engine/types';
-import type { SeedRunRequest } from '../components/scenarios/MonteCarloView';
 import type { NarrativeController } from '../hooks/useNarrative';
 import type { ForkComparatorSpec } from '../components/scenarios/ScenarioComparatorView';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { TabPanel, Tabs } from '../primitives/Tabs';
+import type { SeedRunRequest } from './compare/RankingScreen';
+import { useRanking } from './compare/useRanking';
 
 const ScenarioComparatorView = lazy(() =>
   import('../components/scenarios/ScenarioComparatorView').then((m) => ({
     default: m.ScenarioComparatorView,
   }))
 );
-const MonteCarloView = lazy(() =>
-  import('../components/scenarios/MonteCarloView').then((m) => ({ default: m.MonteCarloView }))
+const RankingScreen = lazy(() =>
+  import('./compare/RankingScreen').then((m) => ({ default: m.RankingScreen }))
 );
 
 type CompareTab = 'ranking' | 'pair';
@@ -51,6 +52,14 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   seedRunRequest,
   onRunMonteCarlo,
 }) => {
+  // O ranking vive aqui para guardar os resultados ao trocar de aba.
+  const ranking = useRanking(onRunMonteCarlo);
+  const handledRequestRef = React.useRef(0);
+  const markHandled = React.useCallback((id: number) => {
+    handledRequestRef.current = id;
+  }, []);
+  const pendingRequest =
+    seedRunRequest && seedRunRequest.id > handledRequestRef.current ? seedRunRequest : null;
   const [tab, setTab] = useState<CompareTab>('ranking');
   const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false });
   const activeTab = tab;
@@ -94,11 +103,12 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
           <ErrorBoundary regionLabel="ranking por sementes">
             <Suspense fallback={<Fallback label="Carregando o ranking por sementes..." />}>
               {visited.ranking && (
-                <MonteCarloView
+                <RankingScreen
+                  ranking={ranking}
                   currentScenario={currentScenario}
-                  runRequest={seedRunRequest}
+                  runRequest={pendingRequest}
+                  onRequestHandled={markHandled}
                   narrative={narrative}
-                  onRunMonteCarlo={onRunMonteCarlo}
                 />
               )}
             </Suspense>
