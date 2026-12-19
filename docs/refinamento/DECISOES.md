@@ -25,3 +25,9 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Alternativa:** filtrar as métricas pelo período em que o regime original governa. Descartada quando a troca ocorre cedo, porque o teste deixaria de medir o horizonte pedido.
 - **Ajuste de faixa:** o populismo de direita de 1.000 anos (semente 42) passou a ficar no poder e termina com 1.223 habitantes. O piso de população do teste "Pacote #4" passou de 1.500 para 800. O teto (3.500) e o limite de sem-teto (5%) ficaram.
 - **Pendência de interface:** `scenarioIO.ts` (em `src/ui`) não lê nem grava `regimeLocked`.
+
+### D-5. M-03: formação de Estado e o teste-alvo S-03
+- **Decisão:** a formação de Estado vale só para a anarquia. O comunismo utópico, também sem Estado, segue o risco comum de M-01, porque sua legitimidade é alta (cerca de 0,8). Os testes que descrevem propriedades da anarquia como regime (extinção da anarquia árida de livre mercado, mortalidade infantil acima de 80‰, ausência de avanço médico, livro-razão sem impostos, nota "Crítico (E)") passaram a usar `regimeLocked: true`.
+- **Motivo:** com M-03 a anarquia forma Estado em até 100 anos em quase todas as sementes, e esses testes passariam a medir o Estado sucessor. O aceite de M-05 ("a anarquia árida de livre mercado se extingue em mais da metade das sementes") é sobre o termostato demográfico e continua valendo com o regime travado.
+- **Teste-alvo S-03:** voltou de `it` para `it.fails`. Ele passou no Pacote B por acaso: as duas anarquias da comparação se extinguiam. Com M-03, as duas formam Estado na semente 42 e a catástrofe acelera a formação (nota 6,10 contra 4,57). Corrigir isso é o item S-03 do Pacote F (custo humano acumulado na nota). A asserção não mudou.
+- **Alternativa:** antecipar S-03 para o Pacote D. Descartada para manter um item por commit e a ordem do plano.

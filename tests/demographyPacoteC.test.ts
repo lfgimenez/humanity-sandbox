@@ -284,6 +284,7 @@ describe('Pacote C — Demografia sem termostato', () => {
         environmentId: 'arid_climate',
         government: { ...GOVERNMENT_PRESETS.anarchy },
         economy: { ...ECONOMY_PRESETS.free_market },
+        regimeLocked: true,
         religiousPolicy: { ...RELIGIOUS_POLICY_PRESETS.secular },
         durationYears: 500,
         challenges: [
@@ -356,6 +357,7 @@ describe('Pacote C — Demografia sem termostato', () => {
     it('registra endYear e endCause descritivo na extinção e propaga em worker payload, resumo e Monte Carlo', () => {
       const catScen = createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         environmentId: 'arid_climate',
         seed: 42,
         durationYears: 120,
@@ -415,6 +417,7 @@ describe('Pacote C — Demografia sem termostato', () => {
     it('mantém resumo narrativo explicando causa da extinção e helpers de UI seguros com população zero', () => {
       const catScen = createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         environmentId: 'arid_climate',
         seed: 42,
         durationYears: 120,
@@ -804,6 +807,7 @@ describe('Pacote C — Demografia sem termostato', () => {
       // Anarquia sem hospitais não recebe avanço médico ao longo de 500 anos
       const anarchyNoHospScenario = createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         seed: 42,
         durationYears: 500,
       });
@@ -982,7 +986,7 @@ describe('Pacote C — Demografia sem termostato', () => {
 
       const anarchy = runSimulation(
         cohortData,
-        createScenario({ ...SCENARIO_PRESETS.anarchy!, seed: 42, durationYears: 500 }),
+        createScenario({ ...SCENARIO_PRESETS.anarchy!, seed: 42, durationYears: 500, regimeLocked: true }),
         500,
         { lightMode: true }
       );

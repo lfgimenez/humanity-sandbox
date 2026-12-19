@@ -758,6 +758,7 @@ export function stepYear(
       regimeAgeYears: nextYear - (state.regimeSinceYear ?? INITIAL_REGIME_SINCE_YEAR),
       economicCrisis: state.activeEvents.some((e) => e.type === 'economic_crisis'),
       challengeLost: yearLogs.some((e) => e.metadata?.outcome === 'catastrophe'),
+      security: state.city.security,
     }
   );
   state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;

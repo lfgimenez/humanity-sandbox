@@ -839,6 +839,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       cohortData,
       createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         economy: { ...ECONOMY_PRESETS.free_market },
         environmentId: 'arid_climate',
         seed: 42,
@@ -901,6 +902,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       cohortData,
       createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         environmentId: 'arid_climate',
         seed: 42,
         durationYears: 500,
@@ -959,6 +961,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       cohortData,
       createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         environmentId: 'arid_climate',
         seed: 42,
         durationYears: 120,
@@ -1055,6 +1058,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       cohortData,
       createScenario({
         ...SCENARIO_PRESETS.anarchy!,
+        regimeLocked: true,
         id: 'test_anarchy_fm_arid',
         economy: { ...ECONOMY_PRESETS.free_market },
         environmentId: 'arid_climate',

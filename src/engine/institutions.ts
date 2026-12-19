@@ -1289,6 +1289,23 @@ export interface RegimeHazardContext {
   economicCrisis?: boolean;
   /** A collective challenge ended badly this year. */
   challengeLost?: boolean;
+  /** City security index (0..1), used by M-03 state formation. */
+  security?: number;
+}
+
+/**
+ * M-03: annual probability that a stateless society forms a state.
+ * p = 0,01 + 0,10 · max(0, authority) + 0,15 · max(0, 0,5 − security).
+ */
+export function computeStateFormationProbability(meanAuthority: number, security: number): number {
+  const cfg = SIMULATION_CONFIG.politics;
+  return clamp(
+    cfg.stateFormationBase +
+      cfg.stateFormationAuthority * Math.max(0, meanAuthority) +
+      cfg.stateFormationInsecurity * Math.max(0, 0.5 - clamp(security, 0, 1)),
+    0,
+    1
+  );
 }
 
 export interface RegimeHazardInput {
@@ -1469,16 +1486,30 @@ export function evaluatePoliticalStability(
   const nextLowYears =
     legitimacy < cfg.referenceLegitimacy ? lowLegitimacyYears + 1 : Math.max(0, lowLegitimacyYears - 1);
 
-  if (isStatelessRegime(currentGov.id) || !prng.chance(hazard.probability)) {
+  // M-03: a stateless society forms a state through its own annual risk, driven by the
+  // population's demand for order and by insecurity.
+  // Utopian communism is a stateless commune with high legitimacy: it follows the regular hazard.
+  const stateless = currentGov.id === 'anarchy';
+  const stateFormation = stateless
+    ? computeStateFormationProbability(meanValues.authority, context.security ?? 0.5)
+    : 0;
+  const ruptureProbability = stateless ? stateFormation : hazard.probability;
+  if (!prng.chance(ruptureProbability)) {
     return {
       changed: false,
       newLowLegitimacyYears: nextLowYears,
       newGovernment: currentGov,
       newEconomy: currentEcon,
       newReligiousPolicy: currentRelPolicy,
-      hazard: hazard.probability,
+      hazard: ruptureProbability,
     };
   }
+  const causesPt = stateless
+    ? [
+        `autoridade média ${meanValues.authority.toFixed(2).replace('.', ',')}`,
+        `segurança ${((context.security ?? 0.5) * 100).toFixed(0)}%`,
+      ]
+    : hazard.causesPt;
 
   const candidates = REGIME_SUCCESSORS[currentGov.id];
   const totalCollapse =
@@ -1542,20 +1573,22 @@ export function evaluatePoliticalStability(
     year,
     type: 'regime_change',
     personId: leaders[0]?.personId ?? newRuler?.personId,
-    descriptionPt: `Crise política (${hazard.causesPt.join(', ')}): ${chosen.transitionType}${leaderSuffix} substituiu ${currentGov.namePt} por ${newGov.namePt}.`,
+    descriptionPt: stateless
+      ? `Formação de Estado (${causesPt.join(', ')}): ${chosen.transitionType}${leaderSuffix} substituiu ${currentGov.namePt} por ${newGov.namePt}.`
+      : `Crise política (${causesPt.join(', ')}): ${chosen.transitionType}${leaderSuffix} substituiu ${currentGov.namePt} por ${newGov.namePt}.`,
     metadata: {
       from: currentGov.id,
       to: newGov.id,
       transitionType: chosen.transitionType,
-      hazard: Number(hazard.probability.toFixed(4)),
-      causes: hazard.causesPt.join('; '),
+      hazard: Number(ruptureProbability.toFixed(4)),
+      causes: causesPt.join('; '),
     },
   };
 
   return {
     changed: true,
     newLowLegitimacyYears: 0,
-    hazard: hazard.probability,
+    hazard: ruptureProbability,
     newGovernment: newGov,
     newEconomy: newEcon,
     newReligiousPolicy: newRel,

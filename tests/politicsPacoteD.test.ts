@@ -5,7 +5,12 @@ import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
 import { runCultureAndBeliefsStep } from '../src/engine/culture';
 import { SIMULATION_CONFIG } from '../src/engine/config';
-import { computeRegimeHazard, GOVERNMENT_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
+import {
+  computeRegimeHazard,
+  computeStateFormationProbability,
+  GOVERNMENT_PRESETS,
+  RELIGIOUS_POLICY_PRESETS,
+} from '../src/engine/institutions';
 import { SeededPRNG } from '../src/engine/prng';
 import { createSimulation, runSimulation } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
@@ -168,10 +173,38 @@ describe('Pacote D — M-01: troca de regime por risco anual contínuo', () => {
       const changes = st.events.filter((e) => e.type === 'regime_change');
       counts.push(changes.length);
       if (changes.some((e) => e.year > 50)) late++;
-      for (const e of changes) expect(e.descriptionPt).toMatch(/legitimidade \d+%/);
+      for (const e of changes) expect(e.descriptionPt).toMatch(/legitimidade \d+%|^Formação de Estado/);
     }
     counts.sort((a, b) => a - b);
     expect(counts[2]).toBeGreaterThanOrEqual(2);
     expect(late).toBeGreaterThanOrEqual(2);
+  }, 60_000);
+});
+
+describe('Pacote D — M-03: formação de Estado a partir da anarquia', () => {
+  it('probabilidade anual cresce com autoridade e insegurança', () => {
+    expect(computeStateFormationProbability(0, 0.9)).toBeCloseTo(0.01, 6);
+    expect(computeStateFormationProbability(0.5, 0.9)).toBeCloseTo(0.06, 6);
+    expect(computeStateFormationProbability(0, 0.2)).toBeCloseTo(0.055, 6);
+    expect(computeStateFormationProbability(-0.5, 0.9)).toBeCloseTo(0.01, 6);
+  });
+
+  it('a anarquia forma Estado em até 100 anos em pelo menos 80% das sementes, com causa na crônica', () => {
+    let formed = 0;
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    for (const seed of seeds) {
+      const st = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.anarchy!, seed, durationYears: 100 }),
+        100,
+        { lightMode: true }
+      );
+      const first = st.events.find((e) => e.type === 'regime_change');
+      if (first) {
+        formed++;
+        expect(first.descriptionPt).toMatch(/^Formação de Estado \(autoridade média/);
+      }
+    }
+    expect(formed / seeds.length).toBeGreaterThanOrEqual(0.8);
   }, 60_000);
 });

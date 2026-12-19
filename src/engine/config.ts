@@ -222,6 +222,10 @@ export const SIMULATION_CONFIG = {
     hazardYouthDecayYears: 12,
     hazardRepressionShield: 0.6,
     hazardMax: 0.5,
+    /** M-03: state formation from anarchy. */
+    stateFormationBase: 0.01,
+    stateFormationAuthority: 0.1,
+    stateFormationInsecurity: 0.15,
     electionIntervalYears: 4,
     minParticipationForElection: 0.6,
     electionPolicyStep: 0.05,

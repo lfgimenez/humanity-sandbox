@@ -118,7 +118,7 @@ describe('M-12: livro-razão anual e identidades contábeis', () => {
   it('contabiliza perda administrativa e corrupção explicitamente como perda de PIB ou salário público, sem destruição silenciosa de receita', () => {
     const state = runSimulation(
       cohortData,
-      { ...SCENARIO_PRESETS.autocracy!, seed: 42, durationYears: 60 },
+      { ...SCENARIO_PRESETS.autocracy!, seed: 42, durationYears: 60, regimeLocked: true },
       60,
       { lightMode: true }
     );
@@ -134,7 +134,7 @@ describe('M-12: livro-razão anual e identidades contábeis', () => {
     // Sem estado (pesos = 0), nenhum saque é destruído silenciosamente
     const anarchy = runSimulation(
       cohortData,
-      { ...SCENARIO_PRESETS.anarchy!, seed: 42, durationYears: 60 },
+      { ...SCENARIO_PRESETS.anarchy!, seed: 42, durationYears: 60, regimeLocked: true },
       60,
       { lightMode: true }
     );

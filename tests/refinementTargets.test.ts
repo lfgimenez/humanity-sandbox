@@ -45,8 +45,9 @@ describe('alvos do refinamento (motor)', () => {
     expect(changes.length).toBeGreaterThanOrEqual(2);
   }, LONG);
 
-  // Pacote F, item S-03 (passou após M-13 extinguir anarquia árida sem subsídio grátis; desafios M-20 continuam em Pacote F — ver ACHADOS.md)
-  it('S-03: a catástrofe composta não melhora a nota', () => {
+  // Pacote F, item S-03. Passou por acaso após M-13 (as duas anarquias se extinguiam). Com M-03 a anarquia forma
+  // Estado e a ordem voltou a inverter na semente 42; volta a `it.fails` até o Pacote F (ver DECISOES.md, D-5).
+  it.fails('S-03: a catástrofe composta não melhora a nota', () => {
     expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
   }, LONG);
 

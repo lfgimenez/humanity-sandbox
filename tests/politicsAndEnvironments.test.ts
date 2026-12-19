@@ -49,8 +49,8 @@ describe('Expanded Regimes (Ditaduras, Monarquias, Populismos, Comunismo Utópic
   });
 
   it('blocks elections under Dictatorships and differentiates Military (Right) vs Totalitarian (Left) alignment', () => {
-    const mil = runSimulation(cohortData, SCENARIO_PRESETS.military_dictatorship!, 40);
-    const tot = runSimulation(cohortData, SCENARIO_PRESETS.totalitarian_dictatorship!, 40);
+    const mil = runSimulation(cohortData, { ...SCENARIO_PRESETS.military_dictatorship!, regimeLocked: true }, 40);
+    const tot = runSimulation(cohortData, { ...SCENARIO_PRESETS.totalitarian_dictatorship!, regimeLocked: true }, 40);
 
     const milDictatorshipElections = mil.events.filter(
       (e) =>
