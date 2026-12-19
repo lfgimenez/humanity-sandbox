@@ -12,12 +12,11 @@ import type {
 } from '../../../engine/types';
 import {
   computeIncomeColorContext,
-  getIncomeBracketColors,
-  getPersonColor,
+  incomeBracketColors,
+  personColor,
   type IncomeColorContext,
   type MapColorMode,
-  RELIGION_COLORS_CB,
-  RELIGION_COLORS_STANDARD,
+  RELIGION_COLORS_UI,
 } from '../../utils/colors';
 import { DISTRICT_LABELS } from '../../utils/format';
 
@@ -63,7 +62,8 @@ export function computeDistrictSummaries(
   snapshots: readonly PersonYearSnapshot[],
   personsMetaMap: Map<number, PersonStaticMeta>,
   colorMode: MapColorMode,
-  colorblind: boolean,
+  /** Legado: a paleta é sempre a acessível. Mantido por compatibilidade com tests/demographyPacoteC.test.ts. */
+  _legacyColorblind: boolean,
   incomeContext: IncomeColorContext
 ): Record<DistrictId, DistrictSummaryStats> {
   const buckets: Record<DistrictId, PersonYearSnapshot[]> = {
@@ -81,8 +81,8 @@ export function computeDistrictSummaries(
   }
 
   const out = {} as Record<DistrictId, DistrictSummaryStats>;
-  const incColors = getIncomeBracketColors(colorblind);
-  const relColors = colorblind ? RELIGION_COLORS_CB : RELIGION_COLORS_STANDARD;
+  const incColors = incomeBracketColors();
+  const relColors = RELIGION_COLORS_UI;
 
   (Object.keys(buckets) as DistrictId[]).forEach((id) => {
     const list = buckets[id];
@@ -128,7 +128,7 @@ export function computeDistrictSummaries(
 
       let segKey = 'other';
       let segLabel = 'Outros';
-      let segColor = getPersonColor(s, colorMode, colorblind, personsMetaMap.get(s.personId), incomeContext);
+      let segColor = personColor(s, colorMode, personsMetaMap.get(s.personId), incomeContext);
 
       if (colorMode === 'income') {
         const b = classifyIncomeBracket(
@@ -321,7 +321,6 @@ export function selectHighlightedAgents(params: {
   activeRulerPersonId: number | null;
   opinionLeaders: readonly OpinionLeaderSummary[];
   colorMode: MapColorMode;
-  colorblind: boolean;
   incomeContext: IncomeColorContext;
   maxAgents?: number;
 }): HighlightedAgent[] {
@@ -333,7 +332,6 @@ export function selectHighlightedAgents(params: {
     activeRulerPersonId,
     opinionLeaders,
     colorMode,
-    colorblind,
     incomeContext,
     maxAgents = 14,
   } = params;
@@ -351,7 +349,7 @@ export function selectHighlightedAgents(params: {
       isSelected: snap.personId === selectedPersonId,
       isPinned: pinnedSet.has(snap.personId),
       isLeader: leaderSet.has(snap.personId),
-      color: getPersonColor(snap, colorMode, colorblind, personsMetaMap.get(snap.personId), incomeContext),
+      color: personColor(snap, colorMode, personsMetaMap.get(snap.personId), incomeContext),
     });
   };
 

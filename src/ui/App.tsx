@@ -46,7 +46,6 @@ export const App: React.FC = () => {
   const [rightTab, setRightTab] = useState<RightTab>('person');
   const [colorMode, setColorMode] = useState<MapColorMode>('income');
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('none');
-  const [colorblind, setColorblind] = useState(false);
   const [pauseOnMajorEvent, setPauseOnMajorEvent] = useState(false);
   const prevMaxYearRef = useRef(0);
 
@@ -214,8 +213,6 @@ export const App: React.FC = () => {
                     onChangeColorMode={setColorMode}
                     heatmapMode={heatmapMode}
                     onChangeHeatmapMode={setHeatmapMode}
-                    colorblind={colorblind}
-                    onToggleColorblind={() => setColorblind((c) => !c)}
                     onSelectPerson={handleSelectPerson}
                     onSeekYear={(y) => {
                       sim.setIsPlaying(false);
@@ -302,7 +299,6 @@ export const App: React.FC = () => {
                           currentSnapshots={sim.currentSnapshots}
                           personsMetaMap={sim.personsMetaMap}
                           viewYear={sim.viewYear}
-                          colorblind={colorblind}
                           onSeekYear={(y) => {
                             sim.setIsPlaying(false);
                             void sim.seekYear(y);
@@ -382,9 +378,7 @@ export const App: React.FC = () => {
                   currentScenario={sim.scenario}
                   initialForkSpec={forkComparatorSpec}
                   darkTheme={darkTheme}
-                  colorblind={colorblind}
                   narrative={narrative}
-                  onToggleColorblind={() => setColorblind((c) => !c)}
                   isActive={appMode === 'comparator'}
                 />
               </Suspense>
@@ -397,7 +391,6 @@ export const App: React.FC = () => {
             <Suspense fallback={<LazyViewFallback label="Carregando modo Monte Carlo..." />}>
               <MonteCarloView
                 currentScenario={sim.scenario}
-                colorblind={colorblind}
                 narrative={narrative}
                 onRunMonteCarlo={sim.runMonteCarloSim}
               />

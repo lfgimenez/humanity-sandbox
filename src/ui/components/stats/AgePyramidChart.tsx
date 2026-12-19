@@ -17,14 +17,12 @@ interface AgePyramidChartProps {
   snapshots: PersonYearSnapshot[];
   metaMap: Map<number, PersonStaticMeta>;
   viewYear: number;
-  colorblind: boolean;
 }
 
 export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
   snapshots,
   metaMap,
   viewYear,
-  colorblind,
 }) => {
   const pyramid = useMemo(
     () => buildAgePyramidData(snapshots, metaMap),
@@ -47,8 +45,8 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
     return [-maxSide, -half, 0, half, maxSide];
   }, [maxSide]);
 
-  const maleColor = colorblind ? '#0072B2' : '#38bdf8';
-  const femaleColor = colorblind ? '#D55E00' : '#f472b6';
+  const maleColor = '#0072B2';
+  const femaleColor = '#D55E00';
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">

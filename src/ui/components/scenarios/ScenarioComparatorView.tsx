@@ -45,9 +45,7 @@ interface ScenarioComparatorViewProps {
   currentScenario: ScenarioConfig;
   initialForkSpec: ForkComparatorSpec | null;
   darkTheme: boolean;
-  colorblind: boolean;
   narrative: NarrativeController;
-  onToggleColorblind: () => void;
   isActive?: boolean;
 }
 
@@ -83,9 +81,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   currentScenario,
   initialForkSpec,
   darkTheme,
-  colorblind,
   narrative,
-  onToggleColorblind,
   isActive = true,
 }) => {
   const clientARef = useRef<SimulationWorkerClient | null>(null);
@@ -566,8 +562,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   const snapsA = sideA.currentSnapshot;
   const snapsB = sideB.currentSnapshot;
 
-  const colorA = colorblind ? '#0072B2' : '#38bdf8';
-  const colorB = colorblind ? '#E69F00' : '#f59e0b';
+  const colorA = '#0072B2';
+  const colorB = '#E69F00';
   const maxHorizon = Math.max(durationA, durationB);
   const canAdvanceOrReplay = syncYear < maxYear || !bothReachedHorizon;
 
@@ -793,8 +789,6 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChangeColorMode={setColorMode}
               heatmapMode="none"
               onChangeHeatmapMode={() => {}}
-              colorblind={colorblind}
-              onToggleColorblind={onToggleColorblind}
               onSelectPerson={() => {}}
               onSeekYear={(y) => {
                 setIsPlaying(false);
@@ -849,8 +843,6 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChangeColorMode={setColorMode}
               heatmapMode="none"
               onChangeHeatmapMode={() => {}}
-              colorblind={colorblind}
-              onToggleColorblind={onToggleColorblind}
               onSelectPerson={() => {}}
               onSeekYear={(y) => {
                 setIsPlaying(false);

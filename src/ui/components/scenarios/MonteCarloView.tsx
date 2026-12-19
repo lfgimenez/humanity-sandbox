@@ -26,7 +26,6 @@ import { MonteCarloReportModal } from './MonteCarloReportModal';
 
 interface MonteCarloViewProps {
   currentScenario: ScenarioConfig;
-  colorblind: boolean;
   narrative: NarrativeController;
   onRunMonteCarlo: (
     scenario: ScenarioConfig,
@@ -52,7 +51,6 @@ function formatDuration(ms: number): string {
 
 export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
   currentScenario,
-  colorblind,
   narrative,
   onRunMonteCarlo,
 }) => {
@@ -165,8 +163,8 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
     [result, lastRunScenario]
   );
 
-  const mainColor = colorblind ? '#0072B2' : '#38bdf8';
-  const medianColor = colorblind ? '#E69F00' : '#f59e0b';
+  const mainColor = '#0072B2';
+  const medianColor = '#E69F00';
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">

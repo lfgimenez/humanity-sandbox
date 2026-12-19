@@ -1,6 +1,6 @@
 // Paleta única de dados para Recharts e canvas. Copie para src/ui/theme/chartPalette.ts.
 // Base Okabe-Ito: distinguível com daltonismo. Cada série também muda o traço,
-// então a leitura não depende só da cor. O botão "Daltônico" deixa de existir.
+// então a leitura não depende só da cor. O botão "Daltônico" deixou de existir.
 
 export const SERIES_COLORS = [
   '#0072b2', // azul
@@ -48,3 +48,4 @@ export function seriesStyle(index: number): { stroke: string; strokeDasharray: s
     strokeDasharray: SERIES_DASHES[index % SERIES_DASHES.length],
   };
 }
+

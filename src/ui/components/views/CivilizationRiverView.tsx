@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { SimulationEvent, YearMetrics } from '../../../engine/types';
-import { RELIGION_COLORS_CB, RELIGION_COLORS_STANDARD } from '../../utils/colors';
+import { RELIGION_COLORS_UI } from '../../utils/colors';
 import { formatNum, formatUsd } from '../../utils/format';
 
 interface CivilizationRiverViewProps {
@@ -9,7 +9,6 @@ interface CivilizationRiverViewProps {
   viewYear: number;
   maxYear: number;
   darkTheme: boolean;
-  colorblind: boolean;
   compact?: boolean;
   onSeekYear: (year: number) => void;
 }
@@ -34,7 +33,6 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   viewYear,
   maxYear,
   darkTheme,
-  colorblind,
   compact = false,
   onSeekYear,
 }) => {
@@ -43,22 +41,15 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
 
   const seriesMeta: RiverSeriesMeta[] = useMemo(() => {
     if (dimension === 'income') {
-      return colorblind
-        ? [
+      return [
             { key: 'high', label: 'Renda Alta', color: '#009E73' },
             { key: 'middle', label: 'Renda Média', color: '#56B4E9' },
             { key: 'moderate', label: 'Pob. Moderada', color: '#E69F00' },
             { key: 'extreme', label: 'Pob. Extrema', color: '#D55E00' },
-          ]
-        : [
-            { key: 'high', label: 'Renda Alta', color: '#10b981' },
-            { key: 'middle', label: 'Renda Média', color: '#38bdf8' },
-            { key: 'moderate', label: 'Pob. Moderada', color: '#f59e0b' },
-            { key: 'extreme', label: 'Pob. Extrema', color: '#ef4444' },
           ];
     }
     if (dimension === 'religion') {
-      const pal = colorblind ? RELIGION_COLORS_CB : RELIGION_COLORS_STANDARD;
+      const pal = RELIGION_COLORS_UI;
       return [
         { key: 'cristianismo', label: 'Cristianismo', color: pal.cristianismo },
         { key: 'islamismo', label: 'Islamismo', color: pal.islamismo },
@@ -75,7 +66,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       { key: 'cright', label: 'Centro-Dir.', color: '#38bdf8' },
       { key: 'right', label: 'Direita', color: '#6366f1' },
     ];
-  }, [dimension, colorblind]);
+  }, [dimension]);
 
   // Sample down cleanly to <= 180 points for smooth 1000y SVG rendering
   const sampledPoints = useMemo(() => {
@@ -206,34 +197,34 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       {
         key: 'high',
         label: 'Renda Alta',
-        color: colorblind ? '#009E73' : '#10b981',
+        color: '#009E73',
         fromPct: Math.round((prev.povertyCounts.high / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.high / sumCur) * 100),
       },
       {
         key: 'middle',
         label: 'Renda Média',
-        color: colorblind ? '#56B4E9' : '#38bdf8',
+        color: '#56B4E9',
         fromPct: Math.round((prev.povertyCounts.middle / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.middle / sumCur) * 100),
       },
       {
         key: 'moderate',
         label: 'Pob. Moderada',
-        color: colorblind ? '#E69F00' : '#f59e0b',
+        color: '#E69F00',
         fromPct: Math.round((prev.povertyCounts.moderate / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.moderate / sumCur) * 100),
       },
       {
         key: 'extreme',
         label: 'Pob. Extrema',
-        color: colorblind ? '#D55E00' : '#ef4444',
+        color: '#D55E00',
         fromPct: Math.round((prev.povertyCounts.extreme / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.extreme / sumCur) * 100),
       },
     ];
     return { fromYear: prev.year, toYear: cur.year, bands };
-  }, [metrics, viewYear, colorblind]);
+  }, [metrics, viewYear]);
 
   // Decade Summaries up to viewYear
   const decadeCards = useMemo(() => {

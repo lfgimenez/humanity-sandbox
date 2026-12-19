@@ -32,21 +32,9 @@ interface GroupComparisonPanelProps {
   currentSnapshots: PersonYearSnapshot[];
   personsMetaMap: Map<number, PersonStaticMeta>;
   viewYear: number;
-  colorblind: boolean;
   milestoneMode?: MilestoneFilterMode;
   onSeekYear: (year: number) => void;
 }
-
-const STANDARD_GROUP_COLORS = [
-  '#38bdf8',
-  '#10b981',
-  '#f59e0b',
-  '#f472b6',
-  '#a78bfa',
-  '#fb7185',
-  '#2dd4bf',
-  '#f97316',
-];
 
 const CB_GROUP_COLORS = [
   '#0072B2',
@@ -65,7 +53,6 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
   currentSnapshots,
   personsMetaMap,
   viewYear,
-  colorblind,
   milestoneMode = 'major',
   onSeekYear,
 }) => {
@@ -83,7 +70,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
     );
   };
 
-  const palette = colorblind ? CB_GROUP_COLORS : STANDARD_GROUP_COLORS;
+  const palette = CB_GROUP_COLORS;
   const milestones = useMemo(
     () => extractChartMilestones(events, milestoneMode),
     [events, milestoneMode]

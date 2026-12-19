@@ -37,7 +37,6 @@ interface FullStatsPanelProps {
   currentSnapshots: PersonYearSnapshot[];
   personsMetaMap: Map<number, PersonStaticMeta>;
   viewYear: number;
-  colorblind: boolean;
   onSeekYear: (year: number) => void;
 }
 
@@ -59,7 +58,6 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   currentSnapshots,
   personsMetaMap,
   viewYear,
-  colorblind,
   onSeekYear,
 }) => {
   const [subTab, setSubTab] = useState<StatsSubTab>('demography');
@@ -247,7 +245,6 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               snapshots={currentSnapshots}
               metaMap={personsMetaMap}
               viewYear={viewYear}
-              colorblind={colorblind}
             />
 
             <ChartCard title="População Total & Domicílios" heightClass={chartHeightClass}>
@@ -693,7 +690,6 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             currentSnapshots={currentSnapshots}
             personsMetaMap={personsMetaMap}
             viewYear={viewYear}
-            colorblind={colorblind}
             milestoneMode={milestoneMode}
             onSeekYear={onSeekYear}
           />

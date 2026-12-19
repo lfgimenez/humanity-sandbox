@@ -11,7 +11,7 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import { type MapColorMode } from '../../utils/colors';
+import { type MapColorMode, UI_PALETTE_SAFE } from '../../utils/colors';
 import { formatNum, formatUsd } from '../../utils/format';
 import {
   computeDistrictSummaries,
@@ -32,7 +32,6 @@ interface IsometricDioramaViewProps {
   isPlaying: boolean;
   darkTheme: boolean;
   colorMode: MapColorMode;
-  colorblind: boolean;
   viewYear: number;
   activeChallenges?: ActiveChallengeState[];
   activeRulerPersonId?: number | null;
@@ -139,7 +138,6 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
   isPlaying,
   darkTheme,
   colorMode,
-  colorblind,
   viewYear,
   activeChallenges = [],
   activeRulerPersonId = null,
@@ -184,8 +182,8 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
   );
 
   const summaries = useMemo(
-    () => computeDistrictSummaries(snapshots, personsMetaMap, colorMode, colorblind, incomeContext),
-    [snapshots, personsMetaMap, colorMode, colorblind, incomeContext]
+    () => computeDistrictSummaries(snapshots, personsMetaMap, colorMode, UI_PALETTE_SAFE, incomeContext),
+    [snapshots, personsMetaMap, colorMode, incomeContext]
   );
 
   const flows = useMemo(
@@ -203,7 +201,6 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
         activeRulerPersonId,
         opinionLeaders,
         colorMode,
-        colorblind,
         incomeContext,
         maxAgents: compact ? 8 : 14,
       }),
@@ -215,7 +212,6 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
       activeRulerPersonId,
       opinionLeaders,
       colorMode,
-      colorblind,
       incomeContext,
       compact,
     ]

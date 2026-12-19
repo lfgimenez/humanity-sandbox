@@ -11,7 +11,7 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import {
-  getLegendItems,
+  legendItemsFor,
   HEATMAP_MODE_LABELS,
   type HeatmapMode,
   MAP_COLOR_MODE_LABELS,
@@ -42,8 +42,6 @@ interface CivilizationStageProps {
   onChangeColorMode: (mode: MapColorMode) => void;
   heatmapMode: HeatmapMode;
   onChangeHeatmapMode: (mode: HeatmapMode) => void;
-  colorblind: boolean;
-  onToggleColorblind: () => void;
   onSelectPerson: (personId: number) => void;
   onSeekYear: (year: number) => void;
   civilizationEnded: boolean;
@@ -107,8 +105,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
   onChangeColorMode,
   heatmapMode,
   onChangeHeatmapMode,
-  colorblind,
-  onToggleColorblind,
   onSelectPerson,
   onSeekYear,
   civilizationEnded,
@@ -130,8 +126,8 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
     [snapshots, city]
   );
   const legendItems = useMemo(
-    () => getLegendItems(colorMode, colorblind, incomeContext),
-    [colorMode, colorblind, incomeContext]
+    () => legendItemsFor(colorMode, incomeContext),
+    [colorMode, incomeContext]
   );
 
   // If the user selects the classic 2D Map, delegate directly so its built-in zoom/pan bar stays integrated
@@ -143,8 +139,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
           onChangeView={onChangeView}
           colorMode={colorMode}
           onChangeColorMode={onChangeColorMode}
-          colorblind={colorblind}
-          onToggleColorblind={onToggleColorblind}
           showColorSelector={false}
           legendOpen={legendOpen}
           onToggleLegend={() => setLegendOpen((v) => !v)}
@@ -164,8 +158,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
             onChangeColorMode={onChangeColorMode}
             heatmapMode={heatmapMode}
             onChangeHeatmapMode={onChangeHeatmapMode}
-            colorblind={colorblind}
-            onToggleColorblind={onToggleColorblind}
             onSelectPerson={onSelectPerson}
             civilizationEnded={civilizationEnded}
             viewYear={viewYear}
@@ -191,8 +183,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
         onChangeView={onChangeView}
         colorMode={colorMode}
         onChangeColorMode={onChangeColorMode}
-        colorblind={colorblind}
-        onToggleColorblind={onToggleColorblind}
         showColorSelector={activeView !== 'river'}
         legendOpen={legendOpen}
         onToggleLegend={() => setLegendOpen((v) => !v)}
@@ -212,7 +202,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
             isPlaying={isPlaying}
             darkTheme={darkTheme}
             colorMode={colorMode}
-            colorblind={colorblind}
             viewYear={viewYear}
             activeChallenges={activeChallenges}
             activeRulerPersonId={activeRulerPersonId}
@@ -235,7 +224,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
             isPlaying={isPlaying}
             darkTheme={darkTheme}
             colorMode={colorMode}
-            colorblind={colorblind}
             viewYear={viewYear}
             activeChallenges={activeChallenges}
             activeRulerPersonId={activeRulerPersonId}
@@ -253,7 +241,6 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
             viewYear={viewYear}
             maxYear={maxYear}
             darkTheme={darkTheme}
-            colorblind={colorblind}
             compact={compact}
             onSeekYear={onSeekYear}
           />
@@ -290,8 +277,6 @@ const StageSwitcherHeader: React.FC<{
   onChangeView: (v: StageViewMode) => void;
   colorMode: MapColorMode;
   onChangeColorMode: (m: MapColorMode) => void;
-  colorblind: boolean;
-  onToggleColorblind: () => void;
   showColorSelector: boolean;
   legendOpen: boolean;
   onToggleLegend: () => void;
@@ -301,8 +286,6 @@ const StageSwitcherHeader: React.FC<{
   onChangeView,
   colorMode,
   onChangeColorMode,
-  colorblind,
-  onToggleColorblind,
   showColorSelector,
   legendOpen,
   onToggleLegend,
@@ -353,18 +336,6 @@ const StageSwitcherHeader: React.FC<{
           </label>
         )}
 
-        <button
-          type="button"
-          onClick={onToggleColorblind}
-          aria-pressed={colorblind}
-          className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
-            colorblind
-              ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-              : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-          }`}
-        >
-          Daltônico
-        </button>
 
         <button
           type="button"

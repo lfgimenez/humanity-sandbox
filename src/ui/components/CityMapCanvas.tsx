@@ -1,4 +1,4 @@
-import { Eye, Layers, LocateFixed, MessageCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Layers, LocateFixed, MessageCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CIVIC_LANDMARKS, DISTRICT_LAYOUT } from '../../engine/cityLayout';
 import type {
@@ -13,9 +13,9 @@ import type {
 } from '../../engine/types';
 import {
   computeIncomeColorContext,
-  getHeatmapRgba,
-  getLegendItems,
-  getPersonColor,
+  heatmapRgba,
+  legendItemsFor,
+  personColor,
   HEATMAP_MODE_LABELS,
   type HeatmapMode,
   MAP_COLOR_MODE_LABELS,
@@ -36,8 +36,6 @@ interface CityMapCanvasProps {
   onChangeColorMode: (mode: MapColorMode) => void;
   heatmapMode: HeatmapMode;
   onChangeHeatmapMode: (mode: HeatmapMode) => void;
-  colorblind: boolean;
-  onToggleColorblind: () => void;
   onSelectPerson: (personId: number) => void;
   civilizationEnded: boolean;
   viewYear: number;
@@ -180,8 +178,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   onChangeColorMode,
   heatmapMode,
   onChangeHeatmapMode,
-  colorblind,
-  onToggleColorblind,
   onSelectPerson,
   civilizationEnded,
   viewYear,
@@ -691,7 +687,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       if (districtHeatmap && d.residential) {
         const hm = districtHeatmap[d.id as ResidentialDistrictId];
         if (hm) {
-          ctx.fillStyle = getHeatmapRgba(hm.val01, colorblind);
+          ctx.fillStyle = heatmapRgba(hm.val01);
           ctx.fillRect(x, y, w, h);
         }
       }
@@ -781,9 +777,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         if (!d.residential) continue;
         const rc = city?.districts[d.id]?.residentsCount ?? 0;
         const alpha = 0.04 + Math.min(0.2, (rc / maxResPop) * 0.18);
-        ctx.fillStyle = colorblind
-          ? `rgba(56, 189, 248, ${alpha.toFixed(2)})`
-          : `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
         ctx.fillRect(
           toScreenX(d.xMin),
           toScreenY(d.yMin),
@@ -849,7 +843,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     const clock = animClockRef.current;
     for (const p of positioned) {
       const { snap, meta, sx, sy, radius } = p;
-      const fill = getPersonColor(snap, colorMode, colorblind, meta, incomeContext);
+      const fill = personColor(snap, colorMode, meta, incomeContext);
       const walkBob =
         phase > 0.02 ? Math.abs(Math.sin(clock * 7.5 + snap.personId * 1.3)) * 1.9 : 0;
       const drawY = sy - walkBob;
@@ -1135,7 +1129,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     incomeContext,
     personsMetaMap,
     colorMode,
-    colorblind,
     districtHeatmap,
     selectedPersonId,
     pinnedIds,
@@ -1308,8 +1301,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   };
 
   const legendItems = useMemo(
-    () => getLegendItems(colorMode, colorblind, incomeContext),
-    [colorMode, colorblind, incomeContext]
+    () => legendItemsFor(colorMode, incomeContext),
+    [colorMode, incomeContext]
   );
 
   return (
@@ -1354,19 +1347,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             </select>
           </label>
 
-          <button
-            type="button"
-            onClick={onToggleColorblind}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
-              colorblind
-                ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-            title="Alternar paleta acessível para daltonismo"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Daltônico
-          </button>
 
           <button
             type="button"

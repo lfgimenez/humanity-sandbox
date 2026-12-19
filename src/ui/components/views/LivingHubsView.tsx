@@ -10,7 +10,7 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import type { MapColorMode } from '../../utils/colors';
+import { type MapColorMode, UI_PALETTE_SAFE } from '../../utils/colors';
 import { formatNum, formatUsd } from '../../utils/format';
 import {
   computeDistrictSummaries,
@@ -30,7 +30,6 @@ interface LivingHubsViewProps {
   isPlaying: boolean;
   darkTheme: boolean;
   colorMode: MapColorMode;
-  colorblind: boolean;
   viewYear: number;
   activeChallenges?: ActiveChallengeState[];
   activeRulerPersonId?: number | null;
@@ -81,7 +80,6 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
   isPlaying,
   darkTheme,
   colorMode,
-  colorblind,
   viewYear,
   activeRulerPersonId = null,
   activeEventTypes = [],
@@ -97,8 +95,8 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
   );
 
   const summaries = useMemo(
-    () => computeDistrictSummaries(snapshots, personsMetaMap, colorMode, colorblind, incomeContext),
-    [snapshots, personsMetaMap, colorMode, colorblind, incomeContext]
+    () => computeDistrictSummaries(snapshots, personsMetaMap, colorMode, UI_PALETTE_SAFE, incomeContext),
+    [snapshots, personsMetaMap, colorMode, incomeContext]
   );
 
   const flows = useMemo(
@@ -116,7 +114,6 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
         activeRulerPersonId,
         opinionLeaders,
         colorMode,
-        colorblind,
         incomeContext,
         maxAgents: compact ? 6 : 12,
       }),
@@ -128,7 +125,6 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
       activeRulerPersonId,
       opinionLeaders,
       colorMode,
-      colorblind,
       incomeContext,
       compact,
     ]
