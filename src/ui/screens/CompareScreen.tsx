@@ -103,7 +103,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
             { id: 'sensitivity', label: 'Sensibilidade' },
             { id: 'validation', label: 'Validação' },
           ]}
-          className="max-w-2xl border-b-0"
+          className="max-w-2xl border-b-0 max-sm:max-w-full max-sm:overflow-x-auto"
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
