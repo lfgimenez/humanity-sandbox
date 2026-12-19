@@ -11,12 +11,15 @@ interface GeminiKeyPanelProps {
   idPrefix: string;
   narrative: NarrativeController;
   onBackToReport: () => void;
+  /** Mostra a opção de gerar o diário automaticamente com o Gemini (só no relatório do cenário). */
+  showAutoDiary?: boolean;
 }
 
 export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
   idPrefix,
   narrative,
   onBackToReport,
+  showAutoDiary = false,
 }) => {
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -121,10 +124,32 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         </div>
       </div>
 
-      <p className="text-[13px] leading-relaxed text-muted">
-        Dica: utilize uma chave criada no <strong>Google AI Studio</strong> sem restrições de HTTP
-        Referrer que bloqueiem <code className="rounded bg-border px-1">localhost</code>.
-      </p>
+      {showAutoDiary && (
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <input
+            type="checkbox"
+            checked={narrative.autoGeminiForPinned}
+            onChange={(e) => narrative.setAutoGeminiForPinned(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-border text-accent focus:ring-accent"
+          />
+          <span>
+            Gerar diário automaticamente com Gemini ao inspecionar personagens acompanhados (apenas quando pausado)
+          </span>
+        </label>
+      )}
+
+      <div className="space-y-1.5 text-[13px] leading-relaxed text-muted">
+        <p>
+          Crie a chave no <strong>Google AI Studio</strong> e restrinja o uso dela ao endereço em que
+          este app está publicado (restrição por HTTP referrer). Uma chave sem restrição vale em
+          qualquer site.
+        </p>
+        <p>
+          Com a chave ativa, os fatos da simulação (cenário, indicadores, eventos e dados de
+          personagens) são <strong>enviados ao Google</strong> para gerar o texto. Sem chave, nada sai
+          do seu navegador.
+        </p>
+      </div>
 
       {testResult && (
         <div

@@ -1,19 +1,12 @@
 import {
   BookOpen,
   Check,
-  CheckCircle2,
   Copy,
   Download,
-  Eye,
-  EyeOff,
   KeyRound,
-  Loader2,
-  PlugZap,
   RefreshCw,
   Sparkles,
-  Trash2,
   X,
-  XCircle,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getChallengePrivatePrepLabels } from '../../engine/challenges';
@@ -31,11 +24,7 @@ import {
   type NarrativeController,
 } from '../hooks/useNarrative';
 import { extractScenarioSummaryFacts } from '../narrative/factExtractor';
-import {
-  GEMINI_MODEL_OPTIONS,
-  type GeminiNarrativeModel,
-  testGeminiConnection,
-} from '../narrative/geminiNarrator';
+import { GeminiKeyPanel } from './scenarios/GeminiKeyPanel';
 import {
   buildScenarioFullReport,
   formatReportAsMarkdown,
@@ -84,25 +73,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   narrative,
 }) => {
   const [modalTab, setModalTab] = useState<ModalTab>('report');
-  const [showKey, setShowKey] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [testingConnection, setTestingConnection] = useState(false);
-  const [connectionResult, setConnectionResult] = useState<{
-    ok: boolean;
-    detailPt: string;
-  } | null>(null);
-
-  useEffect(() => {
-    setConnectionResult(null);
-  }, [narrative.apiKey, narrative.model]);
-
-  const handleTestConnection = async () => {
-    setTestingConnection(true);
-    setConnectionResult(null);
-    const res = await testGeminiConnection(narrative.apiKey, narrative.model);
-    setConnectionResult(res);
-    setTestingConnection(false);
-  };
 
   const facts = useMemo(() => {
     if (!open) return null;
@@ -847,152 +818,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
           )}
 
           {modalTab === 'gemini' && (
-            <section className="space-y-3 rounded-xl border border-border bg-raised p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-warn" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                    Gemini API Opcional (apenas em memória)
-                  </h3>
-                </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
-                    narrative.hasApiKey
-                      ? 'bg-good/15 text-good'
-                      : 'bg-border text-muted'
-                  }`}
-                >
-                  {narrative.hasApiKey ? 'Chave ativa na sessão' : 'Modo offline (templates)'}
-                </span>
-              </div>
-
-              <p className="text-[13px] leading-relaxed text-muted">
-                Sem chave de API, todos os diários, biografias póstumas e este relatório funcionam instantaneamente com templates locais determinísticos. Se você informar uma chave da Gemini API, ela fica{' '}
-                <strong>exclusivamente na memória RAM desta aba</strong> (nunca é gravada em{' '}
-                <code className="rounded bg-border px-1">localStorage</code>{' '}
-                nem incluída em exportações).
-              </p>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="gemini-api-key-input"
-                    className="mb-1 block text-[13px] font-semibold text-ink"
-                  >
-                    Chave da Gemini API
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      id="gemini-api-key-input"
-                      type={showKey ? 'text' : 'password'}
-                      value={narrative.apiKey}
-                      onChange={(e) => narrative.setApiKey(e.target.value)}
-                      placeholder="AIza..."
-                      autoComplete="off"
-                      className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowKey((s) => !s)}
-                      aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                      className="rounded-lg border border-border bg-surface p-1.5 text-muted hover:bg-raised"
-                    >
-                      {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </button>
-                    {narrative.hasApiKey && (
-                      <button
-                        type="button"
-                        onClick={() => narrative.setApiKey('')}
-                        aria-label="Limpar chave da sessão"
-                        className="rounded-lg border border-bad/40 bg-surface p-1.5 text-bad hover:bg-bad/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="gemini-model-select"
-                    className="mb-1 block text-[13px] font-semibold text-ink"
-                  >
-                    Modelo Gemini
-                  </label>
-                  <select
-                    id="gemini-model-select"
-                    value={narrative.model}
-                    onChange={(e) => narrative.setModel(e.target.value as GeminiNarrativeModel)}
-                    className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
-                  >
-                    {GEMINI_MODEL_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.labelPt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
-                <input
-                  type="checkbox"
-                  checked={narrative.autoGeminiForPinned}
-                  onChange={(e) => narrative.setAutoGeminiForPinned(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-border text-accent focus:ring-accent"
-                />
-                <span>
-                  Gerar diário automaticamente com Gemini ao inspecionar personagens acompanhados (apenas quando pausado)
-                </span>
-              </label>
-
-              <p className="text-[13px] leading-relaxed text-muted">
-                Dica: utilize uma chave criada no <strong>Google AI Studio</strong> sem restrições de
-                HTTP Referrer que bloqueiem{' '}
-                <code className="rounded bg-border px-1">localhost</code>.
-              </p>
-
-              {connectionResult && (
-                <div
-                  role="status"
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${
-                    connectionResult.ok
-                      ? 'border-good/40 bg-good/10 text-good'
-                      : 'border-bad/40 bg-bad/10 text-bad'
-                  }`}
-                >
-                  {connectionResult.ok ? (
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span>{connectionResult.detailPt}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setModalTab('report')}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent"
-                >
-                  Voltar ao Relatório
-                </button>
-                <button
-                  type="button"
-                  disabled={!narrative.hasApiKey || testingConnection}
-                  onClick={() => void handleTestConnection()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {testingConnection ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <PlugZap className="h-3.5 w-3.5" />
-                  )}
-                  {testingConnection ? 'Testando...' : 'Testar conexão'}
-                </button>
-              </div>
-            </section>
+            <GeminiKeyPanel
+              idPrefix="narrative"
+              narrative={narrative}
+              onBackToReport={() => setModalTab('report')}
+              showAutoDiary
+            />
           )}
         </div>
 
