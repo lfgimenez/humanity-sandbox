@@ -115,8 +115,8 @@ const INITIAL_HAPPINESS_BREAKDOWN: HappinessBreakdown = {
 /**
  * Creates a fresh deterministic SimulationState at Year 0 from humanidade_100.json + ScenarioConfig.
  */
-function inferExtinctionCausePt(
-  state: SimulationState,
+export function inferExtinctionCausePt(
+  state: Pick<SimulationState, 'events' | 'metrics' | 'activeChallenges' | 'activeEvents' | 'city'>,
   endYear: number,
   recentYearLogs: SimulationEvent[]
 ): string {
@@ -168,7 +168,11 @@ function inferExtinctionCausePt(
     const label = labelMap[activeCatastrophe.type] ?? 'catástrofe extrema';
     return `Catástrofe (${label}) associada a colapso alimentar e demográfico`;
   }
-  if (disasterDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.3)) || recentGlobalCatastrophe) {
+  // Pacote K, item 5: a seca ou peste recente só explica o fim quando houve fome de fato no último ano com gente.
+  // Antes, uma seca 11 anos antes do fim de uma sociedade envelhecida e sem fome virava "catástrofe severa".
+  const globalCatastropheBit =
+    recentGlobalCatastrophe !== undefined && lastAliveMetric !== undefined && lastAliveMetric.avgHunger > 0.2;
+  if (disasterDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.3)) || globalCatastropheBit) {
     return 'Catástrofe severa e colapso das condições ambientais e alimentares';
   }
   if (
