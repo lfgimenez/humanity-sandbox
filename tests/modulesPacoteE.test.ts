@@ -292,3 +292,14 @@ describe('Pacote E — M-20: desafios e decretos com efeito e custo', () => {
     expect(again.metadata?.refused).toBeUndefined();
   });
 });
+
+describe('Pacote E — M-29: população e PIB de referência guardados no estado', () => {
+  it('a população inicial vem da coorte, não de um 100 fixo no código', () => {
+    const sim = createSimulation(cohortData, createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 }));
+    const living = sim.persons.filter((p) => p.alive).length;
+    expect(sim.city.initialPopulation).toBe(living);
+    const dir = join(process.cwd(), 'src', 'engine');
+    const src = readFileSync(join(dir, 'economy.ts'), 'utf8');
+    expect(src).not.toMatch(/gdp \/ \(100 \* 11000\)|livingCount \/ 100\b|initialCapital \/ 100\b/);
+  });
+});

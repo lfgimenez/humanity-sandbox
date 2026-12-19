@@ -118,6 +118,14 @@ function applyReligiousWageDiscrimination(
   }
 }
 
+/** M-29: GDP per capita of reference for environmental pressure (the founding economy). */
+export const REFERENCE_GDP_PER_CAPITA = 11000;
+
+/** M-29: founding population of the city (100 in the standard cohort). */
+export function referencePopulation(city: CityState): number {
+  return city.initialPopulation ?? 100;
+}
+
 /**
  * M-18: harvest factor of the soil. Proportional above the knee; below it the harvest falls with
  * the square of the fertility, so exhausted land fails hard.
@@ -269,9 +277,12 @@ export function calibrateEconomyBaseline(
     refEnvProdDrag *
     computeWageCompressionProdMult(refEcon.wageCompression);
 
+  // M-29: the founding population is stored once instead of assuming 100 people everywhere.
+  if (city.initialPopulation === undefined) city.initialPopulation = Math.max(1, livingInitCount);
   const refCapital = Math.max(
     1000,
-    (city.referenceCapitalPerCapita || city.initialCapital / 100) * Math.max(1, livingInitCount)
+    (city.referenceCapitalPerCapita || city.initialCapital / referencePopulation(city)) *
+      Math.max(1, livingInitCount)
   );
   const refPubCapital = Math.max(0, refCapital - totalWealth);
   const refPrivCapitalShare = refCapital > 0 ? totalWealth / refCapital : 0.8;
@@ -730,7 +741,7 @@ export function runProductionStep(
       envPreset.envDegradationMultiplier;
     const minEcoPolicyMult = envPreset.minEcoPolicyMultiplier ?? 0.44;
     const ecoPolicyMult = Math.min(1.65, Math.max(minEcoPolicyMult, rawEcoPolicyMult));
-    const gdpRatio = gdp / (100 * 11000);
+    const gdpRatio = gdp / (referencePopulation(city) * REFERENCE_GDP_PER_CAPITA);
     const techDecoupling = 1 / (1 + Math.max(0, city.technology - 2.5) * 0.08);
     const techAbove = Math.max(0, city.technology - envCfg.cleanTechThreshold);
     const cleanTechShare = techAbove > 0 ? techAbove / (techAbove + 2.5) : 0;
@@ -739,7 +750,7 @@ export function runProductionStep(
     const envBase = 72 + (envPreset.initialEnvironmentHealth - 82) * 0.55;
     const circularGreenPopFactor = econ.circularEconomy ? 1 - cleanTechShare * 0.48 : 1;
     const popStress =
-      Math.log1p(Math.max(0, livingCount / 100 - 0.4)) *
+      Math.log1p(Math.max(0, livingCount / referencePopulation(city) - 0.4)) *
       7.5 *
       Math.pow(envPreset.envDegradationMultiplier, 0.7) *
       circularGreenPopFactor;

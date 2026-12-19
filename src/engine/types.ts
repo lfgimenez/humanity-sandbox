@@ -166,6 +166,8 @@ export interface CityState {
   /** Public infrastructure and state/communal capital stock part of total capital K (M-14) */
   publicCapital: number;
   initialCapital: number;
+  /** M-29: living population at Year 0, used as the scale reference instead of a fixed 100. */
+  initialPopulation?: number;
   /** Reference capital per capita from balanced environment before multipliers (M-11) */
   referenceCapitalPerCapita: number;
   /** Smooth transition state for institutional/economic regime changes (M-11) */
