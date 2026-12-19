@@ -49,7 +49,7 @@ function computeTargetSectorJobs(
 ): { minAgri: number; targetAgri: number; targetInd: number; targetSvc: number } {
   const foodPerFarmerEst = Math.max(
     1,
-    city.foodPerFarmerBase * city.technology * city.soilFertility * econ.productiveEfficiency
+    city.foodPerFarmerBase * city.technology * computeSoilYieldFactor(city.soilFertility) * econ.productiveEfficiency
   );
   const foodAgriFloor = statelessMarket
     ? 0
@@ -79,9 +79,50 @@ export function computeSoilFertilityFromEnvironment(
   const biomeSoilScale = maxSoilFertility / 1.05;
   return clamp(
     Number(((0.58 + 0.47 * (environmentHealth / 100)) * biomeSoilScale).toFixed(3)),
-    0.55,
+    0.05,
     maxSoilFertility
   );
+}
+
+/**
+ * M-18: harvest factor of the soil. Proportional above the knee; below it the harvest falls with
+ * the square of the fertility, so exhausted land fails hard.
+ */
+export function computeSoilYieldFactor(soilFertility: number): number {
+  const knee = SIMULATION_CONFIG.environment.soilYieldKnee;
+  if (soilFertility >= knee) return soilFertility;
+  return knee * Math.pow(Math.max(0, soilFertility) / knee, 2);
+}
+
+/**
+ * M-18: the environment is a stock. Pressure pushes it toward the pressure equilibrium quickly;
+ * recovery is logistic (slow near 0 and 100) and impaired below the hysteresis threshold.
+ */
+export function stepEnvironmentStock(environmentHealth: number, targetEnv: number): number {
+  const cfg = SIMULATION_CONFIG.environment;
+  const gap = targetEnv - environmentHealth;
+  let rate: number;
+  if (gap <= 0) {
+    rate = cfg.pressureResponseRate;
+  } else {
+    const e = clamp(environmentHealth / 100, 0, 1);
+    const logistic = clamp(4 * e * (1 - e), 0.2, 1);
+    const hysteresis = environmentHealth < cfg.hysteresisThreshold ? cfg.hysteresisRegenFactor : 1;
+    rate = cfg.regenerationRate * logistic * hysteresis;
+  }
+  return clamp(Number((environmentHealth + gap * rate).toFixed(2)), 0, 100);
+}
+
+/** M-18: persistent soil damage from erosion under a degraded environment. */
+export function stepSoilDamage(soilDamage: number, environmentHealth: number): number {
+  const cfg = SIMULATION_CONFIG.environment;
+  let next = soilDamage;
+  if (environmentHealth < cfg.erosionThreshold) {
+    next += cfg.erosionRate * ((cfg.erosionThreshold - environmentHealth) / 20);
+  } else if (environmentHealth > cfg.soilRecoveryThreshold) {
+    next -= cfg.soilRecoveryRate;
+  }
+  return clamp(Number(next.toFixed(4)), 0, cfg.maxSoilDamage);
 }
 
 /**
@@ -693,17 +734,20 @@ export function runProductionStep(
         popStress -
         industrialStress -
         gdpStress,
-      10,
+      0,
       100
     );
 
-    city.environmentHealth = clamp(
-      Number((city.environmentHealth + (targetEnv - city.environmentHealth) * 0.12).toFixed(2)),
-      10,
-      100
-    );
-    city.soilFertility = computeSoilFertilityFromEnvironment(
-      city.environmentHealth,
+    city.environmentHealth = stepEnvironmentStock(city.environmentHealth, targetEnv);
+    city.soilDamage = stepSoilDamage(city.soilDamage ?? 0, city.environmentHealth);
+    city.soilFertility = clamp(
+      Number(
+        (
+          computeSoilFertilityFromEnvironment(city.environmentHealth, envPreset.maxSoilFertility) -
+          city.soilDamage
+        ).toFixed(3)
+      ),
+      0.05,
       envPreset.maxSoilFertility
     );
   }
@@ -717,7 +761,7 @@ export function runProductionStep(
     effectiveFarmEffort *
     city.foodPerFarmerBase *
     Math.pow(effectiveProdTech, 0.45) *
-    city.soilFertility *
+    computeSoilYieldFactor(city.soilFertility) *
     econ.productiveEfficiency *
     envPreset.foodMultiplier *
     eventEffects.foodMultiplier;
@@ -1683,7 +1727,7 @@ export function runLaborMarketStep(
     1,
     city.foodPerFarmerBase *
       city.technology *
-      city.soilFertility *
+      computeSoilYieldFactor(city.soilFertility) *
       econ.productiveEfficiency *
       1.1
   );

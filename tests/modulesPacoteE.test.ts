@@ -6,6 +6,7 @@ import type { RawHumanityData } from '../src/data/rawTypes';
 import { cloneEconomy, cloneGovernment, ECONOMY_PRESETS, GOVERNMENT_PRESETS } from '../src/engine/institutions';
 import { runSimulation } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
+import { BATTERY_SCENARIOS } from '../scripts/battery-scenarios';
 import type { EconomicSystemModule, GovernmentModule } from '../src/engine/types';
 
 const cohortData = rawData as RawHumanityData;
@@ -90,4 +91,31 @@ describe('Pacote E — M-16: o índice reverte para 1,0, então é escassez, nã
     }
     expect(offenders).toEqual([]);
   });
+});
+
+describe('Pacote E — M-18: ambiente como estoque que pode colapsar', () => {
+  const runCustom = (id: string, seed: number, years: number) => {
+    const sc = BATTERY_SCENARIOS.find((s) => s.id === id)!;
+    return runSimulation(cohortData, { ...sc, seed, durationYears: years, regimeLocked: true }, years, {
+      lightMode: true,
+    });
+  };
+
+  it('totalitarismo de compadrio no árido esgota o solo, passa fome e perde população', () => {
+    for (const seed of [1, 2, 3]) {
+      const st = runCustom('custom_tot_crony_arid', seed, 300);
+      const pops = st.metrics.map((m) => m.population);
+      const peak = Math.max(...pops);
+      expect(Math.min(...st.metrics.map((m) => m.soilFertility))).toBeLessThan(0.5);
+      expect(Math.max(...st.metrics.slice(150).map((m) => m.avgHunger))).toBeGreaterThan(0.2);
+      expect(pops[pops.length - 1]!).toBeLessThan(peak * 0.75);
+    }
+  }, 120_000);
+
+  it('a eco-democracia árida recupera o ambiente em décadas, não em dez anos', () => {
+    const st = runCustom('eco_democracy_arid', 42, 60);
+    const env = (y: number) => st.metrics[y]!.environmentHealth;
+    expect(env(50) - env(10)).toBeGreaterThan(4);
+    expect(env(50)).toBeGreaterThan(env(0) + 8);
+  }, 60_000);
 });

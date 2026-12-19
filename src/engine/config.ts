@@ -95,12 +95,22 @@ export const SIMULATION_CONFIG = {
 
   environment: {
     initialHealth: 82,
-    industrialDegradationWeight: 1.45,
-    populationPressureWeight: 0.45,
-    outputDegradationWeight: 0.25,
     cleanTechThreshold: 1.25,
-    maxCleanTechBonus: 1.6,
-    infraRecoveryWeight: 0.9,
+    /** M-18: share of the gap closed per year when pressure pushes the environment down. */
+    pressureResponseRate: 0.12,
+    /** M-18: peak logistic regeneration rate (share of the gap per year at health 50). */
+    regenerationRate: 0.04,
+    /** M-18: below this health the ecosystem regenerates at a fraction of the normal rate. */
+    hysteresisThreshold: 30,
+    hysteresisRegenFactor: 0.5,
+    /** M-18: persistent soil damage (erosion) accumulated per year below the erosion threshold. */
+    erosionThreshold: 30,
+    erosionRate: 0.006,
+    soilRecoveryRate: 0.002,
+    soilRecoveryThreshold: 50,
+    maxSoilDamage: 0.6,
+    /** M-18: below this fertility the harvest falls with the square of the soil. */
+    soilYieldKnee: 0.5,
     droughtThreshold: 55,
     maxDroughtPenalty: 0.08,
   },

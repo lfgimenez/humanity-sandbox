@@ -211,6 +211,8 @@ export interface CityState {
   environmentHealth: number;
   /** 0.5 to 1.2 soil fertility multiplier */
   soilFertility: number;
+  /** M-18: persistent soil damage from erosion and shocks, subtracted from fertility. */
+  soilDamage?: number;
   /** Auto-calibrated base productivity by sector */
   sectorProductivityA: Record<ProductiveSector, number>;
   /** Auto-calibrated base food per farmer */
