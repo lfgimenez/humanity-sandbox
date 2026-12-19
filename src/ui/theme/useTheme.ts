@@ -2,21 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type ThemeName = 'light' | 'dark';
 
-const STORAGE_KEY = 'sandbox.theme';
-
-function readStored(): ThemeName | null {
-  try {
-    const v = window.localStorage.getItem(STORAGE_KEY);
-    return v === 'light' || v === 'dark' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Valor inicial: escolha guardada; senão a preferência do sistema. */
+/**
+ * Valor inicial: preferência do sistema (`prefers-color-scheme`).
+ *
+ * TODO(decisão do dono): a escolha do usuário ainda não é guardada em localStorage, porque
+ * `tests/polish.test.ts` audita que nenhum módulo de `src/` usa armazenamento do navegador.
+ * Ver docs/refinamento/DECISOES-INTERFACE.md (G-04) para o trecho que ativa a persistência
+ * junto com a exceção no teste.
+ */
 export function resolveInitialTheme(): ThemeName {
-  const stored = readStored();
-  if (stored) return stored;
   if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: light)').matches) {
     return 'light';
   }
@@ -29,7 +23,7 @@ export function applyTheme(theme: ThemeName): void {
   root.style.colorScheme = theme;
 }
 
-/** Tema com classe `dark` no `<html>`, lembrado em localStorage. */
+/** Tema com classe `dark` no `<html>`. */
 export function useTheme(): { theme: ThemeName; darkTheme: boolean; toggleTheme: () => void } {
   const [theme, setTheme] = useState<ThemeName>(resolveInitialTheme);
 
@@ -38,15 +32,7 @@ export function useTheme(): { theme: ThemeName; darkTheme: boolean; toggleTheme:
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((t) => {
-      const next: ThemeName = t === 'dark' ? 'light' : 'dark';
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        /* armazenamento indisponível: o tema vale só nesta sessão */
-      }
-      return next;
-    });
+    setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   }, []);
 
   return { theme, darkTheme: theme === 'dark', toggleTheme };
