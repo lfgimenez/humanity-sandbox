@@ -9,6 +9,8 @@ import rawData from '../humanidade_100.json';
 import { runSimulation } from '../src/engine/simulation';
 import { computeScenarioScore } from '../src/engine/scoring';
 import { BATTERY_SCENARIOS, CATASTROPHE_PAIR } from '../scripts/battery-scenarios';
+import { createScenario, SCENARIO_PRESETS } from '../src/scenarios/presets';
+import { CALIBRATION_SEEDS, median } from './helpers/seedMedian';
 
 const SEED = 42;
 const LONG = 120_000;
@@ -50,6 +52,24 @@ describe('alvos do refinamento (motor)', () => {
   it.fails('S-03: a catástrofe composta não melhora a nota', () => {
     expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
   }, LONG);
+
+  // Pacote K, item 5. Saiu do teste "Pacote #6" de longHorizonCalibration: com uma semente só (42), a
+  // cláusula de sobrevivência nunca era conferida porque as duas sociedades se extinguiam. Limite de 30
+  // pessoas no Ano 500, agora na mediana de 5 sementes (extinção conta como 0).
+  it.fails('K-5: sociedades ricas e envelhecidas mantêm 30 pessoas ou mais no Ano 500 (mediana de 5 sementes)', () => {
+    for (const [id, env] of [['state_capitalism_tech', undefined], ['social_democracy', 'aging_tech']] as const) {
+      const pops = CALIBRATION_SEEDS.map((seed) => {
+        const st = runSimulation(
+          rawData as any,
+          createScenario({ ...SCENARIO_PRESETS[id]!, ...(env ? { environmentId: env } : {}), seed, durationYears: 500, regimeLocked: true }),
+          500,
+          { lightMode: true }
+        );
+        return st.metrics[Math.min(500, st.metrics.length - 1)]!.population;
+      });
+      expect(median(pops), `${id} ${env ?? ''}`).toBeGreaterThanOrEqual(30);
+    }
+  }, 300_000);
 
   // Pacote F, item S-04 (social-democracia já supera comunismo utópico em 12/13 sementes após M-13 remover cota 18% grátis; auditoria restante de 0,96 continua em Pacote F — ver ACHADOS.md)
   it('S-04: o comunismo utópico não vence a social-democracia só por parâmetro declarado', () => {
