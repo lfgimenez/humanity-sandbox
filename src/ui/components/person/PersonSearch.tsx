@@ -23,7 +23,7 @@ export const PersonSearch: React.FC<PersonSearchProps> = ({
   selectedPersonId,
   onSelectPerson,
 }) => (
-    <div className="space-y-2 rounded-lg border border-border bg-raised p-2.5">
+    <div className="space-y-2 rounded-lg border border-control bg-raised p-2.5">
       <div className="flex items-center gap-1.5">
         <Search className="h-3.5 w-3.5 text-muted" />
         <input

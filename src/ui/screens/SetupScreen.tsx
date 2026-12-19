@@ -68,10 +68,12 @@ const Section: React.FC<{ id: string; step: number; title: string; children: Rea
   children,
   className,
 }) => (
-  <Card as="section" aria-labelledby={id} className={`min-w-0 p-4 ${className ?? ''}`}>
+  <Card as="section" aria-labelledby={`${id}-title`} className={`min-w-0 p-4 ${className ?? ''}`}>
     <h2 id={id} className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold text-ink">
-      <span className="num text-accent">{step}</span>
-      <span>{title}</span>
+      <span aria-hidden="true" className="num text-accent">
+        {step}
+      </span>
+      <span id={`${id}-title`}>{title}</span>
     </h2>
     {children}
   </Card>
@@ -178,7 +180,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         : `${changed} controles alterados`;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1280px] space-y-4 px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -390,7 +392,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         const v = Number.isFinite(n) ? Math.max(0, Math.min(50, Math.round(n))) : 0;
                         setDraft((p) => ({ ...p, immigrationPerYear: v }));
                       }}
-                      className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+                      className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
                     />
                   </Field>
                   <label className="flex items-start gap-2 rounded-control border border-border p-3 sm:col-span-2 md:max-xl:col-span-1">
@@ -427,7 +429,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   min={1}
                   value={draft.seed}
                   onChange={(e) => setDraft((p) => ({ ...p, seed: Math.max(1, Math.floor(Number(e.target.value)) || 1) }))}
-                  className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+                  className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
                 />
               </Field>
               <Field label="Horizonte">
@@ -481,6 +483,6 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         onConfirm={() => confirm && run(confirm)}
         onCancel={() => setConfirm(null)}
       />
-    </div>
+    </main>
   );
 };

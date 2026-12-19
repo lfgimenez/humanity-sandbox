@@ -235,7 +235,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as LineageSort)}
-                  className="rounded border border-border bg-surface px-1.5 py-0.5 text-[13px] text-ink"
+                  className="rounded border border-control bg-surface px-1.5 py-0.5 text-[13px] text-ink"
                 >
                   <option value="genetic">Ordenar: Pool genético</option>
                   <option value="living">Ordenar: Vivos</option>

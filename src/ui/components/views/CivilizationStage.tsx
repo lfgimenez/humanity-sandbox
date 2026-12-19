@@ -197,7 +197,7 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
               <select
                 value={colorMode}
                 onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-                className="min-h-8 rounded-control border border-border bg-surface px-2 text-[13px] text-ink max-sm:min-h-11"
+                className="min-h-8 rounded-control border border-control bg-surface px-2 text-[13px] text-ink max-sm:min-h-11"
               >
                 {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
                   <option key={m} value={m}>

@@ -681,7 +681,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               value={heatmapMode}
               aria-label="Mapa de calor"
               onChange={(e) => onChangeHeatmapMode(e.target.value as HeatmapMode)}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-ink"
+              className="rounded-md border border-control bg-surface px-2 py-1 text-[13px] text-ink"
             >
               {(Object.keys(HEATMAP_MODE_LABELS) as HeatmapMode[]).map((m) => (
                 <option key={m} value={m}>

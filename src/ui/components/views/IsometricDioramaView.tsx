@@ -648,7 +648,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
               type="button"
               aria-pressed={selectedDistrict === d.id}
               onClick={() => setSelectedDistrict((prev) => (prev === d.id ? null : d.id))}
-              className="min-h-8 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+              className="min-h-8 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
             >
               {d.namePt}: {d.pop} hab.
             </button>

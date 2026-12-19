@@ -90,7 +90,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <main className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-border bg-surface px-5">
         <Tabs<CompareTab>
           idBase="compare"
@@ -156,6 +156,6 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 };

@@ -288,7 +288,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
           )}
         </section>
 
-        <aside className="min-w-0 space-y-3">
+        <aside aria-label="Configuração do ranking" className="min-w-0 space-y-3">
           <Card className="p-4">
             <span className="label">Experimento</span>
             <div className="mt-2 grid grid-cols-2 gap-3">
@@ -301,7 +301,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                   value={runs}
                   disabled={running}
                   onChange={(e) => setRuns(Math.max(5, Math.min(50, Math.floor(Number(e.target.value)) || 5)))}
-                  className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink disabled:opacity-60"
+                  className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink disabled:opacity-60"
                 />
               </label>
               <label className="grid gap-1">
@@ -316,7 +316,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                   onChange={(e) =>
                     setYears(Math.max(50, Math.min(1000, Math.floor(Number(e.target.value)) || 50)))
                   }
-                  className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink disabled:opacity-60"
+                  className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink disabled:opacity-60"
                 />
               </label>
             </div>

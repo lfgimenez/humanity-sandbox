@@ -79,7 +79,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
               onChange={(e) => narrative.setApiKey(e.target.value)}
               placeholder="AIza..."
               autoComplete="off"
-              className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
+              className="w-full rounded-lg border border-control bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
             />
             <button
               type="button"
@@ -113,7 +113,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
             id={`${idPrefix}-gemini-model`}
             value={narrative.model}
             onChange={(e) => narrative.setModel(e.target.value as GeminiNarrativeModel)}
-            className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
+            className="w-full rounded-lg border border-control bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
           >
             {GEMINI_MODEL_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>

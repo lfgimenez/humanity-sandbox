@@ -603,7 +603,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <select
               value={presetAId}
               onChange={(e) => setPresetAId(e.target.value)}
-              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
+              className="min-w-0 flex-1 rounded border border-control bg-raised px-2 py-1"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
               <ScenarioPresetOptions />
@@ -616,7 +616,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <select
               value={presetBId}
               onChange={(e) => setPresetBId(e.target.value)}
-              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
+              className="min-w-0 flex-1 rounded border border-control bg-raised px-2 py-1"
             >
               <ScenarioPresetOptions />
             </select>
@@ -629,7 +629,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               min={1}
               value={sharedSeed}
               onChange={(e) => setSharedSeed(Math.max(1, Number(e.target.value) || 1))}
-              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
+              className="w-16 rounded border border-control bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
@@ -652,7 +652,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
                 }
               }}
               title="Alterar duração (1 a 2000 anos; Enter aplica sem reiniciar)"
-              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
+              className="w-16 rounded border border-control bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
