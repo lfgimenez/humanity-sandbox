@@ -11,24 +11,18 @@ import { LiveDecreesModal } from './components/scenarios/LiveDecreesModal';
 import { ScenarioConfigModal } from './components/scenarios/ScenarioConfigModal';
 import type { ForkComparatorSpec } from './components/scenarios/ScenarioComparatorView';
 import { FullStatsPanel } from './components/stats/FullStatsPanel';
-import { TimeControlBar } from './components/TimeControlBar';
-import { type AppViewMode, TopBar } from './components/TopBar';
 import { CivilizationStage, type StageViewMode } from './components/views/CivilizationStage';
+import { useHashRoute } from './hooks/useHashRoute';
 import { useNarrative } from './hooks/useNarrative';
 import { useSimulation } from './hooks/useSimulation';
+import { AppHeader, type AppMode } from './layout/AppHeader';
+import { IndicatorStrip } from './layout/IndicatorStrip';
+import { ConfirmDialog } from './primitives/ConfirmDialog';
+import { CompareScreen } from './screens/CompareScreen';
+import { Transport } from './transport/Transport';
 import { useTheme } from './theme/useTheme';
 import type { HeatmapMode, MapColorMode } from './utils/colors';
 
-const ScenarioComparatorView = lazy(() =>
-  import('./components/scenarios/ScenarioComparatorView').then((m) => ({
-    default: m.ScenarioComparatorView,
-  }))
-);
-const MonteCarloView = lazy(() =>
-  import('./components/scenarios/MonteCarloView').then((m) => ({
-    default: m.MonteCarloView,
-  }))
-);
 const ChallengesModal = lazy(() =>
   import('./components/scenarios/ChallengesModal').then((m) => ({
     default: m.ChallengesModal,
@@ -39,8 +33,16 @@ type RightTab = 'person' | 'stats' | 'lineages' | 'events';
 
 export const App: React.FC = () => {
   const sim = useSimulation();
-  const [appMode, setAppMode] = useState<AppViewMode>('simulation');
-  const [comparatorMounted, setComparatorMounted] = useState(false);
+  const [route, setRoute] = useHashRoute();
+  const appMode: AppMode = route === 'comparar' ? 'compare' : 'simulation';
+  const [pairRequest, setPairRequest] = useState(0);
+  const [compareMounted, setCompareMounted] = useState(route === 'comparar');
+  useEffect(() => {
+    if (route === 'comparar') setCompareMounted(true);
+  }, [route]);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { kind: 'reset' } | { kind: 'preset'; presetId: string } | null
+  >(null);
   const [stageView, setStageView] = useState<StageViewMode>('diorama');
   const { darkTheme, toggleTheme } = useTheme();
   const [rightTab, setRightTab] = useState<RightTab>('person');
@@ -145,6 +147,15 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [anyModalOpen, appMode, sim]);
 
+  const applyPreset = (id: string) => {
+    setNarrativeRunNonce((n) => n + 1);
+    void sim.selectScenarioPreset(id);
+  };
+  const resetNow = () => {
+    setNarrativeRunNonce((n) => n + 1);
+    void sim.resetSimulation();
+  };
+
   const handleSelectPerson = (id: number) => {
     sim.setSelectedPersonId(id);
     setRightTab('person');
@@ -153,35 +164,32 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen lg:h-screen">
       <div className="flex min-h-screen flex-col bg-bg text-ink lg:h-screen lg:overflow-hidden">
-        <TopBar
-          appMode={appMode}
-          onChangeAppMode={(m) => {
+        <AppHeader
+          mode={appMode}
+          onChangeMode={(m) => {
             sim.setIsPlaying(false);
-            if (m === 'comparator') setComparatorMounted(true);
-            setAppMode(m);
+            setRoute(m === 'compare' ? 'comparar' : 'simular');
           }}
           scenario={sim.scenario}
-          activeGovernment={sim.activeGovernment}
-          activeEconomy={sim.activeEconomy}
-          activeReligionPolicy={sim.activeReligionPolicy}
-          currentMetrics={sim.currentMetrics}
-          previousWindowMetrics={sim.metrics[Math.max(0, sim.viewYear - 10)] ?? null}
-          viewYear={sim.viewYear}
-          maxYear={sim.maxYear}
-          darkTheme={darkTheme}
-          onToggleTheme={toggleTheme}
           onSelectPreset={(id) => {
-            setNarrativeRunNonce((n) => n + 1);
-            void sim.selectScenarioPreset(id);
+            if (sim.maxYear > 0) setPendingConfirm({ kind: 'preset', presetId: id });
+            else applyPreset(id);
           }}
           onOpenConfig={() => setConfigOpen(true)}
           onOpenDecrees={() => setDecreesOpen(true)}
           onOpenChallenges={() => setChallengesOpen(true)}
           challengesCount={sim.scheduledChallenges.length}
-          onOpenNarrative={openNarrativeSummary}
-          onOpenAssumptions={() => setAssumptionsOpen(true)}
+          onOpenFork={() => {
+            sim.setIsPlaying(false);
+            setForkOpen(true);
+          }}
+          forkYear={sim.viewYear}
+          reportIsPrimary={scenarioReachedEnd}
+          onOpenReport={openNarrativeSummary}
           hasGeminiKey={narrative.hasApiKey}
-          highlightSummary={scenarioReachedEnd}
+          darkTheme={darkTheme}
+          onToggleTheme={toggleTheme}
+          onOpenAssumptions={() => setAssumptionsOpen(true)}
         />
 
         {sim.error && (
@@ -191,9 +199,17 @@ export const App: React.FC = () => {
         )}
 
         {appMode === 'simulation' && (
+          <IndicatorStrip
+            metrics={sim.metrics}
+            currentMetrics={sim.currentMetrics}
+            viewYear={sim.viewYear}
+          />
+        )}
+
+        {appMode === 'simulation' && (
           <>
             {/* Main Civilization Stage + Contextual Inspector */}
-            <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-12">
+            <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 pb-[84px] lg:grid-cols-12 lg:pb-3">
               <section className="min-h-[340px] lg:col-span-7 xl:col-span-8">
                 <ErrorBoundary regionLabel="palco">
                   <CivilizationStage
@@ -335,7 +351,7 @@ export const App: React.FC = () => {
               </aside>
             </main>
 
-            <TimeControlBar
+            <Transport
               viewYear={sim.viewYear}
               maxYear={sim.maxYear}
               durationYears={sim.scenario.durationYears}
@@ -345,6 +361,7 @@ export const App: React.FC = () => {
               endYear={sim.endYear}
               endCause={sim.endCause}
               events={sim.events}
+              metrics={sim.metrics}
               pauseOnMajorEvent={pauseOnMajorEvent}
               onTogglePauseOnMajorEvent={() => setPauseOnMajorEvent((v) => !v)}
               onTogglePlay={() => sim.setIsPlaying((p) => !p)}
@@ -358,52 +375,57 @@ export const App: React.FC = () => {
                 void sim.seekYear(y);
               }}
               onReset={() => {
-                setNarrativeRunNonce((n) => n + 1);
-                void sim.resetSimulation();
-              }}
-              onOpenFork={() => {
                 sim.setIsPlaying(false);
-                setForkOpen(true);
+                if (sim.maxYear > 0) setPendingConfirm({ kind: 'reset' });
+                else resetNow();
               }}
-              onChangeDurationYears={(years) => void sim.updateDurationYears(years)}
+              onExtendHorizon={() =>
+                void sim.updateDurationYears(Math.min(2000, sim.scenario.durationYears + 50))
+              }
             />
           </>
         )}
 
-        {comparatorMounted && (
-          <div className={appMode === 'comparator' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-            <ErrorBoundary regionLabel="comparador">
-              <Suspense fallback={<LazyViewFallback label="Carregando comparador de cenários..." />}>
-                <ScenarioComparatorView
-                  currentScenario={sim.scenario}
-                  initialForkSpec={forkComparatorSpec}
-                  darkTheme={darkTheme}
-                  narrative={narrative}
-                  isActive={appMode === 'comparator'}
-                />
-              </Suspense>
-            </ErrorBoundary>
+        {compareMounted && (
+          <div className={appMode === 'compare' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+            <CompareScreen
+              currentScenario={sim.scenario}
+              initialForkSpec={forkComparatorSpec}
+              darkTheme={darkTheme}
+              narrative={narrative}
+              isActive={appMode === 'compare'}
+              pairRequest={pairRequest}
+              onRunMonteCarlo={sim.runMonteCarloSim}
+            />
           </div>
         )}
 
-        {appMode === 'montecarlo' && (
-          <ErrorBoundary regionLabel="Monte Carlo">
-            <Suspense fallback={<LazyViewFallback label="Carregando modo Monte Carlo..." />}>
-              <MonteCarloView
-                currentScenario={sim.scenario}
-                narrative={narrative}
-                onRunMonteCarlo={sim.runMonteCarloSim}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+        <ConfirmDialog
+          open={pendingConfirm !== null}
+          title={pendingConfirm?.kind === 'reset' ? 'Reiniciar a simulação?' : 'Trocar de cenário?'}
+          message={
+            <p>
+              A simulação já tem {sim.maxYear} {sim.maxYear === 1 ? 'ano' : 'anos'}. Se continuar, esses anos
+              são descartados e o ano 0 volta a ser o início.
+            </p>
+          }
+          confirmLabel={pendingConfirm?.kind === 'reset' ? 'Reiniciar' : 'Trocar de cenário'}
+          danger
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            const action = pendingConfirm;
+            setPendingConfirm(null);
+            if (action?.kind === 'reset') resetNow();
+            else if (action?.kind === 'preset') applyPreset(action.presetId);
+          }}
+        />
 
         <ScenarioConfigModal
           open={configOpen}
           onClose={() => setConfigOpen(false)}
           scenario={sim.scenario}
           onApplyScenario={(newScen) => {
-            setAppMode('simulation');
+            setRoute('simular');
             setNarrativeRunNonce((n) => n + 1);
             void sim.applyCustomScenario(newScen);
           }}
@@ -459,8 +481,8 @@ export const App: React.FC = () => {
               branchOverrides: overrides,
               appliedDecrees: sim.appliedDecrees.map((d) => ({ ...d })),
             });
-            setComparatorMounted(true);
-            setAppMode('comparator');
+            setPairRequest((n) => n + 1);
+            setRoute('comparar');
           }}
         />
 
@@ -514,12 +536,6 @@ const TabButton: React.FC<{
     {icon}
     <span className="truncate">{label}</span>
   </button>
-);
-
-const LazyViewFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div className="flex flex-1 items-center justify-center p-8 text-[13px] font-medium text-muted">
-    {label}
-  </div>
 );
 
 export default App;

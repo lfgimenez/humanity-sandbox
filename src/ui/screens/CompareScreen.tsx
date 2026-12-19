@@ -1,0 +1,114 @@
+import React, { lazy, Suspense, useState } from 'react';
+import type { ScenarioConfig } from '../../engine/types';
+import type { MonteCarloProgress, MonteCarloResult } from '../../engine/types';
+import type { NarrativeController } from '../hooks/useNarrative';
+import type { ForkComparatorSpec } from '../components/scenarios/ScenarioComparatorView';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { TabPanel, Tabs } from '../primitives/Tabs';
+
+const ScenarioComparatorView = lazy(() =>
+  import('../components/scenarios/ScenarioComparatorView').then((m) => ({
+    default: m.ScenarioComparatorView,
+  }))
+);
+const MonteCarloView = lazy(() =>
+  import('../components/scenarios/MonteCarloView').then((m) => ({ default: m.MonteCarloView }))
+);
+
+type CompareTab = 'ranking' | 'pair';
+
+interface CompareScreenProps {
+  currentScenario: ScenarioConfig;
+  initialForkSpec: ForkComparatorSpec | null;
+  darkTheme: boolean;
+  narrative: NarrativeController;
+  isActive: boolean;
+  /** Abre direto na comparação lado a lado (vem de Bifurcar e comparar). */
+  pairRequest: number;
+  onRunMonteCarlo: (
+    scenario: ScenarioConfig,
+    runs: number,
+    years: number,
+    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void }
+  ) => Promise<MonteCarloResult>;
+}
+
+const Fallback: React.FC<{ label: string }> = ({ label }) => (
+  <div className="flex flex-1 items-center justify-center p-8 text-[13px] font-medium text-muted">{label}</div>
+);
+
+/** Tela Comparar: ranking por sementes (antes Monte Carlo) e dois cenários lado a lado. */
+export const CompareScreen: React.FC<CompareScreenProps> = ({
+  currentScenario,
+  initialForkSpec,
+  darkTheme,
+  narrative,
+  isActive,
+  pairRequest,
+  onRunMonteCarlo,
+}) => {
+  const [tab, setTab] = useState<CompareTab>('ranking');
+  const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false });
+  const activeTab = tab;
+
+  React.useEffect(() => {
+    if (pairRequest > 0) {
+      setTab('pair');
+      setVisited((v) => ({ ...v, pair: true }));
+    }
+  }, [pairRequest]);
+
+  const choose = (next: CompareTab) => {
+    setTab(next);
+    setVisited((v) => ({ ...v, [next]: true }));
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="border-b border-border bg-surface px-5">
+        <Tabs<CompareTab>
+          idBase="compare"
+          ariaLabel="Tipo de comparação"
+          value={activeTab}
+          onChange={choose}
+          items={[
+            { id: 'ranking', label: 'Ranking por sementes' },
+            { id: 'pair', label: 'Dois cenários lado a lado' },
+          ]}
+          className="max-w-xl border-b-0"
+        />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+        <TabPanel idBase="compare" id="ranking" active={activeTab === 'ranking'} className="flex min-h-0 flex-1 flex-col">
+          <ErrorBoundary regionLabel="ranking por sementes">
+            <Suspense fallback={<Fallback label="Carregando o ranking por sementes..." />}>
+              {visited.ranking && (
+                <MonteCarloView
+                  currentScenario={currentScenario}
+                  narrative={narrative}
+                  onRunMonteCarlo={onRunMonteCarlo}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
+        </TabPanel>
+        {/* O comparador fica montado depois da primeira visita para guardar os resultados. */}
+        {visited.pair && (
+          <div className={activeTab === 'pair' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+            <ErrorBoundary regionLabel="comparador">
+              <Suspense fallback={<Fallback label="Carregando o comparador de cenários..." />}>
+                <ScenarioComparatorView
+                  currentScenario={currentScenario}
+                  initialForkSpec={initialForkSpec}
+                  darkTheme={darkTheme}
+                  narrative={narrative}
+                  isActive={isActive && activeTab === 'pair'}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
