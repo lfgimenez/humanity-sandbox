@@ -1,25 +1,12 @@
 import { Maximize2, X } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import type {
   PersonStaticMeta,
   PersonYearSnapshot,
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import { formatNum, formatUsd, roundTo } from '../../utils/format';
+import { roundTo } from '../../utils/format';
 import {
   extractChartMilestones,
   type MilestoneFilterMode,
@@ -30,7 +17,14 @@ import { CausalXRayCard } from './CausalXRayCard';
 import { GroupComparisonPanel } from './GroupComparisonPanel';
 import { PoliticalCompassCard } from './PoliticalCompassCard';
 import { Modal } from '../../primitives';
-import { CHART } from '../../theme/chartColors';
+import { type MetricChartConfig, MetricLineChart, type StatsRow } from './MetricLineChart';
+import {
+  CULTURE_CHARTS,
+  DEMOGRAPHY_CHARTS,
+  ECONOMY_CHARTS,
+  RELIGIOSITY_CHART,
+  VALUE_AXIS_CHARTS,
+} from './statsCharts';
 
 interface FullStatsPanelProps {
   metrics: YearMetrics[];
@@ -43,15 +37,7 @@ interface FullStatsPanelProps {
 
 type StatsSubTab = 'demography' | 'economy' | 'culture' | 'groups';
 
-const TOOLTIP_STYLE: React.CSSProperties = {
-  fontSize: '11px',
-  backgroundColor: CHART.surface,
-  borderColor: CHART.border,
-  color: CHART.ink,
-  borderRadius: '8px',
-};
-
-const CHART_MARGIN = { top: 8, right: 16, left: 4, bottom: 2 };
+type WindowYears = 50 | 100 | 0;
 
 export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   metrics,
@@ -63,6 +49,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<StatsSubTab>('demography');
   const [milestoneMode, setMilestoneMode] = useState<MilestoneFilterMode>('major');
+  const [windowYears, setWindowYears] = useState<WindowYears>(0);
   const [expanded, setExpanded] = useState(false);
   const closeExpanded = useCallback(() => setExpanded(false), []);
 
@@ -71,18 +58,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     [events, milestoneMode]
   );
 
-  const {
-    series,
-    unempDomainMax,
-    priceDomainMax,
-    hungerDomainMax,
-    techDomainMax,
-  } = useMemo(() => {
-    let maxUnempOrInf = 15;
-    let maxPrice = 1.4;
-    let maxHunger = 10;
-    let maxTech = 1.5;
-
+  const series = useMemo((): StatsRow[] => {
     const rows = metrics.map((m) => {
       const relShares = normalizeSharesTo100([
         m.religionCounts.cristianismo,
@@ -105,12 +81,6 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
       const priceIndex = roundTo(m.priceIndex, 2);
       const avgHungerPct = roundTo((m.avgHunger * 100), 1);
       const technology = roundTo(m.technology, 2);
-
-      if (unemploymentPct > maxUnempOrInf) maxUnempOrInf = unemploymentPct;
-      if (informalPct > maxUnempOrInf) maxUnempOrInf = informalPct;
-      if (priceIndex > maxPrice) maxPrice = priceIndex;
-      if (avgHungerPct > maxHunger) maxHunger = avgHungerPct;
-      if (technology > maxTech) maxTech = technology;
 
       return {
         year: m.year,
@@ -162,28 +132,36 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
       };
     });
 
-    return {
-      series: rows,
-      unempDomainMax: Math.min(100, Math.max(20, Math.ceil((maxUnempOrInf + 4) / 5) * 5)),
-      priceDomainMax: roundTo((Math.ceil((maxPrice + 0.15) * 4) / 4), 2),
-      hungerDomainMax: Math.min(100, Math.max(20, Math.ceil((maxHunger + 4) / 20) * 20)),
-      techDomainMax: roundTo((Math.ceil((maxTech + 0.25) * 2) / 2), 1),
-    };
+    return rows;
   }, [metrics]);
+
+  const maxSeriesYear = series.length > 0 ? series[series.length - 1]!.year : 0;
+  const windowed = useMemo(
+    () => (windowYears === 0 ? series : series.filter((r) => r.year >= maxSeriesYear - windowYears)),
+    [series, windowYears, maxSeriesYear]
+  );
 
   const currentMetrics = metrics[viewYear] ?? metrics[metrics.length - 1] ?? null;
   const previousMetrics = viewYear > 0 ? (metrics[viewYear - 1] ?? null) : null;
 
-  const handleChartClick = (state: { activeLabel?: string | number } | null) => {
-    if (state?.activeLabel !== undefined) {
-      const y = Number(state.activeLabel);
-      if (Number.isFinite(y)) onSeekYear(y);
-    }
-  };
-
   if (series.length === 0) {
     return <div className="p-4 text-[13px] text-muted">Aguardando métricas...</div>;
   }
+
+  const smallPopulation = currentMetrics !== null && currentMetrics.population < 50;
+
+  const renderChart = (config: MetricChartConfig, heightClass: string, compact = false) => (
+    <MetricLineChart
+      key={config.id}
+      config={config}
+      rows={windowed}
+      viewYear={viewYear}
+      milestones={milestones}
+      onSeekYear={onSeekYear}
+      heightClass={heightClass}
+      compact={compact}
+    />
+  );
 
   const renderDashboardContent = (isExpanded: boolean) => {
     const chartHeightClass = isExpanded ? 'h-56' : 'h-48';
@@ -198,7 +176,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             {(
               [
                 ['none', 'Nenhum'],
-                ['major', 'Crises & Regimes'],
+                ['major', 'Crises e regimes'],
                 ['all', 'Todos'],
               ] as Array<[MilestoneFilterMode, string]>
             ).map(([m, label]) => (
@@ -218,9 +196,34 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             ))}
           </div>
 
+          <div role="group" aria-label="Janela de anos" className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold uppercase tracking-wider">Janela:</span>
+            {(
+              [
+                [50, '50 anos'],
+                [100, '100 anos'],
+                [0, 'Tudo'],
+              ] as Array<[WindowYears, string]>
+            ).map(([w, label]) => (
+              <button
+                key={w}
+                type="button"
+                aria-pressed={windowYears === w}
+                onClick={() => setWindowYears(w)}
+                className={`rounded px-1.5 py-0.5 font-medium transition ${
+                  windowYears === w
+                    ? 'bg-accent text-on-accent'
+                    : 'bg-surface text-muted ring-1 ring-border hover:bg-raised'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-warn" /> Ano atual
+              <span className="h-2 w-2 rounded-full bg-muted" /> Ano atual
             </span>
             {milestoneMode !== 'none' && (
               <>
@@ -240,6 +243,12 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
           </div>
         </div>
 
+        {smallPopulation && (
+          <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-[13px] text-ink">
+            Indicadores instáveis com população pequena: com menos de 50 habitantes, um nascimento ou uma morte muda o número.
+          </p>
+        )}
+
         {subTab === 'demography' && (
           <div className={gridClass}>
             <AgePyramidChart
@@ -247,254 +256,11 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               metaMap={personsMetaMap}
               viewYear={viewYear}
             />
-
-            <ChartCard title="População Total & Domicílios" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(l) => `Ano ${l}`} />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  {milestones.map((m) => (
-                    <ReferenceLine key={`p-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
-                  ))}
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="population" name="Habitantes" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="householdsCount" name="Domicílios" stroke={CHART.muted} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Nascimentos & Óbitos por Ano" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(l) => `Ano ${l}`} />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="births" name="Nascimentos" stroke={CHART.green} dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="deaths" name="Óbitos" stroke={CHART.vermilion} dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard
-              title="Expectativa de Vida (e0) e Idade Média ao Morrer (10a)"
-              heightClass={chartHeightClass}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, 95]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}a`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, name: string) => [`${formatNum(v, 1)} anos`, name]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  {milestones.map((m) => (
-                    <ReferenceLine key={`e0-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
-                  ))}
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="lifeExpectancy" name="Exp. vida (e0)" stroke="var(--color-rose-400, currentColor)" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="meanAgeAtDeath" name="Idade média ao morrer (10a)" stroke="var(--color-sky-400, currentColor)" strokeDasharray="4 3" dot={false} strokeWidth={1.6} connectNulls={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Taxa de Fertilidade Total (filhos / mulher)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} domain={[0, 4]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => formatNum(v, 1)} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [formatNum(v, 2), 'TFR']}
-                  />
-                  <ReferenceLine y={2.1} stroke={CHART.muted} strokeDasharray="4 4" />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="tfr" name="Fertilidade (TFR)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Mortalidade Infantil (média móvel 10a, ‰)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}‰`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 1)}‰`, 'Mortalidade infantil (10a)']}
-                  />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="infantMortalityRate" name="Mort. infantil (10a, ‰)" stroke="var(--color-amber-500, currentColor)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            {DEMOGRAPHY_CHARTS.map((config) => renderChart(config, chartHeightClass))}
           </div>
         )}
 
-        {subTab === 'economy' && (
-          <div className={gridClass}>
-            <ChartCard title="PIB per capita (US$ anuais)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis
-                    width={52}
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={(v: number) => (v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)}
-                  />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [formatUsd(v), 'PIB / capita']}
-                  />
-                  {milestones.map((m) => (
-                    <ReferenceLine key={`gdp-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
-                  ))}
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="gdpPerCapita" name="PIB/capita" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Índice de Preços (Custo de Vida · Base 1,00)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis
-                    width={44}
-                    domain={[0.7, priceDomainMax]}
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={(v: number) => formatNum(v, 2)}
-                  />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [formatNum(v, 2), 'Índice de preços']}
-                  />
-                  <ReferenceLine y={1} stroke={CHART.muted} strokeDasharray="4 4" />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="priceIndex" name="Índice de preços" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Desigualdade — Índice de Gini (0 = igual · 1 = máx.)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => formatNum(v, 2)} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [formatNum(v, 2), n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="incomeGini" name="Gini Renda" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="wealthGini" name="Gini Patrimônio" stroke={CHART.pink} dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Distribuição de Adultos por Faixa de Renda (%)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis
-                    width={46}
-                    domain={[0, 100]}
-                    allowDataOverflow
-                    ticks={[0, 25, 50, 75, 100]}
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={(v: number) => `${v}%`}
-                  />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Area type="monotone" dataKey="povExtremePct" stackId="1" name="Extrema (<$785)" stroke={CHART.vermilion} fill={CHART.vermilion} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povModeratePct" stackId="1" name="Moderada" stroke={CHART.orange} fill={CHART.orange} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povMiddlePct" stackId="1" name="Média" stroke={CHART.blue} fill={CHART.blue} fillOpacity={0.55} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povHighPct" stackId="1" name="Alta (>$25k)" stroke={CHART.green} fill={CHART.green} fillOpacity={0.6} isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Desemprego & Setor Informal (% da força de trabalho)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, unempDomainMax]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="unemploymentPct" name="Desemprego (%)" stroke={CHART.vermilion} dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="informalPct" name="Informal (%)" stroke={CHART.orange} dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Meio Ambiente & Fertilidade do Solo (%)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, 120]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="environmentHealth" name="Saúde Ambiental (%)" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="soilFertilityPct" name="Fertilidade Solo (%)" stroke={CHART.green} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Progresso Tecnológico (Ano 0 = 1,0×)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[1, techDomainMax]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${formatNum(v, 1)}×`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 2)}×`, 'Tecnologia']}
-                  />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="technology" name="Tecnologia" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-          </div>
-        )}
+        {subTab === 'economy' && <div className={gridClass}>{ECONOMY_CHARTS.map((config) => renderChart(config, chartHeightClass))}</div>}
 
         {subTab === 'culture' && (
           <div className={gridClass}>
@@ -512,175 +278,16 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               </div>
             )}
 
-            <ChartCard title="Espectro Esquerda ↔ Direita (−1 a +1)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} domain={[-1, 1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => formatNum(v, 1)} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [formatNum(v, 2), n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine y={0} stroke={CHART.muted} strokeDasharray="3 3" />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="popEconAxis" name="População (Esq↔Dir)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="govEconAxis" name="Governo (Esq↔Dir)" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            {CULTURE_CHARTS.map((config) => renderChart(config, chartHeightClass))}
 
-            <ChartCard title="Legitimidade Política (%) · Limiar de crise = 35%" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 1)}%`, 'Legitimidade']}
-                  />
-                  <ReferenceLine y={35} stroke={CHART.vermilion} strokeDasharray="4 4" />
-                  {milestones.map((m) => (
-                    <ReferenceLine key={`leg-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
-                  ))}
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="legitimacyPct" name="Legitimidade (%)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            <section className={`space-y-1.5 ${isExpanded ? 'lg:col-span-2' : ''}`} aria-label="Valores médios da sociedade">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink">Valores médios (−1 a +1)</h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+                {VALUE_AXIS_CHARTS.map((config) => renderChart(config, 'h-28', true))}
+              </div>
+            </section>
 
-            <ChartCard title="Felicidade & Saúde Médias (0–100 pts)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 10 }} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)} pts`, n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgHappiness" name="Felicidade" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="avgHealth" name="Saúde" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Escolaridade Média (0 a 5)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={40} domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} tick={{ fontSize: 10 }} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [formatNum(v, 2), 'Escolaridade']}
-                  />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgEducation" name="Escolaridade" stroke={CHART.pink} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Fome Média (% da população)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis
-                    width={44}
-                    domain={[0, hungerDomainMax]}
-                    ticks={[0, hungerDomainMax * 0.25, hungerDomainMax * 0.5, hungerDomainMax * 0.75, hungerDomainMax]}
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={(v: number) => `${Math.round(v)}%`}
-                  />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
-                  />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgHungerPct" name="Fome média (%)" stroke={CHART.vermilion} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Participação das Religiões (%)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis
-                    width={46}
-                    domain={[0, 100]}
-                    allowDataOverflow
-                    ticks={[0, 25, 50, 75, 100]}
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={(v: number) => `${v}%`}
-                  />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Area type="monotone" dataKey="relCrist" stackId="1" name="Crist." stroke={CHART.blue} fill={CHART.blue} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relIslam" stackId="1" name="Islam." stroke={CHART.green} fill={CHART.green} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relHindu" stackId="1" name="Hindu" stroke={CHART.orange} fill={CHART.orange} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relBud" stackId="1" name="Bud." stroke={CHART.yellow} fill={CHART.yellow} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relNone" stackId="1" name="Sem rel." stroke={CHART.muted} fill={CHART.muted} fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relOther" stackId="1" name="Outras" stroke={CHART.pink} fill={CHART.pink} fillOpacity={0.6} isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="5 Eixos de Valores Médios (−1 a +1)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={42} domain={[-1, 1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => formatNum(v, 1)} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number, n: string) => [formatNum(v, 2), n]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine y={0} stroke={CHART.muted} strokeDasharray="3 3" />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="valAuthority" name="Autoridade" stroke={CHART.vermilion} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valTradition" name="Tradição" stroke={CHART.orange} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valCollectivism" name="Coletivismo" stroke={CHART.green} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valNationalism" name="Nacionalismo" stroke={CHART.blue} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valPragmatism" name="Pragmatismo" stroke={CHART.pink} dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title="Religiosidade Média (%)" heightClass={chartHeightClass}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={series} onClick={handleChartClick} margin={CHART_MARGIN}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-                  <XAxis dataKey="year" type="number" domain={[0, 'dataMax']} allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <YAxis width={44} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 10 }} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ano ${l}`}
-                    formatter={(v: number) => [`${formatNum(v, 1)}%`, 'Religiosidade média']}
-                  />
-                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="meanReligiosityPct" name="Religiosidade (%)" stroke={CHART.pink} dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            {renderChart(RELIGIOSITY_CHART, chartHeightClass)}
           </div>
         )}
 
@@ -706,7 +313,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
           [
             ['demography', 'Demografia'],
             ['economy', 'Economia'],
-            ['culture', 'Cultura & Pol.'],
+            ['culture', 'Cultura e política'],
             ['groups', 'Grupos'],
           ] as Array<[StatsSubTab, string]>
         ).map(([id, label]) => (
@@ -731,8 +338,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          title="Expandir dashboard em tela ampla"
-          aria-label="Expandir dashboard de estatísticas"
+          title="Expandir os gráficos em tela ampla"
+          aria-label="Expandir os gráficos"
           className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[13px] font-semibold text-ink transition hover:bg-raised"
         >
           <Maximize2 className="h-3 w-3" />
@@ -757,7 +364,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   id="expanded-stats-title"
                   className="text-sm font-bold text-ink"
                 >
-                  Dashboard Completo de Estatísticas — Ano {viewYear}
+                  Gráficos completos — ano {viewYear}
                 </h2>
                 <span className="text-[13px] text-muted">
                   Clique em qualquer ponto dos gráficos para navegar no replay
@@ -766,7 +373,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                aria-label="Fechar dashboard expandido"
+                aria-label="Fechar os gráficos expandidos"
                 className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
               >
                 <X className="h-4 w-4" />
@@ -779,16 +386,3 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     </>
   );
 };
-
-const ChartCard: React.FC<{
-  title: string;
-  heightClass: string;
-  children: React.ReactNode;
-}> = ({ title, heightClass, children }) => (
-  <div className="rounded-lg border border-border bg-surface p-3">
-    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
-      {title}
-    </h3>
-    <div className={`${heightClass} w-full tabular-nums`}>{children}</div>
-  </div>
-);
