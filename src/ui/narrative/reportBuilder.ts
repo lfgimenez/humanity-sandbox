@@ -360,7 +360,7 @@ export function buildScenarioFullReport(params: {
       (v) => `${formatNum(v, 1)}%`,
       { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'neutral' }
     ),
-    makeRow('Índice de preços', first.priceIndex, last.priceIndex, (v) => formatNum(v, 2), {
+    makeRow('Índice de escassez', first.priceIndex, last.priceIndex, (v) => formatNum(v, 2), {
       decimalsForDelta: 2,
       higherIsBetter: 'neutral',
     }),

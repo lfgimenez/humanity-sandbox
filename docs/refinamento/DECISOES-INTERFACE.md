@@ -154,3 +154,6 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - **Ano 0 sem nota.** A faixa de indicadores mostra "—" e "Aparece depois da primeira simulação" no Ano 0; a aba Nota diz para apertar Reproduzir.
 - **S-05.** Todo `computeSnapshotScore` em `src/ui` passa `{ reference: <Ano 0 da execução> }`: `ScenarioComparatorView` (série, nota do ano e diferença, uma referência por lado), `advancedReports` (linha "Nota do ano" do comparador, uma referência por lado) e `reportBuilder` (marcos da trajetória). `computeScenarioScore` já usa o Ano 0 por padrão. O teste de código-fonte confere que nenhuma chamada fica sem `reference`.
 - **Não feito:** o interruptor `normativeFreedomPenalty` (S-01), fora dos itens.
+
+### M-16. "Índice de escassez"
+- O rótulo "Índice de preços" saiu do gráfico de estatísticas (título e série em `statsCharts.ts`) e da linha do relatório (`reportBuilder.ts`). O campo continua `priceIndex` no motor. Teste: `tests/uiRotulos.test.ts`.

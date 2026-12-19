@@ -68,12 +68,12 @@ export const ECONOMY_CHARTS: MetricChartConfig[] = [
   },
   {
     id: 'prices',
-    title: 'Índice de preços (base 1,00)',
+    title: 'Índice de escassez (base 1,00)',
     unit: 'num',
     digits: 2,
     domain: { kind: 'dynamic', min: 0.7, maxAtLeast: 1.4, step: 0.25, pad: 0.15 },
     refLines: [{ y: 1, color: CHART.muted }],
-    series: [{ key: 'priceIndex', label: 'Índice de preços', color: CHART.orange }],
+    series: [{ key: 'priceIndex', label: 'Índice de escassez', color: CHART.orange }],
   },
   {
     id: 'gini',
