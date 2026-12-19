@@ -144,3 +144,40 @@ export function buildRegimeSpans(
   spans.push({ fromYear: start.year, toYear: prev.year, governmentId: start.governmentId });
   return spans;
 }
+
+/** F-08: faixa de regime com a forma como o regime entrou (evento de troca de regime do motor). */
+export interface AnnotatedRegimeSpan extends RegimeSpan {
+  entry: { transitionType: string; violent: boolean; conflictYears: number } | null;
+}
+
+/**
+ * Liga cada faixa ao evento `regime_change` que a abriu: mesmo regime de destino (`metadata.to`) e ano
+ * a um de distância do início da faixa. A primeira faixa e as sem evento ficam com `entry: null`.
+ */
+export function annotateRegimeSpans(spans: RegimeSpan[], events: SimulationEvent[]): AnnotatedRegimeSpan[] {
+  const changes = events.filter((e) => e.type === 'regime_change' && typeof e.metadata?.to === 'string');
+  return spans.map((s, i) => {
+    if (i === 0) return { ...s, entry: null };
+    const ev = changes.find((e) => e.metadata!.to === s.governmentId && Math.abs(e.year - s.fromYear) <= 1);
+    const meta = ev?.metadata;
+    if (!ev || !meta || typeof meta.transitionType !== 'string') return { ...s, entry: null };
+    return {
+      ...s,
+      entry: {
+        transitionType: meta.transitionType,
+        violent: meta.violent === true,
+        conflictYears: typeof meta.conflictYears === 'number' ? meta.conflictYears : 0,
+      },
+    };
+  });
+}
+
+/** Texto da faixa para dica e leitor de tela. */
+export function regimeSpanTitle(name: string, s: AnnotatedRegimeSpan): string {
+  const base = `${name}: anos ${s.fromYear} a ${s.toYear}`;
+  if (!s.entry) return base;
+  const how = s.entry.violent
+    ? `violenta${s.entry.conflictYears > 0 ? `, ${s.entry.conflictYears} ${s.entry.conflictYears === 1 ? 'ano' : 'anos'} de conflito` : ''}`
+    : 'pacífica';
+  return `${base}. Entrou por ${s.entry.transitionType} (${how})`;
+}

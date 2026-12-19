@@ -160,5 +160,10 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 
 ### F-02. "Por que isso aconteceu" com os dados do evento (resolve `TODO(motor)` 4 do pacote H)
 - `explainEvent(evento, tipo)` em `src/ui/copy/eventExplanations.ts`. Na troca de regime com `metadata`, o botão mostra o texto geral, as causas (`metadata.causes`, separadas por ponto e vírgula), o tipo de transição (`transitionType`, violenta ou pacífica, com `conflictYears`) e o risco de ruptura (`hazard`). Sem `metadata` ou em outros tipos, o texto geral de antes.
-- **Diferença do prompt J:** o prompt fala em `causalBreakdown` com três fatores e valor. O evento do motor não traz esse campo; traz `causes` como texto. A interface mostra as causas como lista, sem valor numérico separado. Os números vêm embutidos no texto do motor ("legitimidade 18%").
+- **Diferença do prompt J:** o prompt fala em `causalBreakdown` com três fatores e valor. `causalBreakdown` está nas métricas anuais (`YearMetrics`), não no evento de troca de regime, e o pedido desta sessão manda usar `metadata.causes`, `transitionType` e `violent`. A interface mostra as causas como lista, sem valor numérico separado. Os números vêm embutidos no texto do motor ("legitimidade 18%").
 - Teste: `tests/uiEventExplanations.test.ts`.
+
+### F-08. Faixa de regime com um segmento por período
+- A faixa já tinha um segmento por período (`buildRegimeSpans`, pacote H). Esta etapa liga cada segmento ao evento `regime_change` que o abriu (`annotateRegimeSpans`: mesmo regime de destino, ano a um de distância). A dica de cada segmento diz como o regime entrou ("Entrou por golpe militar (violenta, 2 anos de conflito)"), e transição violenta leva uma borda esquerda no tom de alerta. Um parágrafo só para leitor de tela lista todos os regimes (`aria-describedby` da linha do tempo).
+- Estado vazio: sem eventos ou sem métricas, a faixa não tem segmentos nem texto extra. Testes em `tests/uiStagePacote.test.ts`.
+- **Não conferido no navegador:** a borda de transição violenta e o contraste dos dois tons alternados.

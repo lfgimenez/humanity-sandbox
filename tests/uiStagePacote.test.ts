@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimulationEvent } from '../src/engine/types';
 import { packDots, pickDotPeople } from '../src/ui/stage/districtLayout';
-import { buildRegimeSpans, buildTimelineMarks, classifyEvent } from '../src/ui/utils/eventMarks';
+import { annotateRegimeSpans, regimeSpanTitle, buildRegimeSpans, buildTimelineMarks, classifyEvent } from '../src/ui/utils/eventMarks';
 import { formatSigned, formatUsdShort } from '../src/ui/utils/format';
 
 describe('Interface: mapa de distritos (D-05)', () => {
@@ -60,6 +60,40 @@ describe('Interface: marcas da linha do tempo (D-06)', () => {
       { fromYear: 0, toYear: 2, governmentId: 'a' },
       { fromYear: 2, toYear: 3, governmentId: 'b' },
     ]);
+  });
+});
+
+describe('Interface: faixa de regime com a forma da transição (F-08)', () => {
+  const spans = buildRegimeSpans([
+    { year: 0, governmentId: 'a' },
+    { year: 1, governmentId: 'a' },
+    { year: 2, governmentId: 'b' },
+    { year: 3, governmentId: 'b' },
+    { year: 4, governmentId: 'c' },
+  ]);
+  const change = (year: number, to: string, transitionType: string, violent: boolean, conflictYears: number) =>
+    ({
+      year,
+      type: 'regime_change',
+      descriptionPt: 'troca',
+      metadata: { from: 'x', to, transitionType, violent, conflictYears },
+    }) as const;
+
+  it('um segmento por período, com o evento que abriu cada um', () => {
+    const out = annotateRegimeSpans(spans, [change(1, 'b', 'golpe militar', true, 2), change(4, 'c', 'reforma pacífica', false, 0)]);
+    expect(out).toHaveLength(3);
+    expect(out[0]!.entry).toBeNull();
+    expect(out[1]!.entry).toEqual({ transitionType: 'golpe militar', violent: true, conflictYears: 2 });
+    expect(out[2]!.entry).toEqual({ transitionType: 'reforma pacífica', violent: false, conflictYears: 0 });
+    expect(regimeSpanTitle('Junta', out[1]!)).toBe('Junta: anos 2 a 4. Entrou por golpe militar (violenta, 2 anos de conflito)');
+    expect(regimeSpanTitle('Social-democracia', out[2]!)).toContain('pacífica');
+  });
+
+  it('sem eventos (estado vazio), as faixas ficam sem forma de entrada', () => {
+    const out = annotateRegimeSpans(spans, []);
+    expect(out.map((s) => s.entry)).toEqual([null, null, null]);
+    expect(regimeSpanTitle('A', out[0]!)).toBe('A: anos 0 a 2');
+    expect(annotateRegimeSpans([], [])).toEqual([]);
   });
 });
 

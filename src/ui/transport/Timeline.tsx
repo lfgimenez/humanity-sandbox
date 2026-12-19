@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { GOVERNMENT_PRESETS } from '../../engine/institutions';
 import type { GovernmentPresetId, SimulationEvent, YearMetrics } from '../../engine/types';
-import { buildRegimeSpans, buildTimelineMarks } from '../utils/eventMarks';
+import { annotateRegimeSpans, buildRegimeSpans, buildTimelineMarks, regimeSpanTitle } from '../utils/eventMarks';
 import { EventMark } from './EventMark';
 
 interface TimelineProps {
@@ -35,7 +35,12 @@ export const Timeline: React.FC<TimelineProps> = ({
   const horizon = Math.max(1, horizonYears, maxYear);
   const trackRef = useRef<HTMLDivElement>(null);
   const marks = useMemo(() => buildTimelineMarks(events, horizon), [events, horizon]);
-  const spans = useMemo(() => buildRegimeSpans(metrics), [metrics]);
+  const spans = useMemo(
+    () => annotateRegimeSpans(buildRegimeSpans(metrics), events),
+    [metrics, events]
+  );
+  const spanName = (governmentId: string) =>
+    GOVERNMENT_PRESETS[governmentId as GovernmentPresetId]?.namePt ?? governmentId;
 
   const yearFromClientX = useCallback(
     (clientX: number) => {
@@ -94,6 +99,7 @@ export const Timeline: React.FC<TimelineProps> = ({
         aria-valuemax={maxYear}
         aria-valuenow={viewYear}
         aria-valuetext={`Ano ${viewYear} de ${horizon}`}
+        aria-describedby={spans.length > 0 ? 'timeline-regimes' : undefined}
         aria-disabled={maxYear <= 0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -110,13 +116,13 @@ export const Timeline: React.FC<TimelineProps> = ({
           {spans.map((s, i) => {
             const left = pct(s.fromYear);
             const width = Math.max(0.5, pct(s.toYear) - left);
-            const name = GOVERNMENT_PRESETS[s.governmentId as GovernmentPresetId]?.namePt ?? s.governmentId;
+            const name = spanName(s.governmentId);
             return (
               <div
                 key={`${s.fromYear}-${s.governmentId}`}
-                className={`absolute inset-y-0 flex items-center overflow-hidden px-1.5 text-[11px] text-muted ${REGIME_STRIPES[i % 2]}`}
+                className={`absolute inset-y-0 flex items-center overflow-hidden px-1.5 text-[11px] text-muted ${REGIME_STRIPES[i % 2]} ${s.entry?.violent ? 'border-l-2 border-bad' : ''}`}
                 style={{ left: `${left}%`, width: `${width}%` }}
-                title={`${name}: anos ${s.fromYear} a ${s.toYear}`}
+                title={regimeSpanTitle(name, s)}
               >
                 <span className="truncate">{width > 9 ? name : ''}</span>
               </div>
@@ -132,6 +138,12 @@ export const Timeline: React.FC<TimelineProps> = ({
           <div className="absolute -top-0.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-pill bg-accent" />
         </div>
       </div>
+
+      {spans.length > 0 && (
+        <p id="timeline-regimes" className="sr-only">
+          Regimes: {spans.map((s) => regimeSpanTitle(spanName(s.governmentId), s)).join('; ')}.
+        </p>
+      )}
 
       {/* Escala de anos */}
       <div className="relative h-4 text-[11px] text-muted" aria-hidden="true">
