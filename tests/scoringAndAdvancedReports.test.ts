@@ -326,8 +326,14 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     const collapsedSnap = computeSnapshotScore(collapsedSnapshot, 28.6);
     const collapsedDemo = collapsedSnap.pillars.find((p) => p.key === 'demography')!;
     expect(collapsedDemo.score).toBeLessThan(4.5);
-    expect(collapsedSnap.overall).toBeLessThan(3.5);
-    expect(gradeLabelForScore(collapsedSnap.overall)).toBe('Crítico (E)');
+    // S-01 (Pacote F): a crise humanitária pesa nos pilares onde as variáveis estão (bem-estar,
+    // prosperidade, equidade, demografia), sem arrasto global que as contava de novo. O colapso fica
+    // abaixo de 3,5 nesses pilares e a nota cai pelo menos 2 pontos em relação ao cenário saudável.
+    // Antes: nota geral < 3,5 por causa do arrasto duplicado (ver DECISOES.md, D-16).
+    const collapsedWellbeing = collapsedSnap.pillars.find((p) => p.key === 'wellbeing')!;
+    expect(collapsedWellbeing.score).toBeLessThan(3.5);
+    expect(healthySnap.overall - collapsedSnap.overall).toBeGreaterThan(2);
+    expect(gradeLabelForScore(collapsedSnap.overall)).not.toMatch(/Bom|Excelente|Regular/);
 
     const facts = extractScenarioSummaryFacts({
       scenario: baseSim.scenario,
