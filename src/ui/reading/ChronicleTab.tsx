@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import type { SimulationEvent } from '../../engine/types';
 import { MarkGlyph } from '../transport/EventMark';
-import { classifyEvent } from '../utils/eventMarks';
+import { classifyChronicleEvent, electionDetail } from '../utils/eventMarks';
 
 interface ChronicleTabProps {
   events: SimulationEvent[];
@@ -12,14 +12,26 @@ interface ChronicleTabProps {
 
 const MAX_ROWS = 80;
 
+/** Resultado da eleição em linha própria: parte dos votos e derrota do governo. */
+const ElectionLine: React.FC<{ event: SimulationEvent }> = ({ event }) => {
+  const detail = electionDetail(event);
+  if (!detail) return null;
+  const parts: string[] = [];
+  if (detail.voteShare !== null) parts.push(`Vencedor com ${detail.voteShare}% dos votos`);
+  if (detail.candidates !== null) parts.push(`${detail.candidates} ${detail.candidates === 1 ? 'candidato' : 'candidatos'}`);
+  if (detail.incumbentLost) parts.push('O governo da vez perdeu');
+  if (parts.length === 0) return null;
+  return <span className="mt-0.5 block text-[12px] text-muted">{parts.join(' · ')}</span>;
+};
+
 /** Crônica: eventos da sociedade do mais recente para o mais antigo. Só fala em voz alta ao pausar. */
 export const ChronicleTab: React.FC<ChronicleTabProps> = ({ events, viewYear, isPlaying, onSeekYear }) => {
   const rows = useMemo(() => {
-    const out: Array<{ event: SimulationEvent; info: NonNullable<ReturnType<typeof classifyEvent>> }> = [];
+    const out: Array<{ event: SimulationEvent; info: NonNullable<ReturnType<typeof classifyChronicleEvent>> }> = [];
     for (let i = events.length - 1; i >= 0 && out.length < MAX_ROWS; i--) {
       const e = events[i]!;
       if (e.year > viewYear || e.year === 0) continue;
-      const info = classifyEvent(e);
+      const info = classifyChronicleEvent(e);
       if (info) out.push({ event: e, info });
     }
     return out;
@@ -51,6 +63,7 @@ export const ChronicleTab: React.FC<ChronicleTabProps> = ({ events, viewYear, is
                 <span className="min-w-0 text-ink">
                   <span className="sr-only">{info.labelPt}: </span>
                   {event.descriptionPt}
+                  <ElectionLine event={event} />
                 </span>
               </button>
             </li>
