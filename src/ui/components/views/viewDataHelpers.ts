@@ -19,6 +19,7 @@ import {
   RELIGION_COLORS_UI,
 } from '../../utils/colors';
 import { DISTRICT_LABELS } from '../../utils/format';
+import { CHART } from '../../theme/chartColors';
 
 export interface DistrictSummaryStats {
   id: DistrictId;
@@ -99,7 +100,7 @@ export function computeDistrictSummaries(
         dominantReligion: null,
         protestShare: 0,
         mobilizeShare: 0,
-        segments: [{ key: 'empty', label: 'Sem moradores', count: 0, pct: 100, color: '#475569' }],
+        segments: [{ key: 'empty', label: 'Sem moradores', count: 0, pct: 100, color: CHART.muted }],
       };
       return;
     }
@@ -150,7 +151,7 @@ export function computeDistrictSummaries(
       } else if (colorMode === 'religion') {
         segKey = s.religion;
         segLabel = s.religion;
-        segColor = relColors[s.religion] ?? '#94a3b8';
+        segColor = relColors[s.religion] ?? CHART.muted;
       } else if (colorMode === 'happiness' || colorMode === 'health') {
         const val = colorMode === 'happiness' ? s.happiness : s.health;
         if (val < 35) {

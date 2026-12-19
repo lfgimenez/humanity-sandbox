@@ -25,6 +25,7 @@ import {
   type GroupDimension,
   type MilestoneFilterMode,
 } from '../../utils/statsHelpers';
+import { CHART } from '../../theme/chartColors';
 
 interface GroupComparisonPanelProps {
   metrics: YearMetrics[];
@@ -37,14 +38,14 @@ interface GroupComparisonPanelProps {
 }
 
 const CB_GROUP_COLORS = [
-  '#0072B2',
-  '#E69F00',
-  '#009E73',
-  '#CC79A7',
-  '#56B4E9',
-  '#D55E00',
-  '#F0E442',
-  '#999999',
+  CHART.blue,
+  CHART.orange,
+  CHART.green,
+  CHART.pink,
+  CHART.sky,
+  CHART.vermilion,
+  CHART.yellow,
+  CHART.muted,
 ];
 
 export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
@@ -193,9 +194,9 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
               <Tooltip
                 contentStyle={{
                   fontSize: '11px',
-                  backgroundColor: '#0f172a',
-                  borderColor: '#334155',
-                  color: '#f8fafc',
+                  backgroundColor: CHART.surface,
+                  borderColor: CHART.border,
+                  color: CHART.ink,
                   borderRadius: '8px',
                 }}
                 labelFormatter={(label) => `Ano ${label}`}
@@ -210,7 +211,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                   strokeOpacity={0.4}
                 />
               ))}
-              <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
+              <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
               {groupKeys.map((g, idx) =>
                 enabledKeys.includes(g.key) ? (
                   <Line

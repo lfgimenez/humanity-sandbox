@@ -2,6 +2,7 @@ import { Compass } from 'lucide-react';
 import React from 'react';
 import type { ActiveRuler, YearMetrics } from '../../../engine/types';
 import { formatNum } from '../../utils/format';
+import { CHART } from '../../theme/chartColors';
 
 interface PoliticalCompassCardProps {
   currentMetrics: YearMetrics;
@@ -54,14 +55,14 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
           className="h-44 w-full rounded-lg border border-border bg-raised"
         >
           {/* Quadrants subtle tints */}
-          <rect x="22" y="22" width="88" height="68" fill="#f43f5e" fillOpacity="0.06" />
-          <rect x="110" y="22" width="88" height="68" fill="#6366f1" fillOpacity="0.06" />
-          <rect x="22" y="90" width="88" height="68" fill="#10b981" fillOpacity="0.06" />
-          <rect x="110" y="90" width="88" height="68" fill="#0ea5e9" fillOpacity="0.06" />
+          <rect x="22" y="22" width="88" height="68" fill={CHART.vermilion} fillOpacity="0.06" />
+          <rect x="110" y="22" width="88" height="68" fill={CHART.blue} fillOpacity="0.06" />
+          <rect x="22" y="90" width="88" height="68" fill={CHART.green} fillOpacity="0.06" />
+          <rect x="110" y="90" width="88" height="68" fill={CHART.blue} fillOpacity="0.06" />
 
           {/* Axes */}
-          <line x1="22" y1="90" x2="198" y2="90" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3 2" />
-          <line x1="110" y1="22" x2="110" y2="158" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3 2" />
+          <line x1="22" y1="90" x2="198" y2="90" stroke={CHART.muted} strokeWidth="1" strokeDasharray="3 2" />
+          <line x1="110" y1="22" x2="110" y2="158" stroke={CHART.muted} strokeWidth="1" strokeDasharray="3 2" />
 
           {/* Axis Labels */}
           <text x="110" y="14" textAnchor="middle" className="fill-muted text-[9px] font-semibold">
@@ -86,7 +87,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
             return (
               <>
                 {/* Population mean dot */}
-                <circle cx={popX} cy={popY} r="5.5" fill="#0ea5e9" stroke="#ffffff" strokeWidth="1.5" />
+                <circle cx={popX} cy={popY} r="5.5" fill={CHART.blue} stroke={CHART.surface} strokeWidth="1.5" />
                 <text
                   x={popLabelX}
                   y={popLabelY}
@@ -99,8 +100,8 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
                 {/* Government diamond */}
                 <polygon
                   points={`${govX},${govY - 6} ${govX + 6},${govY} ${govX},${govY + 6} ${govX - 6},${govY}`}
-                  fill="#d97706"
-                  stroke="#ffffff"
+                  fill={CHART.orange}
+                  stroke={CHART.surface}
                   strokeWidth="1.5"
                 />
                 <text

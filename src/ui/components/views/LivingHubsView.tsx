@@ -18,6 +18,7 @@ import {
   computeInterDistrictFlows,
   selectHighlightedAgents,
 } from './viewDataHelpers';
+import { CHART } from '../../theme/chartColors';
 
 interface LivingHubsViewProps {
   city: CityState | null;
@@ -154,7 +155,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
         >
           <defs>
             <marker id="hub-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8" opacity="0.85" />
+              <path d="M0,0 L6,3 L0,6 Z" fill={CHART.blue} opacity="0.85" />
             </marker>
           </defs>
 
@@ -188,13 +189,13 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                 <path
                   d={pathD}
                   fill="none"
-                  stroke="#38bdf8"
+                  stroke={CHART.blue}
                   strokeOpacity={0.35 + (arc.count / maxFlow) * 0.35}
                   strokeWidth={widthPx}
                   markerEnd="url(#hub-arrow)"
                 />
                 {isPlaying && (
-                  <circle r="3.5" fill="#7dd3fc">
+                  <circle r="3.5" fill={CHART.blue}>
                     <animateMotion dur={`${2.2 - Math.min(1.2, arc.count * 0.15)}s`} repeatCount="indefinite" path={pathD} />
                   </circle>
                 )}
@@ -237,7 +238,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                     cy={pos.y}
                     r={rOuter + 9}
                     fill="none"
-                    stroke="#f59e0b"
+                    stroke={CHART.orange}
                     strokeWidth="2"
                     strokeOpacity="0.65"
                   />
@@ -248,7 +249,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                     cy={pos.y}
                     r={rOuter + 5}
                     fill="none"
-                    stroke="#38bdf8"
+                    stroke={CHART.blue}
                     strokeWidth="2"
                   />
                 )}
@@ -256,8 +257,8 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                   cx={pos.x}
                   cy={pos.y}
                   r={rInner}
-                  fill={darkTheme ? '#0f172a' : '#ffffff'}
-                  stroke={darkTheme ? '#1e293b' : '#cbd5e1'}
+                  fill={darkTheme ? CHART.surface : CHART.surface}
+                  stroke={darkTheme ? CHART.surface : CHART.border}
                   strokeWidth="1.5"
                 />
                 {arcs.map((a) => (
@@ -276,7 +277,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                   textAnchor="middle"
                   fontSize={compact ? '10' : '11.5'}
                   fontWeight="700"
-                  fill={darkTheme ? '#f8fafc' : '#0f172a'}
+                  fill={darkTheme ? CHART.ink : CHART.surface}
                 >
                   {st.namePt}
                 </text>
@@ -285,7 +286,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                   y={pos.y + 12}
                   textAnchor="middle"
                   fontSize={compact ? '9' : '10'}
-                  fill={darkTheme ? '#94a3b8' : '#475569'}
+                  fill={darkTheme ? CHART.muted : CHART.muted}
                 >
                   {id === 'institutional'
                     ? 'Serviços Cívicos'
@@ -315,8 +316,8 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                     cx={ax}
                     cy={ay}
                     r="11"
-                    fill={darkTheme ? '#1e293b' : '#ffffff'}
-                    stroke={ag.isSelected ? '#ffffff' : ag.color}
+                    fill={darkTheme ? CHART.surface : CHART.surface}
+                    stroke={ag.isSelected ? CHART.surface : ag.color}
                     strokeWidth="2.2"
                   />
                   <text
@@ -325,7 +326,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                     textAnchor="middle"
                     fontSize="8.5"
                     fontWeight="700"
-                    fill={darkTheme ? '#f8fafc' : '#0f172a'}
+                    fill={darkTheme ? CHART.ink : CHART.surface}
                   >
                     {label.slice(0, 2).toUpperCase()}
                   </text>

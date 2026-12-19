@@ -30,6 +30,7 @@ import { CausalXRayCard } from './CausalXRayCard';
 import { GroupComparisonPanel } from './GroupComparisonPanel';
 import { PoliticalCompassCard } from './PoliticalCompassCard';
 import { Modal } from '../../primitives';
+import { CHART } from '../../theme/chartColors';
 
 interface FullStatsPanelProps {
   metrics: YearMetrics[];
@@ -44,9 +45,9 @@ type StatsSubTab = 'demography' | 'economy' | 'culture' | 'groups';
 
 const TOOLTIP_STYLE: React.CSSProperties = {
   fontSize: '11px',
-  backgroundColor: '#0f172a',
-  borderColor: '#334155',
-  color: '#f8fafc',
+  backgroundColor: CHART.surface,
+  borderColor: CHART.border,
+  color: CHART.ink,
   borderRadius: '8px',
 };
 
@@ -258,9 +259,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   {milestones.map((m) => (
                     <ReferenceLine key={`p-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
                   ))}
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="population" name="Habitantes" stroke="#38bdf8" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="householdsCount" name="Domicílios" stroke="#94a3b8" dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="population" name="Habitantes" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="householdsCount" name="Domicílios" stroke={CHART.muted} dot={false} strokeWidth={1.7} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -273,9 +274,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   <YAxis width={42} allowDecimals={false} tick={{ fontSize: 10 }} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(l) => `Ano ${l}`} />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="births" name="Nascimentos" stroke="#10b981" dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="deaths" name="Óbitos" stroke="#f43f5e" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="births" name="Nascimentos" stroke={CHART.green} dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="deaths" name="Óbitos" stroke={CHART.vermilion} dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -298,7 +299,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   {milestones.map((m) => (
                     <ReferenceLine key={`e0-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
                   ))}
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
                   <Line type="monotone" dataKey="lifeExpectancy" name="Exp. vida (e0)" stroke="var(--color-rose-400, currentColor)" dot={false} strokeWidth={2} isAnimationActive={false} />
                   <Line type="monotone" dataKey="meanAgeAtDeath" name="Idade média ao morrer (10a)" stroke="var(--color-sky-400, currentColor)" strokeDasharray="4 3" dot={false} strokeWidth={1.6} connectNulls={false} isAnimationActive={false} />
                 </LineChart>
@@ -316,9 +317,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [formatNum(v, 2), 'TFR']}
                   />
-                  <ReferenceLine y={2.1} stroke="#64748b" strokeDasharray="4 4" />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="tfr" name="Fertilidade (TFR)" stroke="#38bdf8" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine y={2.1} stroke={CHART.muted} strokeDasharray="4 4" />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="tfr" name="Fertilidade (TFR)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -334,7 +335,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [`${formatNum(v, 1)}‰`, 'Mortalidade infantil (10a)']}
                   />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
                   <Line type="monotone" dataKey="infantMortalityRate" name="Mort. infantil (10a, ‰)" stroke="var(--color-amber-500, currentColor)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
@@ -362,8 +363,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                   {milestones.map((m) => (
                     <ReferenceLine key={`gdp-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
                   ))}
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="gdpPerCapita" name="PIB/capita" stroke="#10b981" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="gdpPerCapita" name="PIB/capita" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -384,9 +385,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [formatNum(v, 2), 'Índice de preços']}
                   />
-                  <ReferenceLine y={1} stroke="#64748b" strokeDasharray="4 4" />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="priceIndex" name="Índice de preços" stroke="#f59e0b" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine y={1} stroke={CHART.muted} strokeDasharray="4 4" />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="priceIndex" name="Índice de preços" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -403,9 +404,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [formatNum(v, 2), n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="incomeGini" name="Gini Renda" stroke="#f59e0b" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="wealthGini" name="Gini Patrimônio" stroke="#a78bfa" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="incomeGini" name="Gini Renda" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="wealthGini" name="Gini Patrimônio" stroke={CHART.pink} dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -429,11 +430,11 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Area type="monotone" dataKey="povExtremePct" stackId="1" name="Extrema (<$785)" stroke="#ef4444" fill="#ef4444" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povModeratePct" stackId="1" name="Moderada" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povMiddlePct" stackId="1" name="Média" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.55} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="povHighPct" stackId="1" name="Alta (>$25k)" stroke="#10b981" fill="#10b981" fillOpacity={0.6} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Area type="monotone" dataKey="povExtremePct" stackId="1" name="Extrema (<$785)" stroke={CHART.vermilion} fill={CHART.vermilion} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="povModeratePct" stackId="1" name="Moderada" stroke={CHART.orange} fill={CHART.orange} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="povMiddlePct" stackId="1" name="Média" stroke={CHART.blue} fill={CHART.blue} fillOpacity={0.55} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="povHighPct" stackId="1" name="Alta (>$25k)" stroke={CHART.green} fill={CHART.green} fillOpacity={0.6} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -450,9 +451,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="unemploymentPct" name="Desemprego (%)" stroke="#f43f5e" dot={false} strokeWidth={1.8} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="informalPct" name="Informal (%)" stroke="#fbbf24" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="unemploymentPct" name="Desemprego (%)" stroke={CHART.vermilion} dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="informalPct" name="Informal (%)" stroke={CHART.orange} dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -469,9 +470,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="environmentHealth" name="Saúde Ambiental (%)" stroke="#22c55e" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="soilFertilityPct" name="Fertilidade Solo (%)" stroke="#a3e635" dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="environmentHealth" name="Saúde Ambiental (%)" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="soilFertilityPct" name="Fertilidade Solo (%)" stroke={CHART.green} dot={false} strokeWidth={1.7} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -487,8 +488,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [`${formatNum(v, 2)}×`, 'Tecnologia']}
                   />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="technology" name="Tecnologia" stroke="#38bdf8" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="technology" name="Tecnologia" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -523,10 +524,10 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [formatNum(v, 2), n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine y={0} stroke="#64748b" strokeDasharray="3 3" />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="popEconAxis" name="População (Esq↔Dir)" stroke="#0ea5e9" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="govEconAxis" name="Governo (Esq↔Dir)" stroke="#f59e0b" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine y={0} stroke={CHART.muted} strokeDasharray="3 3" />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="popEconAxis" name="População (Esq↔Dir)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="govEconAxis" name="Governo (Esq↔Dir)" stroke={CHART.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -542,12 +543,12 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [`${formatNum(v, 1)}%`, 'Legitimidade']}
                   />
-                  <ReferenceLine y={35} stroke="#ef4444" strokeDasharray="4 4" />
+                  <ReferenceLine y={35} stroke={CHART.vermilion} strokeDasharray="4 4" />
                   {milestones.map((m) => (
                     <ReferenceLine key={`leg-${m.year}`} x={m.year} stroke={m.color} strokeDasharray="2 2" strokeOpacity={0.4} />
                   ))}
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="legitimacyPct" name="Legitimidade (%)" stroke="#0ea5e9" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="legitimacyPct" name="Legitimidade (%)" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -564,9 +565,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)} pts`, n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgHappiness" name="Felicidade" stroke="#38bdf8" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="avgHealth" name="Saúde" stroke="#10b981" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="avgHappiness" name="Felicidade" stroke={CHART.blue} dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="avgHealth" name="Saúde" stroke={CHART.green} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -582,8 +583,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [formatNum(v, 2), 'Escolaridade']}
                   />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgEducation" name="Escolaridade" stroke="#a78bfa" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="avgEducation" name="Escolaridade" stroke={CHART.pink} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -605,8 +606,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
                   />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="avgHungerPct" name="Fome média (%)" stroke="#f43f5e" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="avgHungerPct" name="Fome média (%)" stroke={CHART.vermilion} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -630,13 +631,13 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [`${formatNum(v, 1)}%`, n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Area type="monotone" dataKey="relCrist" stackId="1" name="Crist." stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relIslam" stackId="1" name="Islam." stroke="#10b981" fill="#10b981" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relHindu" stackId="1" name="Hindu" stroke="#f97316" fill="#f97316" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relBud" stackId="1" name="Bud." stroke="#eab308" fill="#eab308" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relNone" stackId="1" name="Sem rel." stroke="#94a3b8" fill="#94a3b8" fillOpacity={0.6} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="relOther" stackId="1" name="Outras" stroke="#a855f7" fill="#a855f7" fillOpacity={0.6} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Area type="monotone" dataKey="relCrist" stackId="1" name="Crist." stroke={CHART.blue} fill={CHART.blue} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="relIslam" stackId="1" name="Islam." stroke={CHART.green} fill={CHART.green} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="relHindu" stackId="1" name="Hindu" stroke={CHART.orange} fill={CHART.orange} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="relBud" stackId="1" name="Bud." stroke={CHART.yellow} fill={CHART.yellow} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="relNone" stackId="1" name="Sem rel." stroke={CHART.muted} fill={CHART.muted} fillOpacity={0.6} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="relOther" stackId="1" name="Outras" stroke={CHART.pink} fill={CHART.pink} fillOpacity={0.6} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -653,13 +654,13 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     formatter={(v: number, n: string) => [formatNum(v, 2), n]}
                   />
                   <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <ReferenceLine y={0} stroke="#64748b" strokeDasharray="3 3" />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="valAuthority" name="Autoridade" stroke="#f43f5e" dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valTradition" name="Tradição" stroke="#f59e0b" dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valCollectivism" name="Coletivismo" stroke="#10b981" dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valNationalism" name="Nacionalismo" stroke="#38bdf8" dot={false} strokeWidth={1.7} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="valPragmatism" name="Pragmatismo" stroke="#ec4899" dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <ReferenceLine y={0} stroke={CHART.muted} strokeDasharray="3 3" />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="valAuthority" name="Autoridade" stroke={CHART.vermilion} dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="valTradition" name="Tradição" stroke={CHART.orange} dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="valCollectivism" name="Coletivismo" stroke={CHART.green} dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="valNationalism" name="Nacionalismo" stroke={CHART.blue} dot={false} strokeWidth={1.7} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="valPragmatism" name="Pragmatismo" stroke={CHART.pink} dot={false} strokeWidth={1.7} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -675,8 +676,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                     labelFormatter={(l) => `Ano ${l}`}
                     formatter={(v: number) => [`${formatNum(v, 1)}%`, 'Religiosidade média']}
                   />
-                  <ReferenceLine x={viewYear} stroke="#f59e0b" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="meanReligiosityPct" name="Religiosidade (%)" stroke="#a855f7" dot={false} strokeWidth={2} isAnimationActive={false} />
+                  <ReferenceLine x={viewYear} stroke={CHART.now} strokeWidth={1.5} />
+                  <Line type="monotone" dataKey="meanReligiosityPct" name="Religiosidade (%)" stroke={CHART.pink} dot={false} strokeWidth={2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>

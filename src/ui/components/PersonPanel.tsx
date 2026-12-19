@@ -44,6 +44,7 @@ import {
   SECTOR_LABELS,
   TIE_CATEGORY_LABELS,
 } from '../utils/format';
+import { CHART } from '../theme/chartColors';
 
 interface PersonPanelProps {
   snapshots: PersonYearSnapshot[];
@@ -516,14 +517,14 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                     <Tooltip
                       contentStyle={{
                         fontSize: '11px',
-                        backgroundColor: '#0f172a',
-                        borderColor: '#334155',
-                        color: '#f8fafc',
+                        backgroundColor: CHART.surface,
+                        borderColor: CHART.border,
+                        color: CHART.ink,
                       }}
                     />
-                    <ReferenceLine x={viewYear} stroke="#f59e0b" strokeDasharray="3 3" />
-                    <Line type="monotone" dataKey="saude" name="Saúde" stroke="#10b981" dot={false} strokeWidth={1.8} />
-                    <Line type="monotone" dataKey="felicidade" name="Felicidade" stroke="#38bdf8" dot={false} strokeWidth={1.8} />
+                    <ReferenceLine x={viewYear} stroke={CHART.now} strokeDasharray="3 3" />
+                    <Line type="monotone" dataKey="saude" name="Saúde" stroke={CHART.green} dot={false} strokeWidth={1.8} />
+                    <Line type="monotone" dataKey="felicidade" name="Felicidade" stroke={CHART.blue} dot={false} strokeWidth={1.8} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -536,14 +537,14 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                     <Tooltip
                       contentStyle={{
                         fontSize: '11px',
-                        backgroundColor: '#0f172a',
-                        borderColor: '#334155',
-                        color: '#f8fafc',
+                        backgroundColor: CHART.surface,
+                        borderColor: CHART.border,
+                        color: CHART.ink,
                       }}
                     />
-                    <ReferenceLine x={viewYear} stroke="#f59e0b" strokeDasharray="3 3" />
-                    <Line type="monotone" dataKey="renda" name="Renda (US$)" stroke="#fbbf24" dot={false} strokeWidth={1.8} />
-                    <Line type="monotone" dataKey="patrimonio" name="Patrimônio (US$)" stroke="#a78bfa" dot={false} strokeWidth={1.5} />
+                    <ReferenceLine x={viewYear} stroke={CHART.now} strokeDasharray="3 3" />
+                    <Line type="monotone" dataKey="renda" name="Renda (US$)" stroke={CHART.orange} dot={false} strokeWidth={1.8} />
+                    <Line type="monotone" dataKey="patrimonio" name="Patrimônio (US$)" stroke={CHART.pink} dot={false} strokeWidth={1.5} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

@@ -20,6 +20,7 @@ import {
   getActiveAlertLabelPt,
   selectHighlightedAgents,
 } from './viewDataHelpers';
+import { SCENE } from '../../theme/scenePalette';
 
 interface IsometricDioramaViewProps {
   city: CityState | null;
@@ -248,11 +249,11 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
           // 1. Atmospheric canvas background & subtle grid
           const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 30, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
           if (darkTheme) {
-            bgGrad.addColorStop(0, '#0f2036');
-            bgGrad.addColorStop(1, '#080e1a');
+            bgGrad.addColorStop(0, SCENE.c0f2036);
+            bgGrad.addColorStop(1, SCENE.c080e1a);
           } else {
-            bgGrad.addColorStop(0, '#e2effb');
-            bgGrad.addColorStop(1, '#cbd5e1');
+            bgGrad.addColorStop(0, SCENE.ce2effb);
+            bgGrad.addColorStop(1, SCENE.ccbd5e1);
           }
           ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, w, h);
@@ -296,7 +297,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
           for (const [idA, idB] of BRIDGES) {
             const pA = anchorMap.get(idA)!;
             const pB = anchorMap.get(idB)!;
-            ctx.strokeStyle = darkTheme ? '#334155' : '#94a3b8';
+            ctx.strokeStyle = darkTheme ? SCENE.c334155 : SCENE.c94a3b8;
             ctx.lineWidth = compact ? 4 : 6;
             ctx.beginPath();
             ctx.moveTo(pA.cx, pA.cy);
@@ -324,7 +325,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
               const t = ((clockRef.current * 0.45 + fIdx * 0.23 + k / particles) % 1 + 1) % 1;
               const px = pFrom.cx + (pTo.cx - pFrom.cx) * t;
               const py = pFrom.cy + (pTo.cy - pFrom.cy) * t;
-              ctx.fillStyle = darkTheme ? '#38bdf8' : '#0284c7';
+              ctx.fillStyle = darkTheme ? SCENE.c38bdf8 : SCENE.c0284c7;
               ctx.beginPath();
               ctx.arc(px, py, compact ? 2.2 : 3, 0, Math.PI * 2);
               ctx.fill();
@@ -358,23 +359,23 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             ctx.fill();
 
             // Base palette by district & climate
-            let topFill = darkTheme ? '#17253b' : '#e2e8f0';
+            let topFill = darkTheme ? SCENE.c17253b : SCENE.ce2e8f0;
             if (anchor.id === 'agricultural') {
               topFill = hasWinter
-                ? darkTheme ? '#1e3246' : '#e0f2fe'
+                ? darkTheme ? SCENE.c1e3246 : SCENE.ce0f2fe
                 : hasDrought || envHealth < 40
-                  ? darkTheme ? '#2b2416' : '#fef3c7'
-                  : darkTheme ? '#153023' : '#dcfce7';
+                  ? darkTheme ? SCENE.c2b2416 : SCENE.cfef3c7
+                  : darkTheme ? SCENE.c153023 : SCENE.cdcfce7;
             } else if (anchor.id === 'industrial') {
-              topFill = darkTheme ? '#23201e' : '#e7e5e4';
+              topFill = darkTheme ? SCENE.c23201e : SCENE.ce7e5e4;
             } else if (anchor.id === 'center') {
-              topFill = darkTheme ? '#182b49' : '#dbeafe';
+              topFill = darkTheme ? SCENE.c182b49 : SCENE.cdbeafe;
             } else if (anchor.id === 'popular') {
-              topFill = darkTheme ? '#19273f' : '#e0f2fe';
+              topFill = darkTheme ? SCENE.c19273f : SCENE.ce0f2fe;
             } else if (anchor.id === 'institutional') {
-              topFill = darkTheme ? '#231f42' : '#ede9fe';
+              topFill = darkTheme ? SCENE.c231f42 : SCENE.cede9fe;
             } else if (anchor.id === 'upscale') {
-              topFill = darkTheme ? '#133136' : '#d1fae5';
+              topFill = darkTheme ? SCENE.c133136 : SCENE.cd1fae5;
             }
 
             drawIsoPrism(
@@ -385,13 +386,13 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
               ry,
               0,
               topFill,
-              darkTheme ? '#1e293b' : '#94a3b8',
-              darkTheme ? '#0f172a' : '#64748b',
-              isSelDist ? '#38bdf8' : darkTheme ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.22)'
+              darkTheme ? SCENE.c1e293b : SCENE.c94a3b8,
+              darkTheme ? SCENE.c0f172a : SCENE.c64748b,
+              isSelDist ? SCENE.c38bdf8 : darkTheme ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.22)'
             );
 
             // Draw front cliff faces explicitly below the top diamond
-            ctx.fillStyle = darkTheme ? '#0f172a' : '#64748b';
+            ctx.fillStyle = darkTheme ? SCENE.c0f172a : SCENE.c64748b;
             ctx.beginPath();
             ctx.moveTo(cx, cy + ry);
             ctx.lineTo(cx + rx, cy);
@@ -400,7 +401,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = darkTheme ? '#1e293b' : '#94a3b8';
+            ctx.fillStyle = darkTheme ? SCENE.c1e293b : SCENE.c94a3b8;
             ctx.beginPath();
             ctx.moveTo(cx, cy + ry);
             ctx.lineTo(cx - rx, cy);
@@ -411,7 +412,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
 
             // Soft density heat glow reflecting population concentration + dominant lens color
             if (summary.pop > 0) {
-              const glowColor = summary.segments[0]?.color ?? '#38bdf8';
+              const glowColor = summary.segments[0]?.color ?? SCENE.c38bdf8;
               ctx.save();
               ctx.globalAlpha = 0.12 + popRatio * 0.24;
               const rad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx * 0.85);
@@ -428,24 +429,24 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             const sUnit = Math.min(rx, ry);
             if (anchor.id === 'center') {
               const towerH = sUnit * (0.45 + techTier * 0.2);
-              drawIsoPrism(ctx, cx - sUnit * 0.38, cy - sUnit * 0.05, sUnit * 0.16, sUnit * 0.1, towerH * 0.72, '#60a5fa', '#2563eb', '#1e40af', '#93c5fd', true);
-              drawIsoPrism(ctx, cx, cy - sUnit * 0.12, sUnit * 0.22, sUnit * 0.13, towerH, '#93c5fd', '#3b82f6', '#1d4ed8', '#dbeafe', true);
-              drawIsoPrism(ctx, cx + sUnit * 0.36, cy + sUnit * 0.02, sUnit * 0.16, sUnit * 0.1, towerH * 0.65, '#38bdf8', '#0284c7', '#0369a1', '#bae6fd', true);
+              drawIsoPrism(ctx, cx - sUnit * 0.38, cy - sUnit * 0.05, sUnit * 0.16, sUnit * 0.1, towerH * 0.72, SCENE.c60a5fa, SCENE.c2563eb, SCENE.c1e40af, SCENE.c93c5fd, true);
+              drawIsoPrism(ctx, cx, cy - sUnit * 0.12, sUnit * 0.22, sUnit * 0.13, towerH, SCENE.c93c5fd, SCENE.c3b82f6, SCENE.c1d4ed8, SCENE.cdbeafe, true);
+              drawIsoPrism(ctx, cx + sUnit * 0.36, cy + sUnit * 0.02, sUnit * 0.16, sUnit * 0.1, towerH * 0.65, SCENE.c38bdf8, SCENE.c0284c7, SCENE.c0369a1, SCENE.cbae6fd, true);
             } else if (anchor.id === 'industrial') {
               const facH = sUnit * (0.28 + techTier * 0.08);
-              drawIsoPrism(ctx, cx - sUnit * 0.32, cy, sUnit * 0.22, sUnit * 0.13, facH, '#a8a29e', '#78716c', '#57534e', '#d6d3d1', techTier >= 2);
-              drawIsoPrism(ctx, cx + sUnit * 0.26, cy + sUnit * 0.05, sUnit * 0.2, sUnit * 0.12, facH * 0.85, '#94a3b8', '#64748b', '#475569', '#cbd5e1', true);
+              drawIsoPrism(ctx, cx - sUnit * 0.32, cy, sUnit * 0.22, sUnit * 0.13, facH, SCENE.ca8a29e, SCENE.c78716c, SCENE.c57534e, SCENE.cd6d3d1, techTier >= 2);
+              drawIsoPrism(ctx, cx + sUnit * 0.26, cy + sUnit * 0.05, sUnit * 0.2, sUnit * 0.12, facH * 0.85, SCENE.c94a3b8, SCENE.c64748b, SCENE.c475569, SCENE.ccbd5e1, true);
               if (techTier >= 2) {
                 // Solar roof strip on modern factories
-                ctx.fillStyle = '#0ea5e9';
+                ctx.fillStyle = SCENE.c0ea5e9;
                 ctx.fillRect(cx + sUnit * 0.16, cy - facH * 0.85, sUnit * 0.18, 3);
               }
             } else if (anchor.id === 'agricultural') {
               const cropCol = hasWinter
-                ? '#7dd3fc'
+                ? SCENE.c7dd3fc
                 : hasDrought || envHealth < 40
-                  ? '#ca8a04'
-                  : '#22c55e';
+                  ? SCENE.cca8a04
+                  : SCENE.c22c55e;
               for (let r = -1; r <= 1; r += 2) {
                 ctx.fillStyle = cropCol;
                 ctx.globalAlpha = 0.5;
@@ -454,20 +455,20 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
                 ctx.fill();
                 ctx.globalAlpha = 1;
               }
-              drawIsoPrism(ctx, cx - sUnit * 0.04, cy - sUnit * 0.15, sUnit * 0.17, sUnit * 0.1, sUnit * 0.22, techTier >= 2 ? '#7dd3fc' : '#f59e0b', '#b45309', '#78350f', '#fde68a');
+              drawIsoPrism(ctx, cx - sUnit * 0.04, cy - sUnit * 0.15, sUnit * 0.17, sUnit * 0.1, sUnit * 0.22, techTier >= 2 ? SCENE.c7dd3fc : SCENE.cf59e0b, SCENE.cb45309, SCENE.c78350f, SCENE.cfde68a);
             } else if (anchor.id === 'popular') {
               const bH = sUnit * (0.3 + Math.min(0.35, popRatio * 0.3));
-              drawIsoPrism(ctx, cx - sUnit * 0.32, cy - sUnit * 0.04, sUnit * 0.17, sUnit * 0.1, bH, '#94a3b8', '#475569', '#334155', '#cbd5e1', true);
-              drawIsoPrism(ctx, cx + sUnit * 0.04, cy - sUnit * 0.1, sUnit * 0.17, sUnit * 0.1, bH * 1.1, '#cbd5e1', '#64748b', '#475569', '#e2e8f0', true);
-              drawIsoPrism(ctx, cx + sUnit * 0.34, cy + sUnit * 0.05, sUnit * 0.16, sUnit * 0.09, bH * 0.85, '#94a3b8', '#475569', '#334155', '#cbd5e1', true);
+              drawIsoPrism(ctx, cx - sUnit * 0.32, cy - sUnit * 0.04, sUnit * 0.17, sUnit * 0.1, bH, SCENE.c94a3b8, SCENE.c475569, SCENE.c334155, SCENE.ccbd5e1, true);
+              drawIsoPrism(ctx, cx + sUnit * 0.04, cy - sUnit * 0.1, sUnit * 0.17, sUnit * 0.1, bH * 1.1, SCENE.ccbd5e1, SCENE.c64748b, SCENE.c475569, SCENE.ce2e8f0, true);
+              drawIsoPrism(ctx, cx + sUnit * 0.34, cy + sUnit * 0.05, sUnit * 0.16, sUnit * 0.09, bH * 0.85, SCENE.c94a3b8, SCENE.c475569, SCENE.c334155, SCENE.ccbd5e1, true);
             } else if (anchor.id === 'institutional') {
-              drawIsoPrism(ctx, cx - sUnit * 0.32, cy + sUnit * 0.02, sUnit * 0.16, sUnit * 0.1, sUnit * 0.28, '#f1f5f9', '#cbd5e1', '#94a3b8', '#ffffff');
-              drawIsoPrism(ctx, cx, cy - sUnit * 0.1, sUnit * 0.2, sUnit * 0.12, sUnit * 0.38, '#c4b5fd', '#7c3aed', '#5b21b6', '#ddd6fe', true);
-              drawIsoPrism(ctx, cx + sUnit * 0.34, cy + sUnit * 0.03, sUnit * 0.16, sUnit * 0.1, sUnit * 0.28, '#bae6fd', '#0284c7', '#0369a1', '#e0f2fe');
+              drawIsoPrism(ctx, cx - sUnit * 0.32, cy + sUnit * 0.02, sUnit * 0.16, sUnit * 0.1, sUnit * 0.28, SCENE.cf1f5f9, SCENE.ccbd5e1, SCENE.c94a3b8, SCENE.cffffff);
+              drawIsoPrism(ctx, cx, cy - sUnit * 0.1, sUnit * 0.2, sUnit * 0.12, sUnit * 0.38, SCENE.cc4b5fd, SCENE.c7c3aed, SCENE.c5b21b6, SCENE.cddd6fe, true);
+              drawIsoPrism(ctx, cx + sUnit * 0.34, cy + sUnit * 0.03, sUnit * 0.16, sUnit * 0.1, sUnit * 0.28, SCENE.cbae6fd, SCENE.c0284c7, SCENE.c0369a1, SCENE.ce0f2fe);
             } else if (anchor.id === 'upscale') {
               // Strictly 2 villas centered cleanly inside the upscale island
-              drawIsoPrism(ctx, cx - sUnit * 0.25, cy - sUnit * 0.04, sUnit * 0.18, sUnit * 0.11, sUnit * 0.26, '#5eead4', '#0d9488', '#115e59', '#99f6e4', true);
-              drawIsoPrism(ctx, cx + sUnit * 0.24, cy + sUnit * 0.06, sUnit * 0.18, sUnit * 0.11, sUnit * 0.24, '#6ee7b7', '#059669', '#065f46', '#a7f3d0', true);
+              drawIsoPrism(ctx, cx - sUnit * 0.25, cy - sUnit * 0.04, sUnit * 0.18, sUnit * 0.11, sUnit * 0.26, SCENE.c5eead4, SCENE.c0d9488, SCENE.c115e59, SCENE.c99f6e4, true);
+              drawIsoPrism(ctx, cx + sUnit * 0.24, cy + sUnit * 0.06, sUnit * 0.18, sUnit * 0.11, sUnit * 0.24, SCENE.c6ee7b7, SCENE.c059669, SCENE.c065f46, SCENE.ca7f3d0, true);
             }
 
             // Challenge / crisis district highlight ring
@@ -488,7 +489,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             if (ch.type === 'city_wall' && ch.phase === 'active') {
               const pPop = anchorMap.get('popular')!;
               const pCtr = anchorMap.get('center')!;
-              ctx.strokeStyle = '#ef4444';
+              ctx.strokeStyle = SCENE.cef4444;
               ctx.lineWidth = 3;
               ctx.setLineDash([6, 4]);
               ctx.beginPath();
@@ -538,7 +539,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
 
             // Pin halo
             if (ag.isSelected || ag.isPinned) {
-              ctx.strokeStyle = ag.isSelected ? '#ffffff' : '#fbbf24';
+              ctx.strokeStyle = ag.isSelected ? SCENE.cffffff : SCENE.cfbbf24;
               ctx.lineWidth = 2;
               ctx.beginPath();
               ctx.arc(px, py, pinR + 3, 0, Math.PI * 2);
@@ -549,14 +550,14 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             ctx.beginPath();
             ctx.arc(px, py, pinR, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = darkTheme ? '#0f172a' : '#ffffff';
+            ctx.strokeStyle = darkTheme ? SCENE.c0f172a : SCENE.cffffff;
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
             // Golden crown on active ruler
             if (ag.isRuler) {
               const cy = py - pinR - 3;
-              ctx.fillStyle = '#facc15';
+              ctx.fillStyle = SCENE.cfacc15;
               ctx.beginPath();
               ctx.moveTo(px - 5, cy);
               ctx.lineTo(px - 4, cy - 5);
@@ -579,11 +580,11 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
                       : '✦';
               const bx = px + pinR + 5;
               const by = py - pinR - 4;
-              ctx.fillStyle = ag.snap.challengeStance === 'protest' ? '#e11d48' : '#0284c7';
+              ctx.fillStyle = ag.snap.challengeStance === 'protest' ? SCENE.ce11d48 : SCENE.c0284c7;
               ctx.beginPath();
               ctx.roundRect(bx - 6, by - 6, 12, 12, 3);
               ctx.fill();
-              ctx.fillStyle = '#ffffff';
+              ctx.fillStyle = SCENE.cffffff;
               ctx.font = '700 8px Inter, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
@@ -624,7 +625,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             ctx.fillStyle = darkTheme ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.94)';
             ctx.strokeStyle =
               selectedDistrict === anchor.id
-                ? '#38bdf8'
+                ? SCENE.c38bdf8
                 : darkTheme
                   ? 'rgba(148, 163, 184, 0.35)'
                   : 'rgba(100, 116, 139, 0.35)';
@@ -634,7 +635,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = darkTheme ? '#f1f5f9' : '#0f172a';
+            ctx.fillStyle = darkTheme ? SCENE.cf1f5f9 : SCENE.c0f172a;
             ctx.fillText(labelText, lx, ly);
           }
 

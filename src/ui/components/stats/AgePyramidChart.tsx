@@ -12,6 +12,7 @@ import {
 import type { PersonStaticMeta, PersonYearSnapshot } from '../../../engine/types';
 import { formatNum } from '../../utils/format';
 import { buildAgePyramidData } from '../../utils/statsHelpers';
+import { CHART } from '../../theme/chartColors';
 
 interface AgePyramidChartProps {
   snapshots: PersonYearSnapshot[];
@@ -45,8 +46,8 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
     return [-maxSide, -half, 0, half, maxSide];
   }, [maxSide]);
 
-  const maleColor = '#0072B2';
-  const femaleColor = '#D55E00';
+  const maleColor = CHART.blue;
+  const femaleColor = CHART.vermilion;
 
   return (
     <div className="rounded-lg border border-border bg-surface p-3">
@@ -116,13 +117,13 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
               interval={0}
               tick={{ fontSize: 9 }}
             />
-            <ReferenceLine x={0} stroke="#64748b" />
+            <ReferenceLine x={0} stroke={CHART.muted} />
             <Tooltip
               contentStyle={{
                 fontSize: '11px',
-                backgroundColor: '#0f172a',
-                borderColor: '#334155',
-                color: '#f8fafc',
+                backgroundColor: CHART.surface,
+                borderColor: CHART.border,
+                color: CHART.ink,
                 borderRadius: '8px',
               }}
               formatter={(value: number, name: string) => [

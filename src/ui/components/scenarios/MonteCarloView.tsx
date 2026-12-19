@@ -23,6 +23,7 @@ import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
 import { formatNum, formatUsd } from '../../utils/format';
 import { MonteCarloReportModal } from './MonteCarloReportModal';
+import { CHART } from '../../theme/chartColors';
 
 interface MonteCarloViewProps {
   currentScenario: ScenarioConfig;
@@ -163,8 +164,8 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
     [result, lastRunScenario]
   );
 
-  const mainColor = '#0072B2';
-  const medianColor = '#E69F00';
+  const mainColor = CHART.blue;
+  const medianColor = CHART.orange;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">

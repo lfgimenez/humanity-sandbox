@@ -31,6 +31,7 @@ import { formatNum, formatPct, formatUsd } from '../../utils/format';
 import { LruCache } from '../../utils/lruCache';
 import { CivilizationStage, type StageViewMode } from '../views/CivilizationStage';
 import { ComparatorReportModal } from './ComparatorReportModal';
+import { CHART } from '../../theme/chartColors';
 
 export const COMPARATOR_SNAPSHOT_CACHE_CAPACITY = 60;
 
@@ -562,8 +563,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   const snapsA = sideA.currentSnapshot;
   const snapsB = sideB.currentSnapshot;
 
-  const colorA = '#0072B2';
-  const colorB = '#E69F00';
+  const colorA = CHART.blue;
+  const colorB = CHART.orange;
   const maxHorizon = Math.max(durationA, durationB);
   const canAdvanceOrReplay = syncYear < maxYear || !bothReachedHorizon;
 
@@ -949,14 +950,14 @@ const OverlayChart: React.FC<{
           <Tooltip
             contentStyle={{
               fontSize: '11px',
-              backgroundColor: '#0f172a',
-              borderColor: '#334155',
-              color: '#f8fafc',
+              backgroundColor: CHART.surface,
+              borderColor: CHART.border,
+              color: CHART.ink,
               borderRadius: '8px',
             }}
           />
           <Legend wrapperStyle={{ fontSize: '10px' }} />
-          <ReferenceLine x={syncYear} stroke="#ef4444" strokeDasharray="2 2" />
+          <ReferenceLine x={syncYear} stroke={CHART.vermilion} strokeDasharray="2 2" />
           <Line type="monotone" dataKey={keyA} name="Cenário A" stroke={colorA} dot={false} strokeWidth={2} />
           <Line type="monotone" dataKey={keyB} name="Cenário B" stroke={colorB} dot={false} strokeWidth={2} />
         </LineChart>

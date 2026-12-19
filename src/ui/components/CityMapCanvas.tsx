@@ -22,6 +22,7 @@ import {
   type MapColorMode,
 } from '../utils/colors';
 import { DISTRICT_LABELS, formatUsd, SECTOR_LABELS } from '../utils/format';
+import { SCENE } from '../theme/scenePalette';
 
 interface CityMapCanvasProps {
   city: CityState | null;
@@ -48,11 +49,11 @@ interface CityMapCanvasProps {
 }
 
 const STANCE_BUBBLE_STYLE: Record<CitizenStance, { glyph: string; bg: string; border: string }> = {
-  mobilize: { glyph: '+', bg: '#0284c7', border: '#7dd3fc' },
-  hoard: { glyph: 'P', bg: '#d97706', border: '#fcd34d' },
-  spiritual: { glyph: '✦', bg: '#7c3aed', border: '#c4b5fd' },
-  protest: { glyph: '!', bg: '#e11d48', border: '#fda4af' },
-  adapt: { glyph: '•', bg: '#059669', border: '#6ee7b7' },
+  mobilize: { glyph: '+', bg: SCENE.c0284c7, border: SCENE.c7dd3fc },
+  hoard: { glyph: 'P', bg: SCENE.cd97706, border: SCENE.cfcd34d },
+  spiritual: { glyph: '✦', bg: SCENE.c7c3aed, border: SCENE.cc4b5fd },
+  protest: { glyph: '!', bg: SCENE.ce11d48, border: SCENE.cfda4af },
+  adapt: { glyph: '•', bg: SCENE.c059669, border: SCENE.c6ee7b7 },
 };
 
 const STANCE_LABEL_PT: Record<CitizenStance, string> = {
@@ -114,7 +115,7 @@ function drawTree(
   ctx.ellipse(x + 1, y + r * 0.65, r * 0.9, r * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#78350f';
+  ctx.fillStyle = SCENE.c78350f;
   ctx.fillRect(x - Math.max(1, r * 0.16), y, Math.max(2, r * 0.32), r * 0.7);
 
   ctx.fillStyle = foliage;
@@ -360,7 +361,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         sctx.save();
         sctx.scale(dpr, dpr);
 
-        sctx.fillStyle = darkTheme ? '#090f1d' : '#cbd5e1';
+        sctx.fillStyle = darkTheme ? SCENE.c090f1d : SCENE.ccbd5e1;
         sctx.fillRect(0, 0, size.width, size.height);
 
         // City base board drop shadow
@@ -370,37 +371,37 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         sctx.fillRect(originX + 4, originY + 6, boardW, boardH);
 
         const districtFillsDark: Record<DistrictId, string> = {
-          agricultural: hasWinter ? '#172536' : envTier === 0 ? '#242117' : '#11261b',
-          industrial: '#1c1917',
-          popular: '#162136',
-          center: '#17263f',
-          institutional: '#1e1c38',
-          upscale: '#122930',
+          agricultural: hasWinter ? SCENE.c172536 : envTier === 0 ? SCENE.c242117 : SCENE.c11261b,
+          industrial: SCENE.c1c1917,
+          popular: SCENE.c162136,
+          center: SCENE.c17263f,
+          institutional: SCENE.c1e1c38,
+          upscale: SCENE.c122930,
         };
         const districtFillsLight: Record<DistrictId, string> = {
-          agricultural: hasWinter ? '#e0f2fe' : envTier === 0 ? '#fef9c3' : '#ecfdf5',
-          industrial: '#f5f5f4',
-          popular: '#e0f2fe',
-          center: '#dbeafe',
-          institutional: '#ede9fe',
-          upscale: '#d1fae5',
+          agricultural: hasWinter ? SCENE.ce0f2fe : envTier === 0 ? SCENE.cfef9c3 : SCENE.cecfdf5,
+          industrial: SCENE.cf5f5f4,
+          popular: SCENE.ce0f2fe,
+          center: SCENE.cdbeafe,
+          institutional: SCENE.cede9fe,
+          upscale: SCENE.cd1fae5,
         };
 
         const districtBordersDark: Record<DistrictId, string> = {
-          agricultural: '#1f4a32',
-          industrial: '#44403c',
-          popular: '#293d60',
-          center: '#2f4b7a',
-          institutional: '#3f3870',
-          upscale: '#1d4d59',
+          agricultural: SCENE.c1f4a32,
+          industrial: SCENE.c44403c,
+          popular: SCENE.c293d60,
+          center: SCENE.c2f4b7a,
+          institutional: SCENE.c3f3870,
+          upscale: SCENE.c1d4d59,
         };
         const districtBordersLight: Record<DistrictId, string> = {
-          agricultural: '#86efac',
-          industrial: '#d6d3d1',
-          popular: '#93c5fd',
-          center: '#60a5fa',
-          institutional: '#c4b5fd',
-          upscale: '#6ee7b7',
+          agricultural: SCENE.c86efac,
+          industrial: SCENE.cd6d3d1,
+          popular: SCENE.c93c5fd,
+          center: SCENE.c60a5fa,
+          institutional: SCENE.cc4b5fd,
+          upscale: SCENE.c6ee7b7,
         };
 
         for (const d of Object.values(DISTRICT_LAYOUT)) {
@@ -463,9 +464,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     Math.max(5, tilePx * 1.1),
                     Math.max(4, tilePx * 0.85),
                     Math.max(2, tilePx * 0.28),
-                    darkTheme ? '#78350f' : '#d97706',
-                    darkTheme ? '#b45309' : '#f59e0b',
-                    darkTheme ? '#fbbf24' : '#92400e'
+                    darkTheme ? SCENE.c78350f : SCENE.cd97706,
+                    darkTheme ? SCENE.cb45309 : SCENE.cf59e0b,
+                    darkTheme ? SCENE.cfbbf24 : SCENE.c92400e
                   );
                 }
               }
@@ -480,9 +481,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.9,
                   tilePx * 2.1,
                   Math.max(3, tilePx * (0.35 + techTier * 0.12)),
-                  darkTheme ? '#57534e' : '#a8a29e',
-                  darkTheme ? '#78716c' : '#d6d3d1',
-                  darkTheme ? '#d97706' : '#78350f',
+                  darkTheme ? SCENE.c57534e : SCENE.ca8a29e,
+                  darkTheme ? SCENE.c78716c : SCENE.cd6d3d1,
+                  darkTheme ? SCENE.cd97706 : SCENE.c78350f,
                   techTier >= 1
                 );
               }
@@ -497,9 +498,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 tilePx * 2.05,
                 tilePx * 3.1,
                 bHeight,
-                darkTheme ? '#1e40af' : '#3b82f6',
-                darkTheme ? '#3b82f6' : '#60a5fa',
-                darkTheme ? '#93c5fd' : '#1d4ed8',
+                darkTheme ? SCENE.c1e40af : SCENE.c3b82f6,
+                darkTheme ? SCENE.c3b82f6 : SCENE.c60a5fa,
+                darkTheme ? SCENE.c93c5fd : SCENE.c1d4ed8,
                 true
               );
               drawExtrudedBox(
@@ -509,9 +510,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 tilePx * 2.05,
                 tilePx * 2.6,
                 bHeight * 0.85,
-                darkTheme ? '#1e3a8a' : '#2563eb',
-                darkTheme ? '#2563eb' : '#93c5fd',
-                darkTheme ? '#60a5fa' : '#1e40af',
+                darkTheme ? SCENE.c1e3a8a : SCENE.c2563eb,
+                darkTheme ? SCENE.c2563eb : SCENE.c93c5fd,
+                darkTheme ? SCENE.c60a5fa : SCENE.c1e40af,
                 true
               );
             }
@@ -525,9 +526,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.1,
                   tilePx * 1.8,
                   Math.max(2.5, tilePx * 0.3),
-                  darkTheme ? '#334155' : '#64748b',
-                  darkTheme ? '#475569' : '#94a3b8',
-                  darkTheme ? '#60a5fa' : '#334155'
+                  darkTheme ? SCENE.c334155 : SCENE.c64748b,
+                  darkTheme ? SCENE.c475569 : SCENE.c94a3b8,
+                  darkTheme ? SCENE.c60a5fa : SCENE.c334155
                 );
               }
             }
@@ -543,9 +544,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.15,
                   tilePx * 1.85,
                   Math.max(3, tilePx * 0.36),
-                  darkTheme ? '#0f766e' : '#14b8a6',
-                  darkTheme ? '#2dd4bf' : '#5eead4',
-                  darkTheme ? '#99f6e4' : '#0f766e',
+                  darkTheme ? SCENE.c0f766e : SCENE.c14b8a6,
+                  darkTheme ? SCENE.c2dd4bf : SCENE.c5eead4,
+                  darkTheme ? SCENE.c99f6e4 : SCENE.c0f766e,
                   true
                 );
                 // Villa pool (cleanly inside bounds)
@@ -562,7 +563,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         }
 
         // Connecting avenues & scenic river strip
-        const roadColor = darkTheme ? '#0f172a' : '#94a3b8';
+        const roadColor = darkTheme ? SCENE.c0f172a : SCENE.c94a3b8;
         const roadWidth = Math.max(4, tilePx * 0.65);
         sctx.fillStyle = roadColor;
         sctx.fillRect(toScreenX(15.65), originY, roadWidth, boardH);
@@ -594,13 +595,13 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
         // Environment-reactive trees in parks & borders
         const foliage = hasWinter
-          ? '#cbd5e1'
+          ? SCENE.ccbd5e1
           : hasDrought || envTier === 0
-            ? '#a16207'
+            ? SCENE.ca16207
             : envTier === 1
-              ? '#65a30d'
-              : '#16a34a';
-        const foliageHi = hasWinter ? '#f1f5f9' : envTier === 0 ? '#ca8a04' : '#4ade80';
+              ? SCENE.c65a30d
+              : SCENE.c16a34a;
+        const foliageHi = hasWinter ? SCENE.cf1f5f9 : envTier === 0 ? SCENE.cca8a04 : SCENE.c4ade80;
         const treeCoords: Array<[number, number]> = [
           [14.2, 2.5], [14.2, 10.5], [14.2, 19.5], [14.2, 27.5],
           [17.2, 15.0], [23.5, 15.0], [29.8, 15.0], [34.2, 15.0], [45.8, 15.0],
@@ -645,9 +646,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             bw,
             bh,
             Math.max(3, tilePx * 0.36),
-            darkTheme ? '#3730a3' : '#818cf8',
-            darkTheme ? '#6366f1' : '#c7d2fe',
-            darkTheme ? '#a5b4fc' : '#3730a3',
+            darkTheme ? SCENE.c3730a3 : SCENE.c818cf8,
+            darkTheme ? SCENE.c6366f1 : SCENE.cc7d2fe,
+            darkTheme ? SCENE.ca5b4fc : SCENE.c3730a3,
             true
           );
 
@@ -659,7 +660,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             sctx.beginPath();
             sctx.roundRect(cx - lw / 2, ly - 8, lw, 11, 3);
             sctx.fill();
-            sctx.fillStyle = darkTheme ? '#e0e7ff' : '#1e1b4b';
+            sctx.fillStyle = darkTheme ? SCENE.ce0e7ff : SCENE.c1e1b4b;
             sctx.textAlign = 'center';
             sctx.fillText(lm.namePt, cx, ly);
             sctx.textAlign = 'left';
@@ -704,7 +705,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         const hm = districtHeatmap[d.id as ResidentialDistrictId];
         if (hm) {
           ctx.font = '700 11px Inter, sans-serif';
-          ctx.fillStyle = darkTheme ? '#f8fafc' : '#0f172a';
+          ctx.fillStyle = darkTheme ? SCENE.cf8fafc : SCENE.c0f172a;
           ctx.fillText(hm.label, x + 8, y + h - 10);
         }
       }
@@ -740,9 +741,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             ? 'rgba(148,163,184,0.24)'
             : 'rgba(71,85,105,0.22)';
       const roof = h.homeless
-        ? '#ef4444'
+        ? SCENE.cef4444
         : h.sheltered
-          ? '#f59e0b'
+          ? SCENE.cf59e0b
           : darkTheme
             ? 'rgba(203,213,225,0.38)'
             : 'rgba(100,116,139,0.4)';
@@ -856,7 +857,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Private shelter emerald/amber arc
       if (snap.hasPrivateShelter) {
-        ctx.strokeStyle = '#fbbf24';
+        ctx.strokeStyle = SCENE.cfbbf24;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.2, Math.PI * 0.85, Math.PI * 2.15);
@@ -867,7 +868,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       if (snap.homeless) {
         ctx.save();
         ctx.setLineDash([2, 2]);
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = SCENE.cef4444;
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
@@ -877,7 +878,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Pinned ring
       if (pinnedSet.has(snap.personId)) {
-        ctx.strokeStyle = '#facc15';
+        ctx.strokeStyle = SCENE.cfacc15;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
@@ -901,7 +902,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Distinct head
       const headR = Math.max(1.8, radius * 0.56);
-      ctx.fillStyle = snap.age >= 65 ? '#e2e8f0' : '#fde68a';
+      ctx.fillStyle = snap.age >= 65 ? SCENE.ce2e8f0 : SCENE.cfde68a;
       ctx.beginPath();
       ctx.arc(sx, drawY - radius * 0.62, headR, 0, Math.PI * 2);
       ctx.fill();
@@ -912,7 +913,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       // Active ruler golden crown
       if (activeRulerPersonId !== null && snap.personId === activeRulerPersonId) {
         const cy = drawY - radius * 1.45;
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = SCENE.cfacc15;
         ctx.beginPath();
         ctx.moveTo(sx - 4, cy);
         ctx.lineTo(sx - 3, cy - 4);
@@ -925,13 +926,13 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Selected highlight halo
       if (snap.personId === selectedPersonId) {
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = SCENE.cffffff;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 4.5, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = SCENE.c38bdf8;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 6.4, 0, Math.PI * 2);
@@ -964,9 +965,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           st && st !== 'adapt'
             ? STANCE_BUBBLE_STYLE[st]
             : p.snap.homeless
-              ? { glyph: '⌂', bg: '#e11d48', border: '#fda4af' }
+              ? { glyph: '⌂', bg: SCENE.ce11d48, border: SCENE.cfda4af }
               : p.snap.hunger > 0.5
-                ? { glyph: '!', bg: '#ea580c', border: '#fdba74' }
+                ? { glyph: '!', bg: SCENE.cea580c, border: SCENE.cfdba74 }
                 : null;
         if (!badge) continue;
 
@@ -983,7 +984,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = SCENE.cffffff;
         ctx.font = '700 8px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1003,7 +1004,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         const wallY1 = toScreenY(32);
         const midY = toScreenY(16);
         ctx.save();
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = SCENE.cef4444;
         ctx.lineWidth = Math.max(4, tilePx * 0.45);
         ctx.beginPath();
         ctx.moveTo(wallX, wallY0);
@@ -1013,7 +1014,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         ctx.stroke();
 
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = '#fef08a';
+        ctx.strokeStyle = SCENE.cfef08a;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(wallX, wallY0);
@@ -1057,7 +1058,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           ctx.lineTo(mx, my);
           ctx.stroke();
 
-          ctx.fillStyle = '#fb923c';
+          ctx.fillStyle = SCENE.cfb923c;
           ctx.beginPath();
           ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
           ctx.fill();
