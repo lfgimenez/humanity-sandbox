@@ -26,11 +26,11 @@ interface ChallengesModalProps {
 }
 
 const STANCE_LABELS: Array<{ key: CitizenStance; labelPt: string; colorCls: string }> = [
-  { key: 'mobilize', labelPt: 'Mobilizados', colorCls: 'bg-sky-500 text-sky-400' },
-  { key: 'hoard', labelPt: 'Abrigo privado', colorCls: 'bg-amber-500 text-amber-400' },
-  { key: 'spiritual', labelPt: 'Fé / espiritual', colorCls: 'bg-violet-500 text-violet-400' },
-  { key: 'protest', labelPt: 'Protestando', colorCls: 'bg-rose-500 text-rose-400' },
-  { key: 'adapt', labelPt: 'Adaptando', colorCls: 'bg-emerald-500 text-emerald-400' },
+  { key: 'mobilize', labelPt: 'Mobilizados', colorCls: 'bg-accent text-accent' },
+  { key: 'hoard', labelPt: 'Abrigo privado', colorCls: 'bg-warn text-warn' },
+  { key: 'spiritual', labelPt: 'Fé / espiritual', colorCls: 'bg-accent text-accent' },
+  { key: 'protest', labelPt: 'Protestando', colorCls: 'bg-bad text-bad' },
+  { key: 'adapt', labelPt: 'Adaptando', colorCls: 'bg-good text-good' },
 ];
 
 export const ChallengesModal: React.FC<ChallengesModalProps> = ({
@@ -104,17 +104,17 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
 
   return (
     <Modal open={open} onClose={onClose} labelledBy="challenges-modal-title" size="4xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-amber-500" />
+            <Flame className="h-4 w-4 text-warn" />
             <div>
               <h2
                 id="challenges-modal-title"
-                className="text-sm font-bold text-slate-900 dark:text-white"
+                className="text-sm font-bold text-ink"
               >
                 Desafios da Sociedade &amp; Comportamento Coletivo
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-muted">
                 Proponha grandes choques com alerta prévio e observe como cidadãos e regimes reagem (Ano atual: {currentYear})
               </p>
             </div>
@@ -123,7 +123,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar janela de desafios"
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-lg p-1 text-muted hover:bg-raised"
           >
             <X className="h-4 w-4" />
           </button>
@@ -132,7 +132,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {/* 6 Challenge Cards */}
           <div>
-            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               1. Escolha um Desafio
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -146,14 +146,14 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                     onClick={() => setSelectedType(type)}
                     className={`rounded-xl border p-3 text-left transition ${
                       active
-                        ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/40'
-                        : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'
+                        ? 'border-warn bg-warn/10 ring-1 ring-warn/40'
+                        : 'border-border bg-raised/70 hover:border-border'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-slate-900 dark:text-white">{item.namePt}</span>
+                      <span className="font-bold text-ink">{item.namePt}</span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    <p className="mt-1 text-[11px] leading-snug text-muted">
                       {item.descriptionPt}
                     </p>
                   </button>
@@ -165,14 +165,14 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
           {/* Parameterizer */}
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50"
+            className="space-y-3 rounded-xl border border-border bg-raised p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-bold text-slate-800 dark:text-slate-100">
+              <div className="font-bold text-ink">
                 2. Configurar "{selectedMeta.namePt}" — Projeto: {selectedMeta.projectNamePt}
               </div>
               {projectedEnd > durationYears && (
-                <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                <span className="rounded bg-warn/15 px-2 py-0.5 text-[10px] font-semibold text-warn">
                   Estende horizonte automaticamente para Ano {Math.min(2000, projectedEnd)}
                 </span>
               )}
@@ -180,7 +180,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                   Ano de Aviso
                 </span>
                 <input
@@ -189,12 +189,12 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   max={Math.min(2000, safeTarget)}
                   value={announceYear}
                   onChange={(e) => setAnnounceYear(Number(e.target.value) || minAllowedYear)}
-                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums"
                 />
               </label>
 
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                   Ano de Impacto / Início
                 </span>
                 <input
@@ -212,12 +212,12 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                     );
                     setAnnounceYear(nextAnn);
                   }}
-                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums"
                 />
               </label>
 
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                   Duração (anos)
                 </span>
                 <input
@@ -227,12 +227,12 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   disabled={!selectedMeta.supportsDuration}
                   value={selectedMeta.supportsDuration ? durationInput : 1}
                   onChange={(e) => setDurationInput(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 tabular-nums disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums disabled:opacity-50"
                 />
               </label>
 
               <div>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                   Severidade
                 </span>
                 <div className="flex gap-1">
@@ -247,8 +247,8 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                       onClick={() => setSeverity(opt.val)}
                       className={`flex-1 rounded border px-1.5 py-1.5 text-[11px] font-semibold tabular-nums transition ${
                         Math.abs(severity - opt.val) < 0.05
-                          ? 'border-amber-500 bg-amber-500 text-slate-950'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                          ? 'border-warn bg-warn text-on-accent'
+                          : 'border-border bg-surface text-on-accent hover:bg-raised'
                       }`}
                     >
                       {opt.label}
@@ -259,7 +259,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-muted">
                 {safeAnnounce < safeTarget
                   ? `${safeTarget - safeAnnounce} anos de preparação coletiva antes do impacto no Ano ${safeTarget}.`
                   : `Ativação imediata no Ano ${safeTarget}.`}
@@ -267,7 +267,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 font-bold text-slate-950 shadow-sm hover:bg-amber-400 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-warn px-4 py-1.5 font-bold text-on-accent shadow-sm hover:bg-warn disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Agendar Desafio
@@ -278,16 +278,16 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
           {/* Active & Scheduled List */}
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
                 Desafios na Simulação ({scheduledChallenges.length})
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-muted">
                 Dica: use também o <strong>Comparador</strong> para testar o mesmo desafio em dois regimes diferentes!
               </span>
             </div>
 
             {scheduledChallenges.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-slate-500 dark:border-slate-700">
+              <div className="rounded-xl border border-dashed border-border p-5 text-center text-muted">
                 Nenhum desafio agendado nesta linha do tempo ainda. Selecione um acima e clique em{' '}
                 <strong>Agendar Desafio</strong>.
               </div>
@@ -299,12 +299,12 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   const phase = st?.phase ?? 'scheduled';
                   const phaseBadge =
                     phase === 'warning'
-                      ? { text: `Alerta Prévio (Faltam ${Math.max(0, sc.targetYear - currentYear)}a)`, cls: 'bg-amber-500/20 text-amber-400' }
+                      ? { text: `Alerta Prévio (Faltam ${Math.max(0, sc.targetYear - currentYear)}a)`, cls: 'bg-warn/20 text-warn' }
                       : phase === 'active'
-                        ? { text: 'Em Curso / Impacto', cls: 'bg-rose-500/20 text-rose-400' }
+                        ? { text: 'Em Curso / Impacto', cls: 'bg-bad/20 text-bad' }
                         : phase === 'resolved'
-                          ? { text: 'Concluído', cls: 'bg-emerald-500/20 text-emerald-400' }
-                          : { text: `Agendado (Aviso Ano ${sc.announceYear})`, cls: 'bg-slate-500/20 text-slate-400' };
+                          ? { text: 'Concluído', cls: 'bg-good/20 text-good' }
+                          : { text: `Agendado (Aviso Ano ${sc.announceYear})`, cls: 'bg-muted/20 text-muted' };
 
                   const totalStances = st
                     ? Object.values(st.stanceCounts).reduce((a, b) => a + b, 0)
@@ -318,17 +318,17 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   return (
                     <div
                       key={sc.id}
-                      className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
+                      className="rounded-xl border border-border bg-surface p-3.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900 dark:text-white">
+                          <span className="font-bold text-ink">
                             {meta.namePt}
                           </span>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${phaseBadge.cls}`}>
                             {phaseBadge.text}
                           </span>
-                          <span className="text-[11px] tabular-nums text-slate-500">
+                          <span className="text-[11px] tabular-nums text-muted">
                             Alvo: Ano {sc.targetYear}
                             {sc.durationYears > 1 ? `–${sc.targetYear + sc.durationYears - 1}` : ''} ·{' '}
                             {sc.severity.toFixed(1).replace('.', ',')}×
@@ -340,7 +340,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                             type="button"
                             onClick={() => void onRemoveChallenge(sc.id)}
                             aria-label={`Remover desafio ${meta.namePt}`}
-                            className="inline-flex items-center gap-1 rounded border border-rose-500/30 px-2 py-1 text-[10px] font-semibold text-rose-500 hover:bg-rose-500/10"
+                            className="inline-flex items-center gap-1 rounded border border-bad/30 px-2 py-1 text-[10px] font-semibold text-bad hover:bg-bad/10"
                           >
                             <Trash2 className="h-3 w-3" />
                             Remover
@@ -352,23 +352,23 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                         <div className="mt-2.5 space-y-2">
                           <div>
                             <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                                <Shield className="h-3 w-3 text-sky-400" />
+                              <span className="inline-flex items-center gap-1 text-muted">
+                                <Shield className="h-3 w-3 text-accent" />
                                 {meta.projectNamePt}:{' '}
                                 <strong>{st.collectiveProgress.toFixed(1).replace('.', ',')}%</strong>
                                 {(phase === 'active' || phase === 'resolved') && (
-                                  <span className="text-[10px] text-slate-500">
+                                  <span className="text-[10px] text-muted">
                                     (pré-impacto: {preImpact.toFixed(1).replace('.', ',')}%)
                                   </span>
                                 )}
                               </span>
-                              <span className="text-[10px] text-slate-500">
+                              <span className="text-[10px] text-muted">
                                 {st.privatePreparedCount} {prepLabels.countLabelPt} · {st.regimeStrategyPt}
                               </span>
                             </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-border">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all"
+                                className="h-full rounded-full bg-gradient-to-r from-warn to-good transition-all"
                                 style={{ width: `${Math.min(100, Math.max(0, st.collectiveProgress))}%` }}
                               />
                             </div>
@@ -376,11 +376,11 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
 
                           {totalStances > 0 && (
                             <div>
-                              <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase text-slate-500">
+                              <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase text-muted">
                                 <Users className="h-3 w-3" />
                                 Comportamento dos Habitantes ({totalStances} jovens/adultos):
                               </div>
-                              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                              <div className="flex h-2 w-full overflow-hidden rounded-full bg-border">
                                 {stanceLabels.map((item) => {
                                   const count = st.stanceCounts[item.key] ?? 0;
                                   const pct = (count / totalStances) * 100;
@@ -395,7 +395,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                                   );
                                 })}
                               </div>
-                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-600 dark:text-slate-400">
+                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted">
                                 {stanceLabels.map((item) => {
                                   const count = st.stanceCounts[item.key] ?? 0;
                                   return (
@@ -412,7 +412,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                           )}
 
                           {st.outcomeSummaryPt && (
-                            <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                            <p className="rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[11px] text-ink">
                               <strong>Desfecho:</strong> {st.outcomeSummaryPt}
                             </p>
                           )}
