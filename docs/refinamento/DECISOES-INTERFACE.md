@@ -188,3 +188,14 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - **Correção de defeito:** `useSimulation.applyDecree` registrava como aplicado todo decreto, inclusive o recusado. Agora o decreto recusado (`metadata.refused`) não entra em `appliedDecrees`.
 - **Não conferido no navegador:** layout do aviso e dos botões desligados.
 - **Não feito:** a lista de decretos recusados na Crônica.
+
+### Situação da lista de `TODO(motor)` do pacote H
+1. `scoreAcrossSeeds` e a faixa da nota: resolvido (F-01).
+2. Perfis de peso: resolvido (F-06); falta o modo livre.
+3. `questionPt` nos presets: segue aberto, fora do escopo do pacote J (`src/scenarios` não pode ser editado nesta trilha).
+4. Causa da mudança de regime: resolvido (F-02).
+5. Faixa de 20 sementes na aba Nota: resolvido (F-01, botão "Calcular a faixa em 20 sementes").
+
+### Fora do pacote J, anotado
+- F-03, F-04, F-05, F-07 e o interruptor `regimeLocked` não foram feitos, como pedido.
+- Pendências de interface da trilha do motor que seguem abertas: interruptor `normativeFreedomPenalty`, modo livre de pesos, razão de dependência e mortes prematuras no painel de estatísticas, traços de comportamento no editor de cenário, percentual de votos nas eleições e `privateReligion` no perfil da pessoa.
