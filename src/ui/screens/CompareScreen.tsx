@@ -16,8 +16,11 @@ const ScenarioComparatorView = lazy(() =>
 const RankingScreen = lazy(() =>
   import('./compare/RankingScreen').then((m) => ({ default: m.RankingScreen }))
 );
+const SensitivityScreen = lazy(() =>
+  import('./compare/SensitivityScreen').then((m) => ({ default: m.SensitivityScreen }))
+);
 
-type CompareTab = 'ranking' | 'pair';
+type CompareTab = 'ranking' | 'pair' | 'sensitivity';
 
 interface CompareScreenProps {
   currentScenario: ScenarioConfig;
@@ -61,7 +64,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   const pendingRequest =
     seedRunRequest && seedRunRequest.id > handledRequestRef.current ? seedRunRequest : null;
   const [tab, setTab] = useState<CompareTab>('ranking');
-  const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false });
+  const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false, sensitivity: false });
   const activeTab = tab;
 
   React.useEffect(() => {
@@ -94,8 +97,9 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
           items={[
             { id: 'ranking', label: 'Ranking por sementes' },
             { id: 'pair', label: 'Dois cenários lado a lado' },
+            { id: 'sensitivity', label: 'Sensibilidade' },
           ]}
-          className="max-w-xl border-b-0"
+          className="max-w-2xl border-b-0"
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
@@ -111,6 +115,15 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
                   onRequestHandled={markHandled}
                   narrative={narrative}
                 />
+              )}
+            </Suspense>
+          </ErrorBoundary>
+        </TabPanel>
+        <TabPanel idBase="compare" id="sensitivity" active={activeTab === 'sensitivity'} className="flex min-h-0 flex-1 flex-col">
+          <ErrorBoundary regionLabel="análise de sensibilidade">
+            <Suspense fallback={<Fallback label="Carregando a análise de sensibilidade..." />}>
+              {visited.sensitivity && (
+                <SensitivityScreen currentScenario={currentScenario} runMonteCarlo={onRunMonteCarlo} />
               )}
             </Suspense>
           </ErrorBoundary>
