@@ -98,3 +98,33 @@ Cada decisão traz o motivo e a alternativa descartada.
 - Limpar o parâmetro legado `colorblind` das funções de cor.
 - As cores do canvas (`SCENE`) não são semânticas: seguem por constante em `theme/`.
 - O glossário dentro de Suposições depende de texto do dono.
+
+## Pacote I. Acabamento (D-13 a D-16)
+
+### D-15. Segurança e metadados
+- **Cabeçalhos em `firebase.json`:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` e `Permissions-Policy` com câmera, microfone, geolocalização, pagamento, USB e `interest-cohort` desligados. Motivo: o app não usa nenhum desses recursos.
+- **`Content-Security-Policy` fica só em `docs/refinamento/CSP-PROPOSTA.md`.** Decisão do dono: a política pode quebrar a narração do Gemini, e isso só aparece testando num canal de pré-visualização com a chave ligada. O documento traz a política, o motivo de cada linha e o roteiro de teste. Alternativa: `Content-Security-Policy-Report-Only` já em produção. Não foi feita porque também mexe no `firebase.json` publicado.
+- **`index.html`:** descrição, favicon em SVG embutido (não existe pasta `public/` e o pacote não pode criar uma fora do escopo), `theme-color` para claro (`#f4f6f7`) e escuro (`#0c1418`), Open Graph sem `og:image` (não há imagem no repositório).
+- **Texto da chave Gemini:** manda restringir a chave ao endereço publicado e avisa que os fatos da simulação vão ao Google quando há chave. Antes citava `localhost`.
+- **Não feito:** conferir os identificadores de modelo de `src/ui/narrative/geminiNarrator.ts` na documentação da API e listá-los pela API. Sem acesso à chave, a conferência não é verificável aqui.
+
+### D-16. Arquivos grandes
+Cada divisão é um commit, sem mudança de comportamento.
+- `NarrativeSummaryModal` perdeu a cópia do painel da chave e usa `scenarios/GeminiKeyPanel` (prop `showAutoDiary` para a opção do diário). De 1109 para 940 linhas.
+- `ScenarioComparatorView` entregou `ComparatorOverlayChart` e `ComparatorDiffRow`.
+- `CityMapCanvas` entregou as funções de formas ao módulo `map/drawShapes.ts`. Chega a 1409 linhas.
+- **Não feito, por escolha:** dividir o desenho estático, o de pessoas e a câmera do mapa; `diorama/render.ts`; `useStatsSeries`, `StatsTabs` e `ExpandedStatsModal` no painel de gráficos; `PersonPanel`; `useSimulation`; `SimulationScreen`, `useGlobalShortcuts` e `ModalHost` no `App`. Motivo: essas partes compartilham estado e efeitos com o componente, e a divisão pede reescrever os efeitos. Sem teste visual automático do canvas, o risco de mudar o resultado na tela é maior que o ganho. Alternativa: dividir só por arquivo, copiando o código. Não resolve o acoplamento.
+
+### D-13. Acessibilidade
+- **Contador de modais** (`hooks/modalCounter.ts`), ligado ao `useAccessibleModal`. Os atalhos de Espaço e das setas só valem com zero modais abertos, inclusive nos modais das telas Comparar e Novo experimento, que antes não entravam na conta do `App`. Teste: `tests/uiModalCounter.test.ts`.
+- **Diorama:** `role="img"` com o resumo por distrito no rótulo, lista de botões reais por distrito (escondida, aparece ao receber o foco) e sem animação contínua com `prefers-reduced-motion`.
+- **Mapa:** `aria-pressed` em Balões, rótulo no mapa de calor. **Comparador:** rótulo no controle de ano.
+- **Crônica:** só anuncia o último evento com a simulação pausada (`aria-live="off"` durante a reprodução, já feito em H2).
+- **Alternativa não feita:** camada HTML sobre o mapa com um elemento por habitante. O custo com 1000 habitantes é alto. A busca na aba Pessoa já dá acesso por teclado a cada pessoa.
+
+### D-14. Desempenho
+- **`React.memo`** em `AppHeader`, `IndicatorStrip`, `Transport`, `ReadingPanel` e `CivilizationStage`.
+- **Gráficos a 4 Hz** durante a reprodução (`useThrottledValue`, 250 ms) só na visão Gráficos. Com a simulação pausada, vale o valor na hora.
+- **`devicePixelRatio` limitado a 2** no mapa e no Diorama.
+- **Já feitos antes:** redução a 300 pontos (D-07) e `ErrorBoundary` por região (palco, painel, estatísticas).
+- **Não feito:** dois contextos (tempo e dados). Exige dividir `useSimulation`, que ficou fora de D-16 pelo mesmo motivo. A linha do tempo da pessoa já só é buscada ao pausar ou ao trocar de pessoa.
