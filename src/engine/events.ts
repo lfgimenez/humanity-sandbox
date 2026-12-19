@@ -39,6 +39,8 @@ export interface EventAggregatedEffects {
   productionMultiplier: number;
   unemploymentShock: number;
   stressAdd: number;
+  /** M-20: annual chance of direct death from an impact (sheltered people face 30% of it). */
+  directDeathRisk?: number;
 }
 
 function triggerSingleEvent(

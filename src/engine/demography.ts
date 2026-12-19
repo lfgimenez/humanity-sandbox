@@ -559,12 +559,17 @@ export function runMortalityStep(
       p.homeless
     );
 
-    if (prng.chance(prob)) {
+    // M-20: direct deaths from an impact; a private shelter cuts the risk to 30%.
+    const directRisk = (eventEffects.directDeathRisk ?? 0) * (p.hasPrivateShelter ? 0.3 : 1);
+    const totalProb = directRisk > 0 ? 1 - (1 - prob) * (1 - directRisk) : prob;
+    if (prng.chance(totalProb)) {
       const partnerIdAtDeath = p.partnerId;
       p.alive = false;
       p.deathYear = year;
       p.deathCause =
-        p.hunger > 0.5
+        directRisk > prob
+          ? 'catástrofe'
+          : p.hunger > 0.5
           ? 'desnutrição'
           : eventEffects.mortalityMultiplier > 1.3
             ? 'crise/epidemia'

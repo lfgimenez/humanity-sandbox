@@ -81,6 +81,8 @@ export interface Person {
   religion: Religion;
   /** M-19: faith kept in private while the public affiliation is the one the state demands. */
   privateReligion?: Religion | null;
+  /** M-20: exogenous annual income (e.g. money rain), added after production while it lasts. */
+  transferIncome?: number;
   /** 0 to 1 */
   religiosity: number;
   /** 0 to 5 */
@@ -215,6 +217,10 @@ export interface CityState {
   soilFertility: number;
   /** M-18: persistent soil damage from erosion and shocks, subtracted from fertility. */
   soilDamage?: number;
+  /** M-20: transient soil modifier (negative after a solar winter, positive after agrarian reform); decays 10%/yr. */
+  soilBonus?: number;
+  /** M-20: cumulative productivity multiplier granted by agrarian reform decrees (max 1.5). */
+  agrarianDecreeBoost?: number;
   /** Auto-calibrated base productivity by sector */
   sectorProductivityA: Record<ProductiveSector, number>;
   /** Auto-calibrated base food per farmer */

@@ -13,7 +13,8 @@ import {
 } from '../src/engine/institutions';
 import { religiousWageDiscrimination } from '../src/engine/economy';
 import { religiousPersecutionPressure } from '../src/engine/events';
-import { createSimulation, runSimulation } from '../src/engine/simulation';
+import { applyDecreeToState, DECREE_MIN_INTERVAL_YEARS } from '../src/engine/decrees';
+import { createSimulation, runSimulation, stepYear } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 import { BATTERY_SCENARIOS } from '../scripts/battery-scenarios';
 import type { EconomicSystemModule, GovernmentModule } from '../src/engine/types';
@@ -185,5 +186,109 @@ describe('Pacote E — M-19: religião com perseguição real e sem pisos', () =
       []
     );
     expect(freed.stateAtheism ?? false).toBe(false);
+  });
+});
+
+describe('Pacote E — M-20: desafios e decretos com efeito e custo', () => {
+  const solarWinter = { id: 'sw', type: 'solar_winter', announceYear: 38, targetYear: 40, durationYears: 15, severity: 1.5 };
+
+  it('Inverno Solar de severidade 1,5 por 15 anos causa fome mensurável na democracia liberal', () => {
+    const hungerDuringWinter = (seed: number, withWinter: boolean) => {
+      const st = runSimulation(
+        cohortData,
+        createScenario({
+          ...SCENARIO_PRESETS.liberal_democracy!,
+          seed,
+          durationYears: 60,
+          regimeLocked: true,
+          challenges: withWinter ? [{ ...solarWinter }] : [],
+        } as never),
+        60,
+        { lightMode: true }
+      );
+      const window = st.metrics.slice(41, 55);
+      return window.reduce((s, m) => s + m.avgHunger, 0) / window.length;
+    };
+    const winter = [1, 2, 42].map((seed) => hungerDuringWinter(seed, true)).sort((a, b) => a - b);
+    const control = [1, 2, 42].map((seed) => hungerDuringWinter(seed, false)).sort((a, b) => a - b);
+    expect(winter[1]!).toBeGreaterThan(0.03);
+    expect(winter[1]! - control[1]!).toBeGreaterThan(0.03);
+  }, 120_000);
+
+  it('meteoro sem preparo mata direto, e o abrigo privado protege', () => {
+    let shelteredDead = 0;
+    let sheltered = 0;
+    let exposedDead = 0;
+    let exposed = 0;
+    for (const seed of [1, 2, 42]) {
+      const sim = createSimulation(
+        cohortData,
+        createScenario({
+          ...SCENARIO_PRESETS.anarchy!,
+          seed,
+          durationYears: 20,
+          regimeLocked: true,
+          challenges: [{ id: 'mt', type: 'meteor_impact', announceYear: 9, targetYear: 10, durationYears: 1, severity: 1.5 }],
+        } as never)
+      );
+      for (let y = 0; y < 9; y++) stepYear(sim);
+      const alive = sim.persons.filter((p) => p.alive);
+      // Only the ones that already have a shelter count as sheltered; the rest is exposed.
+      const shelteredIds = new Set(alive.filter((p) => p.hasPrivateShelter).map((p) => p.id));
+      for (let y = 9; y < 11; y++) stepYear(sim);
+      for (const p of alive) {
+        const died = !p.alive && p.deathCause === 'catástrofe';
+        if (shelteredIds.has(p.id)) {
+          sheltered += 1;
+          if (died) shelteredDead += 1;
+        } else {
+          exposed += 1;
+          if (died) exposedDead += 1;
+        }
+      }
+    }
+    expect(exposed).toBeGreaterThan(50);
+    expect(exposedDead / exposed).toBeGreaterThan(0.12);
+    if (sheltered > 10) expect(shelteredDead / sheltered).toBeLessThan(exposedDead / exposed);
+  }, 120_000);
+
+  it('a Chuva de Dinheiro paga renda durante todo o desafio, não só no primeiro ano', () => {
+    const meanAdultIncomeAt = (withRain: boolean, year: number) => {
+      const sim = createSimulation(
+        cohortData,
+        createScenario({
+          ...SCENARIO_PRESETS.baseline!,
+          seed: 42,
+          durationYears: 30,
+          regimeLocked: true,
+          challenges: withRain
+            ? [{ id: 'mr', type: 'money_rain', announceYear: 18, targetYear: 20, durationYears: 6, severity: 1 }]
+            : [],
+        } as never)
+      );
+      for (let y = 0; y < year; y++) stepYear(sim);
+      const adults = sim.persons.filter((p) => p.alive && sim.year - p.birthYear >= 18);
+      return adults.reduce((s, p) => s + p.annualIncome, 0) / adults.length;
+    };
+    // Third year of the rain: the transfer (0.35 x 22,000) is still being paid.
+    expect(meanAdultIncomeAt(true, 22) - meanAdultIncomeAt(false, 22)).toBeGreaterThan(5000);
+  }, 120_000);
+
+  it('decreto custa ao tesouro e não pode ser repetido antes do intervalo mínimo', () => {
+    const sim = createSimulation(cohortData, createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42 }));
+    for (let y = 0; y < 5; y++) stepYear(sim);
+    const treasuryBefore = sim.city.treasury;
+    const bedsBefore = sim.city.healthBeds;
+    applyDecreeToState(sim, 'emergency_health_investment');
+    expect(sim.city.treasury).toBeLessThan(treasuryBefore);
+    expect(sim.city.healthBeds).toBeGreaterThan(bedsBefore);
+    const bedsAfterFirst = sim.city.healthBeds;
+    const refused = applyDecreeToState(sim, 'emergency_health_investment');
+    expect(refused.metadata?.refused).toBe(true);
+    expect(sim.city.healthBeds).toBe(bedsAfterFirst);
+    expect(sim.appliedDecrees.filter((d) => d.decreeId === 'emergency_health_investment')).toHaveLength(1);
+    for (let y = 0; y < DECREE_MIN_INTERVAL_YEARS; y++) stepYear(sim);
+    const again = applyDecreeToState(sim, 'emergency_health_investment');
+    expect(again.metadata?.refused).toBeUndefined();
   });
 });

@@ -1,4 +1,3 @@
-import { getCityEnvironment } from './environments';
 import type {
   ActiveChallengeState,
   CitizenStance,
@@ -161,6 +160,8 @@ export interface ChallengeAggregatedEffects {
   stressAdd: number;
   legitimacyDelta: number;
   mobilityBlocked: boolean;
+  /** M-20: annual chance of direct death from an impact. */
+  directDeathRisk: number;
 }
 
 export function createScheduledChallenge(
@@ -314,12 +315,16 @@ export function processChallengesStep(params: {
   gov: GovernmentModule;
   legitimacy: number;
   logs: SimulationEvent[];
+  /** M-20: last year's GDP, used to price the collective preparation project. */
+  lastGdp?: number;
 }): {
   activeChallenges: ActiveChallengeState[];
   effects: ChallengeAggregatedEffects;
   personStances: Map<number, CitizenStance>;
 } {
-  const { year, scheduledChallenges, previousActive, city, persons, gov, legitimacy, logs } = params;
+  const { year, scheduledChallenges, previousActive, city, persons, gov, legitimacy, logs, lastGdp } = params;
+  // M-20: a person takes one stance per year, even with two challenges at once.
+  const stanceApplied = new Set<number>();
 
   const neutralEffects: ChallengeAggregatedEffects = {
     foodMultiplier: 1,
@@ -329,6 +334,7 @@ export function processChallengesStep(params: {
     stressAdd: 0,
     legitimacyDelta: 0,
     mobilityBlocked: false,
+    directDeathRisk: 0,
   };
   const personStances = new Map<number, CitizenStance>();
 
@@ -419,6 +425,8 @@ export function processChallengesStep(params: {
       const stance = evaluateCitizenStance(p, year, legitimacy, meanWealth, ch.type);
       counts[stance] += 1;
       personStances.set(p.id, stance);
+      if (stanceApplied.has(p.id)) continue;
+      stanceApplied.add(p.id);
 
       if (stance === 'mobilize') {
         p.values.collectivism = Number(
@@ -495,8 +503,13 @@ export function processChallengesStep(params: {
         annualGain = popularWallShare < 0.08 ? Math.min(0.4, rawGain) : rawGain;
       } else {
         const citizenDrive = mobilizeShare * 11 + adaptShare * 4.5;
+        // M-20: the state's share of the project is paid from the treasury (up to 3% of GDP a
+        // year, scaled by state capacity); an empty treasury slows the state's part.
+        const projectCost = lastGdp && lastGdp > 0 ? 0.03 * lastGdp * gov.stateCapacity : 0;
+        const funded = projectCost > 0 ? clamp(city.treasury / projectCost, 0, 1) : 1;
+        if (projectCost > 0) city.treasury = Math.max(0, city.treasury - funded * projectCost);
         const stateDrive =
-          gov.stateCapacity * 7.5 + gov.infraSpending * 3.5 + Math.min(2, city.technology * 0.7);
+          (gov.stateCapacity * 7.5 + gov.infraSpending * 3.5 + Math.min(2, city.technology * 0.7)) * funded;
         annualGain =
           ((citizenDrive * 0.55 + stateDrive * 0.45) * regimeInfo.multiplier) /
           (Math.sqrt(warningSpan / 10) * Math.sqrt(ch.severity));
@@ -549,33 +562,30 @@ export function processChallengesStep(params: {
             'Defesa Orbital atingiu 100% e desviou o meteoro sem perdas humanas nem danos estruturais.';
           neutralEffects.legitimacyDelta += 0.1;
           for (const p of living) p.happiness = clamp(p.happiness + 6, 0, 100);
-        } else if (state.collectiveProgress >= 40) {
-          state.outcome = 'partial';
-          const mitigation = state.collectiveProgress / 100;
-          neutralEffects.mortalityMultiplier *= 1 + 0.55 * ch.severity * (1 - mitigation * 0.65);
-          neutralEffects.productionMultiplier *= Math.max(0.7, 1 - 0.12 * ch.severity);
-          city.environmentHealth = clamp(city.environmentHealth - 8 * ch.severity, 5, 100);
-          neutralEffects.stressAdd += 6 * ch.severity;
-          for (const p of living) {
-            if (p.hasPrivateShelter) p.health = clamp(p.health + 4, 0, 100);
-          }
-          state.outcomeSummaryPt = `Impacto parcialmente mitigado (${Math.round(state.collectiveProgress)}% de preparo; ${state.privatePreparedCount} moradores com ${getChallengePrivatePrepLabels(ch.type).countLabelPt}).`;
         } else {
-          state.outcome = 'catastrophe';
-          neutralEffects.mortalityMultiplier *= 1 + 1.55 * ch.severity;
-          neutralEffects.productionMultiplier *= Math.max(0.45, 1 - 0.28 * ch.severity);
-          city.capital = Math.max(50000, city.capital * (1 - 0.22 * ch.severity));
-          city.environmentHealth = clamp(city.environmentHealth - 22 * ch.severity, 5, 100);
-          neutralEffects.stressAdd += 14 * ch.severity;
+          // M-20: damage falls continuously with preparation; no step at 40%.
+          const exposure = 1 - state.collectiveProgress / 100;
+          state.outcome = state.collectiveProgress >= 40 ? 'partial' : 'catastrophe';
+          neutralEffects.directDeathRisk = Math.max(
+            neutralEffects.directDeathRisk,
+            clamp(ch.severity * 0.25 * exposure, 0, 0.9)
+          );
+          neutralEffects.mortalityMultiplier *= 1 + 1.55 * ch.severity * exposure;
+          neutralEffects.productionMultiplier *= Math.max(0.45, 1 - 0.28 * ch.severity * exposure);
+          city.capital = Math.max(50000, city.capital * (1 - 0.22 * ch.severity * exposure));
+          city.environmentHealth = clamp(city.environmentHealth - 22 * ch.severity * exposure, 0, 100);
+          neutralEffects.stressAdd += 14 * ch.severity * exposure;
           for (const p of living) {
             if (p.hasPrivateShelter) {
-              p.health = clamp(p.health + 5, 0, 100);
+              p.health = clamp(p.health + 4, 0, 100);
             } else {
-              p.health = clamp(p.health - 12 * ch.severity, 5, 100);
+              p.health = clamp(p.health - 12 * ch.severity * exposure, 5, 100);
             }
           }
           state.outcomeSummaryPt =
-            'Impacto severo por preparo insuficiente: forte choque demográfico, queda de capital e dano ambiental.';
+            state.outcome === 'partial'
+              ? `Impacto parcialmente mitigado (${Math.round(state.collectiveProgress)}% de preparo; ${state.privatePreparedCount} moradores com ${getChallengePrivatePrepLabels(ch.type).countLabelPt}).`
+              : 'Impacto severo por preparo insuficiente: forte choque demográfico, queda de capital e dano ambiental.';
         }
         break;
       }
@@ -597,15 +607,17 @@ export function processChallengesStep(params: {
       }
 
       case 'money_rain': {
+        const grant = 22000 * ch.severity;
         if (firstActiveYear) {
-          const grant = 22000 * ch.severity;
           for (const p of living) {
-            if (year - p.birthYear >= 18) {
-              p.wealth += grant;
-              p.annualIncome += grant * 0.35;
-            }
+            if (year - p.birthYear >= 18) p.wealth += grant;
           }
           city.capital += 300000 * ch.severity;
+        }
+        // M-20: the income part is a transfer paid every active year (production rewrites
+        // market income, so a one-off addition used to vanish the same year).
+        for (const p of living) {
+          p.transferIncome = year < endYear && year - p.birthYear >= 18 ? grant * 0.35 : 0;
         }
         const inflationDamp = 1 - state.collectiveProgress / 240;
         city.priceIndex = Math.min(3.5, Number((city.priceIndex * (1 + 0.08 * ch.severity * inflationDamp)).toFixed(4)));
@@ -653,15 +665,17 @@ export function processChallengesStep(params: {
       }
 
       case 'solar_winter': {
-        const greenhouseMitigation = state.collectiveProgress / 150;
+        // M-20: greenhouses cut at most half of the harvest loss (a volcanic winter cuts harvests
+        // by a third to three quarters).
+        const greenhouseMitigation = state.collectiveProgress / 200;
         neutralEffects.foodMultiplier *= Math.max(
           0.22,
-          1 - 0.38 * ch.severity * (1 - greenhouseMitigation)
+          1 - 0.45 * ch.severity * (1 - greenhouseMitigation)
         );
-        city.soilFertility = clamp(
-          city.soilFertility - 0.022 * ch.severity * (1 - greenhouseMitigation),
-          0.35,
-          getCityEnvironment(city.environmentId).maxSoilFertility
+        // M-20: the soil loss accumulates in a stock that fades after the winter ends.
+        city.soilBonus = Math.max(
+          -0.6,
+          (city.soilBonus ?? 0) - 0.022 * ch.severity * Math.max(0, 1 - greenhouseMitigation)
         );
         neutralEffects.stressAdd += 5.5 * ch.severity;
         if (year === endYear) {

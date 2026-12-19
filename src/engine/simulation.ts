@@ -467,6 +467,7 @@ export function stepYear(
     gov: state.activeGovernment,
     legitimacy: lastLegitimacy,
     logs: yearLogs,
+    lastGdp: prevMetrics?.gdp,
   });
   state.activeChallenges = challengeResult.activeChallenges;
   // M-21: a violent transition destroys part of the capital stock (booked as a disaster loss).
@@ -493,6 +494,7 @@ export function stepYear(
       challengeResult.effects.productionMultiplier,
     unemploymentShock: rawEffects.unemploymentShock + challengeResult.effects.unemploymentShock,
     stressAdd: rawEffects.stressAdd + challengeResult.effects.stressAdd,
+    directDeathRisk: challengeResult.effects.directDeathRisk,
   };
 
   // 2. For Year >= 2, match newly-18 adults & job-seekers before production (Year 1 uses calibrated initial cohort)

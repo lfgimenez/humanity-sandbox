@@ -777,11 +777,14 @@ export function runProductionStep(
 
     city.environmentHealth = stepEnvironmentStock(city.environmentHealth, targetEnv);
     city.soilDamage = stepSoilDamage(city.soilDamage ?? 0, city.environmentHealth);
+    // M-20: transient soil shocks and bonuses persist as a stock and fade 10% a year.
+    city.soilBonus = Number(((city.soilBonus ?? 0) * 0.9).toFixed(4));
     city.soilFertility = clamp(
       Number(
         (
           computeSoilFertilityFromEnvironment(city.environmentHealth, envPreset.maxSoilFertility) -
-          city.soilDamage
+          city.soilDamage +
+          city.soilBonus
         ).toFixed(3)
       ),
       0.05,
@@ -802,6 +805,11 @@ export function runProductionStep(
     econ.productiveEfficiency *
     envPreset.foodMultiplier *
     eventEffects.foodMultiplier;
+
+  // M-20: exogenous transfers (money rain) are paid on top of market income while they last.
+  for (const p of persons) {
+    if (p.alive && (p.transferIncome ?? 0) > 0) p.annualIncome += p.transferIncome!;
+  }
 
   return { gdp, employedOutputByPersonId, laborIncomeGross, capitalIncomeGross };
 }
@@ -1097,7 +1105,9 @@ export function runTaxationAndBudgetStep(
       0.46 * secFundingNorm * (0.42 + 0.58 * gov.stateCapacity) +
       communalCohesionBonus -
       0.35 * unemployedShare -
-      (eventEffects.stressAdd > 0 ? 0.12 : 0),
+      // M-20: security falls with the size of the shock (full 0.12 from a stress of 5, the
+      // smallest global event), not with any stress at all.
+      0.12 * clamp(eventEffects.stressAdd / 5, 0, 1),
     0.1,
     0.98
   );
