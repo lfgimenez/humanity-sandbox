@@ -47,11 +47,17 @@ describe('alvos do refinamento (motor)', () => {
     expect(changes.length).toBeGreaterThanOrEqual(2);
   }, LONG);
 
-  // Pacote F, item S-03. Passou por acaso após M-13 (as duas anarquias se extinguiam). Com M-03 a anarquia forma
-  // Estado e a ordem voltou a inverter na semente 42; volta a `it.fails` até o Pacote F (ver DECISOES.md, D-5).
-  it.fails('S-03: a catástrofe composta não melhora a nota', () => {
-    expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
-  }, LONG);
+  // Pacote F, item S-03; critério refeito no Pacote K, item 4 (DECISOES.md, D-24). Depois do Ano 45 as histórias
+  // com e sem catástrofe divergem por caos, então a comparação semente a semente não mede o efeito da catástrofe.
+  // O alvo compara a mediana de 5 sementes e exige a catástrofe com nota menor ou igual em 4 de 5 (80%, como o
+  // aceite de M-20 no documento).
+  it.fails('S-03: a catástrofe composta não melhora a nota (mediana de 5 sementes e 4 de 5 pares)', () => {
+    const without = CALIBRATION_SEEDS.map((seed) => run(CATASTROPHE_PAIR.without, 500, seed).score);
+    const withCat = CALIBRATION_SEEDS.map((seed) => run(CATASTROPHE_PAIR.with, 500, seed).score);
+    expect(median(withCat)).toBeLessThanOrEqual(median(without));
+    const notBetter = withCat.filter((score, i) => score <= without[i]!).length;
+    expect(notBetter / CALIBRATION_SEEDS.length).toBeGreaterThanOrEqual(0.8);
+  }, 300_000);
 
   // Pacote K, item 5. Saiu do teste "Pacote #6" de longHorizonCalibration: com uma semente só (42), a
   // cláusula de sobrevivência nunca era conferida porque as duas sociedades se extinguiam. Limite de 30

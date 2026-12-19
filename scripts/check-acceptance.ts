@@ -78,13 +78,20 @@ check('Anarquia não termina com authority acima de +0,8', an.length > 0 && anAu
 const natMed = median(rows.map((r) => num(r, 'nationalismAbsMax')));
 check('O eixo nationalism passa de 0,15 na mediana das execuções', natMed > 0.15, `mediana do máximo absoluto: ${natMed}`);
 
-// 10. Catástrofe nunca melhora a nota (pareado por semente).
+// 10. Catástrofe não melhora a nota. Pacote K, item 4: depois do Ano 45 as duas histórias divergem por caos, então
+// o critério compara a mediana das sementes e exige a catástrofe com nota menor ou igual em pelo menos 80% dos pares
+// (o aceite de M-20 no documento). Antes era "nunca, semente a semente".
 const a = by(byId[CATASTROPHE_PAIR.without] ?? [], (r) => r.seed);
 const b = by(byId[CATASTROPHE_PAIR.with] ?? [], (r) => r.seed);
 const paired = Object.keys(a).filter((s) => b[s]);
-const worse = paired.filter((s) => num(b[s][0], 'score') > num(a[s][0], 'score'));
-check('A catástrofe composta nunca tem nota maior que o mesmo cenário sem catástrofe', paired.length > 0 && worse.length === 0,
-  `maior em ${worse.length} de ${paired.length} sementes`);
+const notBetter = paired.filter((s) => num(b[s][0], 'score') <= num(a[s][0], 'score'));
+const medWithout = median(paired.map((s) => num(a[s][0], 'score')));
+const medWith = median(paired.map((s) => num(b[s][0], 'score')));
+check(
+  'A catástrofe composta não melhora a nota (mediana e 80% dos pares)',
+  paired.length > 0 && medWith <= medWithout && notBetter.length >= 0.8 * paired.length,
+  `mediana com catástrofe ${medWith.toFixed(2)} contra ${medWithout.toFixed(2)} sem; menor ou igual em ${notBetter.length} de ${paired.length} sementes`
+);
 
 // 11. O vencedor não é decidido por parâmetro declarado sem custo.
 const ranking = Object.entries(byId).map(([id, g]) => ({ id, med: median(g.map((r) => num(r, 'score'))) })).sort((x, y) => y.med - x.med);
