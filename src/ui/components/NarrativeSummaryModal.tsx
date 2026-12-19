@@ -224,7 +224,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 Relatório Completo do Cenário & Narrativa
               </h2>
               {fullReport && (
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {fullReport.scenarioNamePt} · {fullReport.environmentNamePt} · Semente{' '}
                   {fullReport.seed} · Ano {fullReport.startYear} → {fullReport.endYear}
                   {fullReport.civilizationEnded && (
@@ -242,17 +242,17 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             <div
               role="tablist"
               aria-label="Seções do relatório"
-              className="flex items-center rounded-lg border border-border p-0.5 text-xs"
+              className="flex items-center rounded-lg border border-border p-0.5 text-[13px]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={modalTab === 'report'}
                 onClick={() => setModalTab('report')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   modalTab === 'report'
                     ? 'bg-accent text-on-accent'
-                    : 'text-on-accent hover:text-ink'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Relatório Completo
@@ -262,10 +262,10 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 role="tab"
                 aria-selected={modalTab === 'gemini'}
                 onClick={() => setModalTab('gemini')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   modalTab === 'gemini'
                     ? 'bg-accent text-on-accent'
-                    : 'text-on-accent hover:text-ink'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
@@ -288,27 +288,27 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {modalTab === 'report' && fullReport && (
             <>
               {/* Composite Overall Score Card */}
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-accent">
                       Score Geral do Cenário (0,00 – 10,00)
                     </div>
                     <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
                       <span className="text-2xl font-extrabold text-ink">
                         {formatNum(fullReport.score.overall, 2)}
                       </span>
-                      <span className="text-xs font-semibold text-muted">
+                      <span className="text-[13px] font-semibold text-muted">
                         / 10,00 · {fullReport.score.gradeLabelPt}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 tabular-nums text-[11px] text-muted">
+                  <div className="flex flex-wrap gap-3 tabular-nums text-[13px] text-muted">
                     <span>
                       Ano final: <strong>{formatNum(fullReport.score.finalSnapshotScore, 2)}</strong>
                     </span>
@@ -332,14 +332,14 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       title={p.descriptionPt}
                       className="rounded-lg border border-border bg-surface px-2.5 py-1.5 tabular-nums"
                     >
-                      <div className="truncate text-[10px] font-semibold text-muted">
+                      <div className="truncate text-[13px] font-semibold text-muted">
                         {p.labelPt}
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between">
-                        <span className="text-xs font-bold text-ink">
+                        <span className="text-[13px] font-bold text-ink">
                           {formatNum(p.score, 2)}
                         </span>
-                        <span className="text-[10px] text-muted">
+                        <span className="text-[13px] text-muted">
                           {Math.round(p.weight * 100)}%
                         </span>
                       </div>
@@ -395,12 +395,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                       Síntese Narrativa
                     </h3>
                     {activeResult && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                           activeResult.source === 'gemini'
                             ? 'bg-good/15 text-good'
                             : 'bg-border text-ink'
@@ -413,7 +413,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     )}
                   </div>
 
-                  <span className="tabular-nums text-[11px] text-muted">
+                  <span className="tabular-nums text-[13px] text-muted">
                     {fullReport.globalEventsCount}{' '}
                     {pluralPt(fullReport.globalEventsCount, 'evento global', 'eventos globais')} ·{' '}
                     {fullReport.electionsCount}{' '}
@@ -432,7 +432,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 )}
 
                 {activeResult?.fallbackReason && (
-                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[11px] text-warn">
+                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[13px] text-warn">
                     {activeResult.fallbackReason}
                   </p>
                 )}
@@ -449,7 +449,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-border disabled:text-muted"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition hover:bg-accent disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-border disabled:text-muted"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {isLoading ? 'Gerando com Gemini...' : 'Gerar narrativa com Gemini'}
@@ -459,7 +459,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setModalTab('gemini')}
-                      className="text-[11px] font-medium text-accent hover:underline"
+                      className="text-[13px] font-medium text-accent hover:underline"
                     >
                       Inserir chave Gemini na aba de configuração
                     </button>
@@ -477,7 +477,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                           });
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Usar templates locais
@@ -489,7 +489,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       type="button"
                       disabled={!activeResult}
                       onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       {copied ? (
                         <Check className="h-3.5 w-3.5 text-good" />
@@ -503,7 +503,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       type="button"
                       disabled={!activeResult}
                       onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Baixar (.md)
@@ -548,7 +548,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   <div className="space-y-2 tabular-nums">
                     {fullReport.religions.map((r) => (
                       <div key={r.religion}>
-                        <div className="flex justify-between text-[11px]">
+                        <div className="flex justify-between text-[13px]">
                           <span className="font-medium text-ink">
                             {r.label}
                           </span>
@@ -581,7 +581,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       const posPct = Math.max(0, Math.min(100, ((v.endVal + 1) / 2) * 100));
                       return (
                         <div key={v.axis}>
-                          <div className="flex justify-between gap-2 text-[11px]">
+                          <div className="flex justify-between gap-2 text-[13px]">
                             <span className="truncate font-medium text-ink">
                               {v.label.split(' (')[0]}
                             </span>
@@ -612,7 +612,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   <div className="space-y-2 tabular-nums">
                     {fullReport.incomeBracketsEnd.map((b) => (
                       <div key={b.label}>
-                        <div className="flex justify-between gap-2 text-[11px]">
+                        <div className="flex justify-between gap-2 text-[13px]">
                           <span className="font-medium text-ink">
                             {b.label}
                           </span>
@@ -639,7 +639,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                       Distritos no Ano {fullReport.endYear}
                     </h4>
-                    <table className="w-full text-left tabular-nums text-[11px]">
+                    <table className="w-full text-left tabular-nums text-[13px]">
                       <thead>
                         <tr className="border-b border-border text-muted">
                           <th className="py-1 font-medium">Distrito</th>
@@ -677,14 +677,14 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       Top 5 Linhagens & Líderes
                     </h4>
                     {fullReport.survivingLineagesCount !== null && (
-                      <span className="tabular-nums text-[11px] font-semibold text-accent">
+                      <span className="tabular-nums text-[13px] font-semibold text-accent">
                         {fullReport.survivingLineagesCount} vivas · {fullReport.extinctLineagesCount ?? 0} extintas
                       </span>
                     )}
                   </div>
                   {fullReport.topLineages.length > 0 ? (
                     <>
-                      <ul className="space-y-1 text-[11px] tabular-nums">
+                      <ul className="space-y-1 text-[13px] tabular-nums">
                         {fullReport.topLineages.map((l, idx) => (
                           <li
                             key={l.founderName}
@@ -701,24 +701,24 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-1.5 text-[10px] text-muted">
+                      <p className="mt-1.5 text-[13px] text-muted">
                         Nota: em população fechada, descendentes e patrimônios por linhagem se sobrepõem e não são aditivos.
                       </p>
                     </>
                   ) : (
-                    <p className="text-[11px] text-muted">Calculando linhagens...</p>
+                    <p className="text-[13px] text-muted">Calculando linhagens...</p>
                   )}
 
                   {fullReport.opinionLeaders.length > 0 && (
                     <div className="mt-2.5 border-t border-border pt-2">
-                      <div className="mb-1 text-[10px] font-semibold uppercase text-muted">
+                      <div className="mb-1 text-[11px] font-semibold uppercase text-muted">
                         Líderes de opinião atuais
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {fullReport.opinionLeaders.slice(0, 5).map((ol) => (
                           <span
                             key={ol.personId}
-                            className="rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] text-warn"
+                            className="rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[13px] text-warn"
                           >
                             {ol.name} ({ol.dominantIdeologyPt})
                           </span>
@@ -736,7 +736,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     Marcos Temporais da Trajetória
                   </h4>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left tabular-nums text-[11px]">
+                    <table className="w-full text-left tabular-nums text-[13px]">
                       <thead>
                         <tr className="border-b border-border text-muted">
                           <th className="py-1 text-right font-medium">Ano</th>
@@ -779,7 +779,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-warn">
                     Desafios da Sociedade ({fullReport.challengesSummary.length})
                   </h4>
-                  <div className="space-y-2 text-[11px]">
+                  <div className="space-y-2 text-[13px]">
                     {fullReport.challengesSummary.map((c) => {
                       const totalSt = Object.values(c.stanceCounts).reduce((a, b) => a + b, 0);
                       const pct = (n: number) => (totalSt > 0 ? Math.round((n / totalSt) * 100) : 0);
@@ -823,7 +823,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Marcos Históricos ({fullReport.timelineMilestones.length})
                   </h4>
-                  <div className="max-h-40 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                  <div className="max-h-40 space-y-1 overflow-y-auto pr-1 text-[13px]">
                     {fullReport.timelineMilestones.map((m, idx) => (
                       <div
                         key={`${m.year}-${m.categoryPt}-${idx}`}
@@ -851,12 +851,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-warn" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                     Gemini API Opcional (apenas em memória)
                   </h3>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                     narrative.hasApiKey
                       ? 'bg-good/15 text-good'
                       : 'bg-border text-muted'
@@ -866,7 +866,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </span>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-muted">
+              <p className="text-[13px] leading-relaxed text-muted">
                 Sem chave de API, todos os diários, biografias póstumas e este relatório funcionam instantaneamente com templates locais determinísticos. Se você informar uma chave da Gemini API, ela fica{' '}
                 <strong>exclusivamente na memória RAM desta aba</strong> (nunca é gravada em{' '}
                 <code className="rounded bg-border px-1">localStorage</code>{' '}
@@ -877,7 +877,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div>
                   <label
                     htmlFor="gemini-api-key-input"
-                    className="mb-1 block text-[11px] font-semibold text-ink"
+                    className="mb-1 block text-[13px] font-semibold text-ink"
                   >
                     Chave da Gemini API
                   </label>
@@ -889,7 +889,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       onChange={(e) => narrative.setApiKey(e.target.value)}
                       placeholder="AIza..."
                       autoComplete="off"
-                      className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                      className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
                     />
                     <button
                       type="button"
@@ -915,7 +915,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div>
                   <label
                     htmlFor="gemini-model-select"
-                    className="mb-1 block text-[11px] font-semibold text-ink"
+                    className="mb-1 block text-[13px] font-semibold text-ink"
                   >
                     Modelo Gemini
                   </label>
@@ -923,7 +923,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     id="gemini-model-select"
                     value={narrative.model}
                     onChange={(e) => narrative.setModel(e.target.value as GeminiNarrativeModel)}
-                    className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+                    className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
                   >
                     {GEMINI_MODEL_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -934,7 +934,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-ink">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
                 <input
                   type="checkbox"
                   checked={narrative.autoGeminiForPinned}
@@ -946,7 +946,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </span>
               </label>
 
-              <p className="text-[11px] leading-relaxed text-muted">
+              <p className="text-[13px] leading-relaxed text-muted">
                 Dica: utilize uma chave criada no <strong>Google AI Studio</strong> sem restrições de
                 HTTP Referrer que bloqueiem{' '}
                 <code className="rounded bg-border px-1">localhost</code>.
@@ -955,7 +955,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               {connectionResult && (
                 <div
                   role="status"
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] ${
+                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${
                     connectionResult.ok
                       ? 'border-good/40 bg-good/10 text-good'
                       : 'border-bad/40 bg-bad/10 text-bad'
@@ -974,7 +974,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalTab('report')}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
+                  className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent"
                 >
                   Voltar ao Relatório
                 </button>
@@ -982,7 +982,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   type="button"
                   disabled={!narrative.hasApiKey || testingConnection}
                   onClick={() => void handleTestConnection()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {testingConnection ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -997,7 +997,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[11px] text-muted">
+        <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[13px] text-muted">
           <span>
             Cache em memória: {Object.keys(narrative.diaryCache).length}{' '}
             {pluralPt(Object.keys(narrative.diaryCache).length, 'diário', 'diários')} ·{' '}
@@ -1042,13 +1042,13 @@ const HeroKpiCard: React.FC<{ label: string; value: string; sub: string }> = ({
   sub,
 }) => (
   <div className="rounded-lg border border-border bg-raised px-3 py-2">
-    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
       {label}
     </div>
-    <div className="mt-0.5 whitespace-nowrap text-xs font-bold text-ink">
+    <div className="mt-0.5 whitespace-nowrap text-[13px] font-bold text-ink">
       {value}
     </div>
-    <div className="mt-0.5 whitespace-nowrap text-[10px] text-muted">
+    <div className="mt-0.5 whitespace-nowrap text-[13px] text-muted">
       {sub}
     </div>
   </div>
@@ -1065,7 +1065,7 @@ const MetricTableCard: React.FC<{
     <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
       {title}
     </h4>
-    <table className="w-full text-left tabular-nums text-[11px]">
+    <table className="w-full text-left tabular-nums text-[13px]">
       <thead>
         <tr className="border-b border-border text-muted">
           <th className="py-1 font-medium">Indicador</th>
@@ -1103,7 +1103,7 @@ const MetricTableCard: React.FC<{
       </tbody>
     </table>
     {footnote && (
-      <p className="mt-2 text-[10px] text-muted">{footnote}</p>
+      <p className="mt-2 text-[13px] text-muted">{footnote}</p>
     )}
   </div>
 );

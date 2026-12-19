@@ -245,7 +245,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
   const isLoadingBio = Boolean(bioCacheKey && narrative.loadingBioKey === bioCacheKey);
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {/* Pinned & Quick Search */}
       <div className="space-y-2 rounded-lg border border-border bg-raised p-2.5">
         <div className="flex items-center gap-1.5">
@@ -256,13 +256,13 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar habitante por nome, país ou distrito..."
             aria-label="Buscar habitante por nome, país ou distrito"
-            className="w-full bg-transparent text-xs text-ink placeholder:text-muted focus:outline-none"
+            className="w-full bg-transparent text-[13px] text-ink placeholder:text-muted focus:outline-none"
           />
         </div>
 
         {pinnedIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 pt-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-warn">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-warn">
               Acompanhados:
             </span>
             {pinnedIds.map((id) => {
@@ -273,10 +273,10 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                   key={id}
                   type="button"
                   onClick={() => onSelectPerson(id)}
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
+                  className={`rounded-full px-2 py-0.5 text-[13px] font-medium transition ${
                     active
                       ? 'bg-accent text-on-accent'
-                      : 'bg-surface text-on-accent ring-1 ring-border hover:bg-raised'
+                      : 'bg-surface text-muted ring-1 ring-border hover:bg-raised'
                   }`}
                 >
                   {m?.firstName ?? `#${id}`}
@@ -304,7 +304,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                   <span className="font-medium text-ink">
                     {m?.name ?? `#${s.personId}`} ({s.age}a)
                   </span>
-                  <span className="text-[11px] text-muted">{DISTRICT_LABELS[s.district]}</span>
+                  <span className="text-[13px] text-muted">{DISTRICT_LABELS[s.district]}</span>
                 </button>
               );
             })}
@@ -326,12 +326,12 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                   <User className="h-4 w-4 text-accent" />
                   <h2 className="text-sm font-bold text-ink">{meta.name}</h2>
                   {!currentSnap.alive && (
-                    <span className="rounded bg-bad/20 px-1.5 py-0.5 text-[10px] font-semibold text-bad">
+                    <span className="rounded bg-bad/20 px-1.5 py-0.5 text-[13px] font-semibold text-bad">
                       Falecido(a)
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 text-[11px] text-muted">
+                <p className="mt-0.5 text-[13px] text-muted">
                   {currentSnap.age} anos ({meta.sex}) · {meta.country} · {meta.ethnicity}
                 </p>
               </div>
@@ -340,7 +340,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onTogglePin(meta.id)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[13px] font-medium transition ${
                     isPinned
                       ? 'border-warn bg-warn/15 text-warn'
                       : 'border-border text-muted hover:bg-raised'
@@ -364,7 +364,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
               </div>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px] text-muted">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[13px] text-muted">
               <div className="flex items-center gap-1">
                 <MapPin className="h-3 w-3 text-muted" />
                 <span>
@@ -397,7 +397,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
             </div>
 
             {!currentSnap.alive && (
-              <div className="mt-2 rounded-md border border-bad/30 bg-bad/10 px-2.5 py-1.5 text-[11px] text-bad">
+              <div className="mt-2 rounded-md border border-bad/30 bg-bad/10 px-2.5 py-1.5 text-[13px] text-bad">
                 {(() => {
                   const deathEv = selectedDetails?.events.find((ev) => ev.type === 'death');
                   return deathEv
@@ -408,14 +408,14 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
             )}
 
             {meta.originalBio && (
-              <p className="mt-2 rounded bg-raised px-2 py-1.5 text-[11px] italic text-muted">
+              <p className="mt-2 rounded bg-raised px-2 py-1.5 text-[13px] italic text-muted">
                 "{meta.originalBio}"
               </p>
             )}
 
             {/* Indicators */}
             {!currentSnap.alive && (
-              <div className="mt-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <div className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Indicadores no último ano de vida (Ano {currentSnap.year})
               </div>
             )}
@@ -436,7 +436,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
               />
             </div>
 
-            <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-border pt-2 text-[11px] tabular-nums">
+            <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-border pt-2 text-[13px] tabular-nums">
               <div>
                 <div className="text-muted">Renda anual</div>
                 <div className="font-semibold text-ink">
@@ -459,10 +459,10 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
 
             {/* 5 Values Axes */}
             <div className="mt-2.5 border-t border-border pt-2">
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Eixos de valores (-1 a +1)
               </div>
-              <div className="grid grid-cols-5 gap-1 text-center tabular-nums text-[10px]">
+              <div className="grid grid-cols-5 gap-1 text-center tabular-nums text-[13px]">
                 <ValueChip label="Autor." v={currentSnap.values.authority} />
                 <ValueChip label="Trad." v={currentSnap.values.tradition} />
                 <ValueChip label="Colet." v={currentSnap.values.collectivism} />
@@ -474,7 +474,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
 
           {/* Horizontal Life Timeline */}
           <div className="rounded-lg border border-border bg-surface p-2.5">
-            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
               Linha do tempo da vida
             </div>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -489,8 +489,8 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                       : 'border-border bg-raised text-ink hover:bg-raised'
                   }`}
                 >
-                  <div className="text-[10px] font-bold tabular-nums">Ano {m.year}</div>
-                  <div className="text-[11px]">{m.label}</div>
+                  <div className="text-[13px] font-bold tabular-nums">Ano {m.year}</div>
+                  <div className="text-[13px]">{m.label}</div>
                 </button>
               ))}
             </div>
@@ -499,7 +499,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
           {/* Mini-charts over the years */}
           {chartSeries.length > 1 && (
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Trajetória individual (Saúde, Felicidade & Renda)
               </div>
               <div className="h-28 w-full">
@@ -550,11 +550,11 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5 text-accent" />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                     Diário Anual · Ano {diaryFacts.year}
                   </span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${
+                    className={`rounded-full px-1.5 py-0.5 text-[13px] font-semibold ${
                       displayedDiary.source === 'gemini'
                         ? 'bg-good/15 text-good'
                         : 'bg-border text-muted'
@@ -586,19 +586,19 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                 </div>
               </div>
 
-              <p className="rounded-md bg-raised p-2 text-[11px] leading-relaxed text-ink">
+              <p className="rounded-md bg-raised p-2 text-[13px] leading-relaxed text-ink">
                 {displayedDiary.text}
               </p>
 
               {displayedDiary.fallbackReason && (
-                <p className="text-[10px] text-warn">
+                <p className="text-[13px] text-warn">
                   {displayedDiary.fallbackReason}
                 </p>
               )}
 
               <div className="flex items-center justify-between gap-2">
                 {!isPinned && (
-                  <span className="text-[10px] text-muted">
+                  <span className="text-[13px] text-muted">
                     Dica: clique em "Acompanhar" para fixar e acompanhar os diários.
                   </span>
                 )}
@@ -612,7 +612,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                         forceRefresh: true,
                       })
                     }
-                    className="ml-auto inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50"
+                    className="ml-auto inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/10 px-2 py-0.5 text-[13px] font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50"
                   >
                     <Sparkles className="h-3 w-3" />
                     {isLoadingDiary
@@ -625,7 +625,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                   <button
                     type="button"
                     onClick={onOpenNarrativeConfig}
-                    className="ml-auto text-[10px] font-medium text-accent hover:underline"
+                    className="ml-auto text-[13px] font-medium text-accent hover:underline"
                   >
                     Ativar Gemini (opcional)
                   </button>
@@ -638,7 +638,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
           {bioFacts && displayedBio && (
             <div className="space-y-2 rounded-lg border border-bad/30 bg-bad/5 p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-bad">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-bad">
                   Biografia Final · Ano {bioFacts.deathYear}
                 </span>
                 {narrative.hasApiKey && (
@@ -651,14 +651,14 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                         forceRefresh: true,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded border border-bad/40 bg-surface/80 px-2 py-0.5 text-[10px] font-semibold text-bad hover:bg-surface disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded border border-bad/40 bg-surface/80 px-2 py-0.5 text-[13px] font-semibold text-bad hover:bg-surface disabled:opacity-50"
                   >
                     <Sparkles className="h-3 w-3" />
                     {isLoadingBio ? 'Gerando...' : 'Gerar com Gemini'}
                   </button>
                 )}
               </div>
-              <p className="text-[11px] leading-relaxed text-ink">
+              <p className="text-[13px] leading-relaxed text-ink">
                 {displayedBio.text}
               </p>
             </div>
@@ -666,13 +666,13 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
 
           {/* Genealogy & Social Ties */}
           <div className="rounded-lg border border-border bg-surface p-2.5">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
               <GitBranch className="h-3.5 w-3.5" />
               Genealogia & Rede de Laços
             </div>
 
             {relations ? (
-              <div className="space-y-2 text-[11px]">
+              <div className="space-y-2 text-[13px]">
                 <div className="flex flex-wrap gap-1.5">
                   <span className="text-muted">Pais:</span>
                   {relations.parentIds.length === 0 ? (
@@ -713,7 +713,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                           key={`${t.targetId}-${t.category}-${i}`}
                           type="button"
                           onClick={() => onSelectPerson(t.targetId)}
-                          className="rounded border border-border bg-raised px-1.5 py-0.5 text-[10px] text-ink hover:bg-raised"
+                          className="rounded border border-border bg-raised px-1.5 py-0.5 text-[13px] text-ink hover:bg-raised"
                         >
                           {personsMetaMap.get(t.targetId)?.firstName ?? `#${t.targetId}`} ·{' '}
                           {TIE_CATEGORY_LABELS[t.category]} ({formatNum(t.strength, 1)})
@@ -746,7 +746,7 @@ const StatBar: React.FC<{ label: string; value: number; max: number; color: stri
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
     <div>
-      <div className="mb-0.5 flex justify-between text-[11px]">
+      <div className="mb-0.5 flex justify-between text-[13px]">
         <span className="text-muted">{label}</span>
         <span className="font-semibold text-ink">{Math.round(value)}</span>
       </div>

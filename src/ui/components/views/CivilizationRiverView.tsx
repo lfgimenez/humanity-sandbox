@@ -334,7 +334,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-raised/70 p-2.5 text-xs">
+    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-raised/70 p-2.5 text-[13px]">
       {/* Top: Civilization River Streamgraph */}
       <div className="rounded-xl border border-border bg-surface p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -355,10 +355,10 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 key={k}
                 type="button"
                 onClick={() => setDimension(k)}
-                className={`rounded px-2 py-0.5 text-[10px] font-semibold transition ${
+                className={`rounded px-2 py-0.5 text-[13px] font-semibold transition ${
                   dimension === k
                     ? 'bg-accent text-on-accent'
-                    : 'border border-border text-on-accent hover:bg-raised'
+                    : 'border border-border text-muted hover:bg-raised'
                 }`}
               >
                 {lbl}
@@ -368,7 +368,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
         </div>
 
         {/* Legend pills */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-3 text-[10px]">
+        <div className="mb-1.5 flex flex-wrap items-center gap-3 text-[13px]">
           {seriesMeta.map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1 text-muted">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
@@ -496,7 +496,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 Estrutura & Mobilidade de Renda
               </h4>
               {sankeyData && (
-                <span className="tabular-nums text-[10px] text-muted">
+                <span className="tabular-nums text-[13px] text-muted">
                   Ano {sankeyData.fromYear} → Ano {sankeyData.toYear}
                 </span>
               )}
@@ -506,7 +506,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 {sankeyData.bands.map((b) => {
                   const delta = b.toPct - b.fromPct;
                   return (
-                    <div key={b.key} className="space-y-0.5 text-[11px]">
+                    <div key={b.key} className="space-y-0.5 text-[13px]">
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                           <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: b.color }} />
@@ -516,7 +516,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                           <span className="text-muted">{b.fromPct}% →</span>{' '}
                           <strong className="text-ink">{b.toPct}%</strong>{' '}
                           <span
-                            className={`text-[10px] font-semibold ${
+                            className={`text-[13px] font-semibold ${
                               delta === 0
                                 ? 'text-muted'
                                 : (b.key === 'high' || b.key === 'middle') === (delta > 0)
@@ -547,7 +547,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
               Resumo por Décadas (até Ano {viewYear})
             </h4>
             {decadeCards.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center text-center text-[11px] text-muted">
+              <div className="flex flex-1 items-center justify-center text-center text-[13px] text-muted">
                 Os cartões de década aparecem a partir do Ano 10.
               </div>
             ) : (
@@ -563,7 +563,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                       <span className="font-bold text-ink">
                         Anos {d.startYear}–{d.endYear}
                       </span>
-                      <span className="text-[10px]">
+                      <span className="text-[13px]">
                         <span className={d.deltaPop >= 0 ? 'text-good' : 'text-bad'}>
                           {d.deltaPop >= 0 ? `+${d.deltaPop}` : d.deltaPop} hab
                         </span>
@@ -577,7 +577,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                         </span>
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[10px] text-muted">
+                    <p className="mt-0.5 truncate text-[13px] text-muted">
                       {d.headlinePt}
                     </p>
                   </button>

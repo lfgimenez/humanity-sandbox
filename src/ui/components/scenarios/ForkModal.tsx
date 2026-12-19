@@ -81,7 +81,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-3 p-5 text-xs">
+        <div className="space-y-3 p-5 text-[13px]">
           <p className="text-muted">
             Preserva exatamente a mesma população, laços, domicílios e histórico até o{' '}
             <strong>Ano {forkYear}</strong>, alterando as instituições a partir deste ponto.
@@ -143,7 +143,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+            className="rounded-lg border border-border px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
           >
             Cancelar
           </button>
@@ -153,7 +153,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
               onForkInPlace(forkYear, buildOverrides());
               onClose();
             }}
-            className="rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/10"
+            className="rounded-lg border border-accent px-3 py-1.5 text-[13px] font-semibold text-accent hover:bg-accent/10"
           >
             Bifurcar nesta linha
           </button>
@@ -163,7 +163,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
               onForkAndCompare(forkYear, buildOverrides());
               onClose();
             }}
-            className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
+            className="rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent"
           >
             Bifurcar e Comparar lado a lado
           </button>

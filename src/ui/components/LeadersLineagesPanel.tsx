@@ -76,7 +76,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
   const ruler = currentMetrics?.activeRuler ?? activeRuler;
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {/* Active Ruler / Head of State */}
       <div className="rounded-lg border border-border bg-surface p-3">
         <div className="mb-1.5 flex items-center justify-between">
@@ -87,7 +87,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
             </h3>
           </div>
           {currentMetrics && (
-            <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-semibold text-ink">
+            <span className="rounded-full bg-raised px-2 py-0.5 text-[13px] font-semibold text-ink">
               {currentMetrics.politicalSpectrum.governmentAlignmentPt}
             </span>
           )}
@@ -103,17 +103,17 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
               <div className="font-bold text-ink">
                 {ruler.titlePt} {ruler.name}
               </div>
-              <div className="text-[10px] text-muted">
+              <div className="text-[13px] text-muted">
                 Estilo: {ruler.styleLabelPt} · {ruler.alignmentLabelPt}
               </div>
             </div>
-            <div className="text-right tabular-nums text-[10px] text-muted">
+            <div className="text-right tabular-nums text-[13px] text-muted">
               <div>Desde Ano {ruler.tookOfficeYear}</div>
               <div>({ruler.termYears}a no cargo)</div>
             </div>
           </button>
         ) : (
-          <div className="rounded-md border border-dashed border-border px-2.5 py-2 text-[11px] text-muted">
+          <div className="rounded-md border border-dashed border-border px-2.5 py-2 text-[13px] text-muted">
             Autogestão horizontal direta (sem governante central).
           </div>
         )}
@@ -128,7 +128,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
               Líderes de Opinião — Ano {currentMetrics?.year ?? 0}
             </h3>
           </div>
-          <span className="text-[10px] text-muted">Top 5 por centralidade</span>
+          <span className="text-[13px] text-muted">Top 5 por centralidade</span>
         </div>
 
         {leaders.length === 0 ? (
@@ -146,12 +146,12 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                   <div className="font-semibold text-ink">
                     #{idx + 1} {l.name}
                   </div>
-                  <div className="text-[10px] text-muted">
+                  <div className="text-[13px] text-muted">
                     {l.dominantIdeologyPt} · {DISTRICT_LABELS[l.district]} · {l.religion}
                   </div>
                 </div>
                 <div className="text-right tabular-nums">
-                  <div className="text-[10px] text-muted">Influência</div>
+                  <div className="text-[13px] text-muted">Influência</div>
                   <div className="font-bold text-warn">
                     {formatNum(l.influenceScore, 1)}
                   </div>
@@ -172,7 +172,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
             </h3>
           </div>
           {lineageReport && (
-            <span className="tabular-nums text-[10px] text-muted">
+            <span className="tabular-nums text-[13px] text-muted">
               Ano {lineageReport.year}
             </span>
           )}
@@ -182,13 +182,13 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
           <>
             <div className="mb-2.5 grid grid-cols-2 gap-2 text-center tabular-nums">
               <div className="rounded border border-good/30 bg-good/10 py-1.5">
-                <div className="text-[10px] text-good">Sobreviventes</div>
+                <div className="text-[13px] text-good">Sobreviventes</div>
                 <div className="text-sm font-bold text-good">
                   {lineageReport.survivingLineagesCount} / {lineageReport.entries.length}
                 </div>
               </div>
               <div className="rounded border border-border bg-raised py-1.5">
-                <div className="text-[10px] text-muted">Extintas</div>
+                <div className="text-[13px] text-muted">Extintas</div>
                 <div className="text-sm font-bold text-ink">
                   {lineageReport.extinctLineagesCount}
                 </div>
@@ -204,7 +204,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filtrar linhagem por fundador ou país..."
-                  className="w-full bg-transparent text-[11px] text-ink placeholder:text-muted focus:outline-none"
+                  className="w-full bg-transparent text-[13px] text-ink placeholder:text-muted focus:outline-none"
                 />
               </div>
 
@@ -221,10 +221,10 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                       key={k}
                       type="button"
                       onClick={() => setFilter(k)}
-                      className={`rounded px-2 py-0.5 text-[10px] font-medium ${
+                      className={`rounded px-2 py-0.5 text-[13px] font-medium ${
                         filter === k
                           ? 'bg-accent text-on-accent'
-                          : 'border border-border text-on-accent'
+                          : 'border border-border text-muted'
                       }`}
                     >
                       {lbl}
@@ -235,7 +235,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as LineageSort)}
-                  className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-ink"
+                  className="rounded border border-border bg-surface px-1.5 py-0.5 text-[13px] text-ink"
                 >
                   <option value="genetic">Ordenar: Pool genético</option>
                   <option value="living">Ordenar: Vivos</option>
@@ -256,7 +256,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                     key={e.founderId}
                     type="button"
                     onClick={() => onSelectPerson(e.founderId)}
-                    className="w-full rounded border border-border px-2.5 py-1.5 text-left text-[11px] hover:bg-raised"
+                    className="w-full rounded border border-border px-2.5 py-1.5 text-left text-[13px] hover:bg-raised"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 pr-1">
@@ -264,7 +264,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                           {e.founderName}{' '}
                           <span className="font-normal text-muted">({e.founderCountry})</span>
                         </div>
-                        <div className="text-[10px] text-muted">
+                        <div className="text-[13px] text-muted">
                           Origem: {INCOME_BRACKET_LABELS[e.founderIncomeBracket]}
                           {!e.extinct ? ` · ~${formatNum(eqDesc, 1)} equiv. (${e.livingDescendantsCount} desc.)` : ' · Linhagem extinta'}
                         </div>
@@ -279,7 +279,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                         >
                           {e.extinct ? '0,0%' : `${formatNum(share, 1)}% do pool`}
                         </div>
-                        <div className="text-[10px] text-muted">
+                        <div className="text-[13px] text-muted">
                           {formatUsd(wWealth)} pond.
                         </div>
                       </div>

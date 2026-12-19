@@ -4,7 +4,7 @@ import { cx } from './cx';
 export interface PopoverProps {
   /** Recebe as props que o botão disparador deve espalhar. */
   trigger: (props: {
-    ref: React.RefObject<HTMLButtonElement | null>;
+    ref: React.RefObject<HTMLButtonElement>;
     onClick: () => void;
     'aria-expanded': boolean;
     'aria-haspopup': 'dialog';

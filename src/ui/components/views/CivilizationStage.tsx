@@ -248,7 +248,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
 
         {/* Unified compact color legend strip for Diorama & Hubs */}
         {activeView !== 'river' && !compact && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-raised px-3 py-1 text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-raised px-3 py-1 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               {legendItems.map((item) => (
                 <span key={item.label} className="inline-flex items-center gap-1.5 text-ink">
@@ -291,7 +291,7 @@ const StageSwitcherHeader: React.FC<{
   onToggleLegend,
   compact,
 }) => (
-  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-raised/90 px-2.5 py-1.5 text-xs">
+  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-raised/90 px-2.5 py-1.5 text-[13px]">
     <div
       role="tablist"
       aria-label="Alternar visualização da civilização"
@@ -305,10 +305,10 @@ const StageSwitcherHeader: React.FC<{
           aria-selected={activeView === opt.id}
           title={opt.hint}
           onClick={() => onChangeView(opt.id)}
-          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold transition ${
             activeView === opt.id
               ? 'bg-accent text-on-accent shadow-xs'
-              : 'text-on-accent hover:bg-border/70'
+              : 'text-muted hover:bg-border/70'
           }`}
         >
           {opt.icon}
@@ -320,12 +320,12 @@ const StageSwitcherHeader: React.FC<{
     {!compact && (
       <div className="flex flex-wrap items-center gap-1.5">
         {showColorSelector && (
-          <label className="flex items-center gap-1 text-[11px]">
+          <label className="flex items-center gap-1 text-[13px]">
             <span className="text-muted">Lente:</span>
             <select
               value={colorMode}
               onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-              className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
+              className="rounded border border-border bg-surface px-2 py-0.5 text-[13px] font-medium text-ink"
             >
               {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -343,7 +343,7 @@ const StageSwitcherHeader: React.FC<{
           aria-pressed={legendOpen}
           title="Legenda completa de símbolos, cores e balões"
           aria-label="Abrir legenda completa"
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[13px] font-semibold transition ${
             legendOpen
               ? 'border-accent bg-accent/15 text-accent'
               : 'border-border text-muted hover:bg-raised'
@@ -361,7 +361,7 @@ const LegendPopover: React.FC<{
   legendItems: Array<{ label: string; color: string }>;
   onClose: () => void;
 }> = ({ legendItems, onClose }) => (
-  <div className="absolute right-3 top-3 z-40 w-72 rounded-xl border border-border bg-surface/95 p-3 text-[11px] shadow-2xl backdrop-blur-xs">
+  <div className="absolute right-3 top-3 z-40 w-72 rounded-xl border border-border bg-surface/95 p-3 text-[13px] shadow-2xl backdrop-blur-xs">
     <div className="mb-2 flex items-center justify-between">
       <span className="font-bold text-ink">Guia de Símbolos & Lentes</span>
       <button
@@ -376,12 +376,12 @@ const LegendPopover: React.FC<{
 
     <div className="space-y-2 text-ink">
       <div>
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
           Escala de Cor Ativa
         </div>
         <div className="flex flex-wrap gap-2">
           {legendItems.map((it) => (
-            <span key={it.label} className="inline-flex items-center gap-1 text-[10px]">
+            <span key={it.label} className="inline-flex items-center gap-1 text-[13px]">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: it.color }} />
               {it.label}
             </span>
@@ -390,10 +390,10 @@ const LegendPopover: React.FC<{
       </div>
 
       <div className="border-t border-border pt-2">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
           Marcadores de Cidadãos & Desafios
         </div>
-        <ul className="space-y-1 text-[10px]">
+        <ul className="space-y-1 text-[13px]">
           <li><strong>Coroa dourada:</strong> Chefe de Estado / Governante atual</li>
           <li><strong>Anel branco/dourado:</strong> Pessoa selecionada ou acompanhada</li>
           <li><strong>Balão + (azul):</strong> Mobilizado coletivamente</li>

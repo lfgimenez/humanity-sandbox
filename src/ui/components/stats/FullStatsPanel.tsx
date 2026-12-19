@@ -182,7 +182,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   };
 
   if (series.length === 0) {
-    return <div className="p-4 text-xs text-muted">Aguardando métricas...</div>;
+    return <div className="p-4 text-[13px] text-muted">Aguardando métricas...</div>;
   }
 
   const renderDashboardContent = (isExpanded: boolean) => {
@@ -190,9 +190,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     const gridClass = isExpanded ? 'grid grid-cols-1 gap-3 lg:grid-cols-2' : 'space-y-3';
 
     return (
-      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-[13px]">
         {/* Controls bar: milestones filter + click-to-seek hint */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[10px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[13px] text-muted">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold uppercase tracking-wider">Marcos:</span>
             {(
@@ -210,7 +210,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                 className={`rounded px-1.5 py-0.5 font-medium transition ${
                   milestoneMode === m
                     ? 'bg-accent text-on-accent'
-                    : 'bg-surface text-on-accent ring-1 ring-border hover:bg-raised'
+                    : 'bg-surface text-muted ring-1 ring-border hover:bg-raised'
                 }`}
               >
                 {label}
@@ -700,7 +700,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   };
 
   const renderSubTabs = (allowExpandButton: boolean) => (
-    <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-border bg-raised px-2.5 py-1.5 text-[11px] font-semibold">
+    <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-border bg-raised px-2.5 py-1.5 text-[13px] font-semibold">
       <div className="flex min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto" role="tablist" aria-label="Categorias de estatísticas">
         {(
           [
@@ -716,10 +716,10 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             role="tab"
             aria-selected={subTab === id}
             onClick={() => setSubTab(id)}
-            className={`shrink-0 rounded-md px-2 py-1 text-[10px] transition ${
+            className={`shrink-0 rounded-md px-2 py-1 text-[13px] transition ${
               subTab === id
                 ? 'bg-accent text-on-accent'
-                : 'text-on-accent hover:bg-border/70'
+                : 'text-muted hover:bg-border/70'
             }`}
           >
             {label}
@@ -733,7 +733,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
           onClick={() => setExpanded(true)}
           title="Expandir dashboard em tela ampla"
           aria-label="Expandir dashboard de estatísticas"
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-ink transition hover:bg-raised"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[13px] font-semibold text-ink transition hover:bg-raised"
         >
           <Maximize2 className="h-3 w-3" />
           Expandir
@@ -759,7 +759,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                 >
                   Dashboard Completo de Estatísticas — Ano {viewYear}
                 </h2>
-                <span className="text-[11px] text-muted">
+                <span className="text-[13px] text-muted">
                   Clique em qualquer ponto dos gráficos para navegar no replay
                 </span>
               </div>

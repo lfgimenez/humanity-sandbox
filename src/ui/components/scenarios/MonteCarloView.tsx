@@ -168,7 +168,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
   const medianColor = CHART.orange;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {/* Controls */}
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
@@ -194,7 +194,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
           </div>
 
           <label>
-            <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+            <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
               Execuções (N)
             </span>
             <select
@@ -212,7 +212,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
           </label>
 
           <label>
-            <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+            <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
               Horizonte (anos)
             </span>
             <input
@@ -243,7 +243,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
           </label>
 
           <label>
-            <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+            <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
               Semente inicial
             </span>
             <input
@@ -285,7 +285,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
       </div>
 
       {isLargeBatch && !loading && (
-        <div className="flex items-center gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
+        <div className="flex items-center gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>
             Lote extenso ({runs} sementes × {years} anos): a execução será distribuída em workers paralelos, mas pode levar alguns minutos conforme o número de núcleos da CPU.
@@ -318,14 +318,14 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
                 <div className="font-bold text-ink">
                   Simulando lote Monte Carlo em paralelo...
                 </div>
-                <div className="mt-0.5 tabular-nums text-[11px] text-muted">
+                <div className="mt-0.5 tabular-nums text-[13px] text-muted">
                   Semente {completedRuns} de {totalRuns} · {progressPct}%
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="text-right tabular-nums text-[11px] text-muted">
+              <div className="text-right tabular-nums text-[13px] text-muted">
                 <div>
                   Decorrido: <strong>{formatDuration(elapsedMs)}</strong>
                 </div>
@@ -338,7 +338,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="inline-flex items-center gap-1 rounded-lg border border-bad/40 bg-bad/10 px-3 py-1.5 text-xs font-semibold text-bad transition hover:bg-bad/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-bad/40 bg-bad/10 px-3 py-1.5 text-[13px] font-semibold text-bad transition hover:bg-bad/20"
               >
                 <X className="h-3.5 w-3.5" />
                 Cancelar
@@ -370,18 +370,18 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {finalScore && (
               <div className="rounded-xl border border-accent/35 bg-gradient-to-br from-accent/10 to-accent/10 p-3 tabular-nums">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-accent">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
                   Score Composto (0–10)
                 </div>
                 <div className="mt-1 text-base font-bold text-ink">
                   Média: {formatNum(result.summary.overallScore.mean, 2)}/10
                 </div>
-                <div className="mt-1 flex justify-between text-[11px] text-muted">
+                <div className="mt-1 flex justify-between text-[13px] text-muted">
                   <span>p10: {formatNum(result.summary.overallScore.p10, 2)}</span>
                   <span>p50: {formatNum(result.summary.overallScore.p50, 2)}</span>
                   <span>p90: {formatNum(result.summary.overallScore.p90, 2)}</span>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
                   <span>
                     Sobrev.: {Math.round(result.summary.survivalRate * 100)}% · Estab.:{' '}
                     {Math.round(result.summary.regimeStabilityRate * 100)}%
@@ -457,11 +457,11 @@ const BandSummaryCard: React.FC<{
   fmt: (v: number) => string;
 }> = ({ title, pt, fmt }) => (
   <div className="rounded-xl border border-border bg-surface p-3 tabular-nums">
-    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{title}</div>
+    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{title}</div>
     <div className="mt-1 text-base font-bold text-ink">
       Média: {fmt(pt.mean)}
     </div>
-    <div className="mt-1 flex justify-between text-[11px] text-muted">
+    <div className="mt-1 flex justify-between text-[13px] text-muted">
       <span>p10: {fmt(pt.p10)}</span>
       <span>p50: {fmt(pt.p50)}</span>
       <span>p90: {fmt(pt.p90)}</span>
@@ -507,7 +507,7 @@ const BandChart: React.FC<{
                 const d = payload[0]?.payload as (typeof chartData)[number] | undefined;
                 if (!d) return null;
                 return (
-                  <div className="rounded-lg border border-border bg-surface px-2.5 py-2 text-[11px] text-ink shadow-lg">
+                  <div className="rounded-lg border border-border bg-surface px-2.5 py-2 text-[13px] text-ink shadow-lg">
                     <div className="font-bold">Ano {label}</div>
                     <div>Média: {d.mean}</div>
                     <div>Mediana (p50): {d.p50}</div>

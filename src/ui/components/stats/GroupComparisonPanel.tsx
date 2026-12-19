@@ -116,7 +116,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
   const currentMetrics = metrics[viewYear] ?? metrics[metrics.length - 1] ?? null;
 
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3 text-[13px]">
       {/* Dimension selector */}
       <div className="rounded-lg border border-border bg-surface p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -130,10 +130,10 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                 type="button"
                 aria-pressed={dimension === dim}
                 onClick={() => setDimension(dim)}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                className={`rounded px-2 py-0.5 text-[13px] font-medium transition ${
                   dimension === dim
                     ? 'bg-accent text-on-accent'
-                    : 'border border-border text-on-accent hover:bg-raised'
+                    : 'border border-border text-muted hover:bg-raised'
                 }`}
               >
                 {GROUP_DIMENSION_LABELS[dim]}
@@ -154,7 +154,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleKey(g.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[13px] transition ${
                   active
                     ? 'border-border bg-raised font-semibold text-ink'
                     : 'border-border text-muted opacity-60'
@@ -162,7 +162,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
                 <span>{g.label}</span>
-                <span className="text-[10px] font-normal text-muted">
+                <span className="text-[13px] font-normal text-muted">
                   ({n})
                 </span>
               </button>
@@ -238,7 +238,7 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
           <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
             Comparativo Ano 0 → Ano {currentMetrics.year}
           </h4>
-          <table className="w-full text-left tabular-nums text-[11px]">
+          <table className="w-full text-left tabular-nums text-[13px]">
             <thead>
               <tr className="border-b border-border text-muted">
                 <th className="py-1 font-medium">Grupo</th>

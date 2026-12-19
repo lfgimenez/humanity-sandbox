@@ -70,7 +70,7 @@ export const CausalXRayCard: React.FC<CausalXRayCardProps> = ({
           </h3>
         </div>
         {previousMetrics && (
-          <span className="text-[10px] text-muted">
+          <span className="text-[13px] text-muted">
             vs Ano {previousMetrics.year} (barra = % do peso máximo)
           </span>
         )}
@@ -78,7 +78,7 @@ export const CausalXRayCard: React.FC<CausalXRayCardProps> = ({
 
       {/* Legitimacy Decomposition */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-[13px]">
           <span className="font-semibold text-ink">
             Composição da Legitimidade
           </span>
@@ -93,7 +93,7 @@ export const CausalXRayCard: React.FC<CausalXRayCardProps> = ({
 
       {/* Happiness Decomposition */}
       <div className="space-y-1.5 border-t border-border pt-2.5">
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-[13px]">
           <span className="font-semibold text-ink">
             Composição da Felicidade Média
           </span>
@@ -114,7 +114,7 @@ export const CausalXRayCard: React.FC<CausalXRayCardProps> = ({
         />
       </div>
 
-      <p className="border-t border-border pt-2 text-[10px] text-muted">
+      <p className="border-t border-border pt-2 text-[13px] text-muted">
         Nota metodológica: este raio-x exibe a decomposição determinística interna das regras deste
         modelo de brinquedo — não representa inferência causal empírica do mundo real.
       </p>
@@ -134,13 +134,13 @@ const CausalRow: React.FC<{
   const delta = prev !== null ? val - prev : null;
 
   return (
-    <div className="text-[11px] tabular-nums">
+    <div className="text-[13px] tabular-nums">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-ink">{label}</span>
         <div className="flex shrink-0 items-center gap-2.5">
           {delta !== null && Math.abs(delta) >= 0.1 && (
             <span
-              className={`rounded px-1 py-0 text-[10px] font-medium ${
+              className={`rounded px-1 py-0 text-[13px] font-medium ${
                 delta > 0
                   ? 'bg-good/10 text-good'
                   : 'bg-bad/10 text-bad'

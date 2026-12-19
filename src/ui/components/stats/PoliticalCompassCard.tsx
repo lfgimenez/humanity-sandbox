@@ -41,7 +41,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
             Bússola Política (Esquerda ↔ Direita) — Ano {currentMetrics.year}
           </h3>
         </div>
-        <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-semibold text-ink">
+        <span className="rounded-full bg-raised px-2 py-0.5 text-[13px] font-semibold text-ink">
           Governo: {spec.governmentAlignmentPt} · Polarização {Math.round(spec.polarizationIndex * 100)}%
         </span>
       </div>
@@ -65,16 +65,16 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
           <line x1="110" y1="22" x2="110" y2="158" stroke={CHART.muted} strokeWidth="1" strokeDasharray="3 2" />
 
           {/* Axis Labels */}
-          <text x="110" y="14" textAnchor="middle" className="fill-muted text-[9px] font-semibold">
+          <text x="110" y="14" textAnchor="middle" className="fill-muted text-[13px] font-semibold">
             Libertário / Progressista
           </text>
-          <text x="110" y="173" textAnchor="middle" className="fill-muted text-[9px] font-semibold">
+          <text x="110" y="173" textAnchor="middle" className="fill-muted text-[13px] font-semibold">
             Autoritário / Conservador
           </text>
-          <text x="10" y="93" textAnchor="start" className="fill-bad text-[9px] font-bold">
+          <text x="10" y="93" textAnchor="start" className="fill-bad text-[13px] font-bold">
             Esq.
           </text>
-          <text x="210" y="93" textAnchor="end" className="fill-accent text-[9px] font-bold">
+          <text x="210" y="93" textAnchor="end" className="fill-accent text-[13px] font-bold">
             Dir.
           </text>
 
@@ -92,7 +92,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
                   x={popLabelX}
                   y={popLabelY}
                   textAnchor="middle"
-                  className="fill-accent text-[8.5px] font-bold"
+                  className="fill-accent text-[13px] font-bold"
                 >
                   Pop.
                 </text>
@@ -108,7 +108,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
                   x={govLabelX}
                   y={govLabelY}
                   textAnchor="middle"
-                  className="fill-warn text-[8.5px] font-bold"
+                  className="fill-warn text-[13px] font-bold"
                 >
                   Gov.
                 </text>
@@ -118,9 +118,9 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
         </svg>
 
         {/* Distribution + Active Ruler summary */}
-        <div className="space-y-2.5 text-[11px] tabular-nums">
+        <div className="space-y-2.5 text-[13px] tabular-nums">
           <div>
-            <div className="mb-1 flex justify-between text-[10px] font-semibold uppercase tracking-wider text-muted">
+            <div className="mb-1 flex justify-between text-[11px] font-semibold uppercase tracking-wider text-muted">
               <span>Espectro da População</span>
               <span>Média: {formatNum(spec.populationEconomicMean, 2)}</span>
             </div>
@@ -134,7 +134,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
                 />
               ))}
             </div>
-            <div className="mt-1.5 grid grid-cols-5 gap-1 text-center text-[10px]">
+            <div className="mt-1.5 grid grid-cols-5 gap-1 text-center text-[13px]">
               {shareBars.map((b) => (
                 <div key={b.label}>
                   <div className="font-semibold text-ink">{b.label}</div>
@@ -145,7 +145,7 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
           </div>
 
           <div className="rounded-md border border-border bg-raised px-2.5 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
               Chefe de Governo / Estado
             </div>
             {ruler ? (
@@ -153,12 +153,12 @@ export const PoliticalCompassCard: React.FC<PoliticalCompassCardProps> = ({
                 <div className="font-bold text-ink">
                   {ruler.titlePt} {ruler.name}
                 </div>
-                <div className="text-[10px] text-muted">
+                <div className="text-[13px] text-muted">
                   Estilo: {ruler.styleLabelPt} · {ruler.alignmentLabelPt} (ano {ruler.tookOfficeYear}+)
                 </div>
               </div>
             ) : (
-              <div className="mt-0.5 text-[11px] text-muted">
+              <div className="mt-0.5 text-[13px] text-muted">
                 Autogestão horizontal (sem chefe central)
               </div>
             )}

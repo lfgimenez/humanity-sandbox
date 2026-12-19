@@ -70,7 +70,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-[13px]">
           {/* Decrees */}
           <div>
             <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -88,20 +88,20 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-ink">{d.namePt}</span>
                         {count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-good/15 px-1.5 py-0.5 text-[13px] font-semibold text-good">
                             <CheckCircle2 className="h-2.5 w-2.5" />
                             {count}×
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-muted">
+                      <p className="mt-1 text-[13px] text-muted">
                         {d.descriptionPt}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onApplyDecree(d.id)}
-                      className="mt-2.5 rounded-md bg-good px-2.5 py-1 text-[11px] font-semibold text-on-accent transition hover:bg-good"
+                      className="mt-2.5 rounded-md bg-good px-2.5 py-1 text-[13px] font-semibold text-on-accent transition hover:bg-good"
                     >
                       Aprovar no Ano {maxYear}
                     </button>
@@ -120,14 +120,14 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
               </h3>
             </div>
             {horizonReached ? (
-              <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
+              <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
                 Horizonte da simulação ({durationYears} anos) já atingido. Aumente a duração em
                 Configurar ou reinicie para agendar novos eventos.
               </p>
             ) : (
               <div className="flex flex-wrap items-end gap-2">
                 <label>
-                  <span className="mb-1 block text-[10px] text-muted">Ano</span>
+                  <span className="mb-1 block text-[13px] text-muted">Ano</span>
                   <input
                     type="number"
                     min={minEventYear}
@@ -138,7 +138,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                   />
                 </label>
                 <label className="flex-1">
-                  <span className="mb-1 block text-[10px] text-muted">Tipo de Evento</span>
+                  <span className="mb-1 block text-[13px] text-muted">Tipo de Evento</span>
                   <select
                     value={eventType}
                     onChange={(e) => setEventType(e.target.value as GlobalEventType)}
@@ -174,7 +174,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                   .map((s, i) => (
                     <span
                       key={`${s.year}-${s.type}-${i}`}
-                      className="rounded border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] text-accent"
+                      className="rounded border border-accent/30 bg-accent/10 px-2 py-0.5 text-[13px] text-accent"
                     >
                       Ano {s.year}: {s.type}
                     </span>

@@ -55,7 +55,7 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink">
           Pirâmide Etária — Ano {viewYear} ({pyramid.livingCount} vivos)
         </h3>
-        <div className="flex items-center gap-3 text-[11px] text-muted">
+        <div className="flex items-center gap-3 text-[13px] text-muted">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: maleColor }} />
             Homens
@@ -67,7 +67,7 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
         </div>
       </div>
 
-      <div className="mb-2.5 grid grid-cols-4 gap-1.5 text-center tabular-nums text-[10px]">
+      <div className="mb-2.5 grid grid-cols-4 gap-1.5 text-center tabular-nums text-[13px]">
         <div className="rounded border border-border bg-raised py-1">
           <div className="text-muted">0–14 anos</div>
           <div className="font-semibold text-ink">

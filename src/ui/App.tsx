@@ -185,7 +185,7 @@ export const App: React.FC = () => {
         />
 
         {sim.error && (
-          <div className="bg-bad px-4 py-1.5 text-xs font-medium text-on-accent">
+          <div className="bg-bad px-4 py-1.5 text-[13px] font-medium text-on-accent">
             Erro no motor: {sim.error}
           </div>
         )}
@@ -236,7 +236,7 @@ export const App: React.FC = () => {
                   <nav
                     role="tablist"
                     aria-label="Painéis de inspeção"
-                    className="grid grid-cols-4 border-b border-border text-[11px] font-semibold"
+                    className="grid grid-cols-4 border-b border-border text-[13px] font-semibold"
                   >
                     <TabButton
                       active={rightTab === 'person'}
@@ -517,7 +517,7 @@ const TabButton: React.FC<{
 );
 
 const LazyViewFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div className="flex flex-1 items-center justify-center p-8 text-xs font-medium text-muted">
+  <div className="flex flex-1 items-center justify-center p-8 text-[13px] font-medium text-muted">
     {label}
   </div>
 );

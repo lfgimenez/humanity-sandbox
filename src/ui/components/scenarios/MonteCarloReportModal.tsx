@@ -83,7 +83,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
               >
                 Relatório Estatístico Monte Carlo & Análise IA
               </h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-[13px] text-muted">
                 {report.scenarioNamePt} · {report.environmentNamePt} · {report.runs} sementes ×{' '}
                 {report.years} anos
               </p>
@@ -94,17 +94,17 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
             <div
               role="tablist"
               aria-label="Seções do relatório Monte Carlo"
-              className="flex items-center rounded-lg border border-border p-0.5 text-xs"
+              className="flex items-center rounded-lg border border-border p-0.5 text-[13px]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={tab === 'report'}
                 onClick={() => setTab('report')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   tab === 'report'
                     ? 'bg-accent text-on-accent'
-                    : 'text-on-accent hover:text-ink'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Relatório Estatístico
@@ -114,10 +114,10 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 role="tab"
                 aria-selected={tab === 'gemini'}
                 onClick={() => setTab('gemini')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   tab === 'gemini'
                     ? 'bg-accent text-on-accent'
-                    : 'text-on-accent hover:text-ink'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
@@ -138,22 +138,22 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {tab === 'report' && (
             <>
               {/* Score Geral Probabilístico Banner */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-raised p-4 md:grid-cols-4">
                 <div className="rounded-lg border border-accent/30 bg-accent/10 p-3 md:col-span-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-accent">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-accent">
                     Score Geral Composto (0–10)
                   </div>
                   <div className="mt-1 flex items-baseline gap-2 tabular-nums">
                     <span className="text-3xl font-extrabold text-ink">
                       {formatNum(report.overallScore.mean, 2)}
                     </span>
-                    <span className="text-xs text-muted">/ 10,00 · {report.gradeLabelPt}</span>
+                    <span className="text-[13px] text-muted">/ 10,00 · {report.gradeLabelPt}</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-3 tabular-nums text-[11px] text-muted">
+                  <div className="mt-1 flex flex-wrap gap-3 tabular-nums text-[13px] text-muted">
                     <span>Mediana (p50): <strong>{formatNum(report.overallScore.p50, 2)}</strong></span>
                     <span>Faixa p10–p90: <strong>{formatNum(report.overallScore.p10, 2)}–{formatNum(report.overallScore.p90, 2)}</strong></span>
                     <span>DP: <strong>{formatNum(report.overallScore.stdDev, 2)}</strong></span>
@@ -161,25 +161,25 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 </div>
 
                 <div className="rounded-lg border border-border bg-surface p-3 tabular-nums">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                     Sobrevivência & Regime
                   </div>
                   <div className="mt-1 text-lg font-bold text-good">
                     {formatNum(report.survivalPct, 1)}% vivos
                   </div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-[13px] text-muted">
                     Sem ruptura: <strong>{formatNum(report.regimeStabilityPct, 1)}%</strong>
                   </div>
                 </div>
 
                 <div className="rounded-lg border border-border bg-surface p-3 tabular-nums">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                     Dinâmica Institucional (média)
                   </div>
                   <div className="mt-1 text-sm font-bold text-ink">
                     {formatNum(report.avgRegimeChanges, 2)} rupturas/run
                   </div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-[13px] text-muted">
                     {formatNum(report.avgElections, 1)} eleições · {formatNum(report.avgGlobalEvents, 1)} eventos
                   </div>
                 </div>
@@ -189,12 +189,12 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
               <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                       Síntese Estatística (Templates / IA)
                     </h3>
                     {activeResult && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                           activeResult.source === 'gemini'
                             ? 'bg-good/15 text-good'
                             : 'bg-border text-ink'
@@ -215,7 +215,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 )}
 
                 {activeResult?.fallbackReason && (
-                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[11px] text-warn">
+                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[13px] text-warn">
                     {activeResult.fallbackReason}
                   </p>
                 )}
@@ -230,7 +230,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                         forceRefresh: true,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {isLoading ? 'Interpretando com Gemini...' : 'Gerar análise com Gemini'}
@@ -240,7 +240,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setTab('gemini')}
-                      className="text-[11px] font-medium text-accent hover:underline"
+                      className="text-[13px] font-medium text-accent hover:underline"
                     >
                       Inserir chave Gemini na aba de configuração
                     </button>
@@ -256,7 +256,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                           forceRefresh: true,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Usar templates locais
@@ -267,7 +267,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
                       {copied ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
                       {copied ? 'Copiado' : 'Copiar (.md)'}
@@ -275,7 +275,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     <button
                       type="button"
                       onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Baixar (.md)
@@ -295,7 +295,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                       key={p.key}
                       className="rounded-lg border border-border p-2.5 tabular-nums"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-[13px]">
                         <span className="font-semibold text-ink">
                           {p.labelPt} ({p.weightPct}%)
                         </span>
@@ -306,7 +306,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-border">
                         <div className="h-full rounded-full bg-accent" style={{ width: `${p.mean * 10}%` }} />
                       </div>
-                      <div className="mt-1 text-[10px] text-muted">
+                      <div className="mt-1 text-[13px] text-muted">
                         p10–p90: {formatNum(p.p10, 2)} – {formatNum(p.p90, 2)}
                       </div>
                     </div>
@@ -321,7 +321,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
                       Distribuição de Regimes Finais (Ano {report.years})
                     </h4>
-                    <span className="text-[10px] text-muted">
+                    <span className="text-[13px] text-muted">
                       Estabilidade sem ruptura: {formatNum(report.regimeStabilityPct, 1)}%
                     </span>
                   </div>
@@ -329,7 +329,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     {report.finalRegimes.map((reg) => (
                       <div
                         key={reg.governmentId}
-                        className="flex items-center gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[11px]"
+                        className="flex items-center gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[13px]"
                       >
                         <span className="font-semibold text-ink">
                           {reg.namePt}
@@ -349,12 +349,12 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                   <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
                     Distribuição Completa no Ano {report.years} ({report.runs} sementes)
                   </h4>
-                  <p className="mt-0.5 text-[10px] text-muted">
+                  <p className="mt-0.5 text-[13px] text-muted">
                     O Score Composto pondera o estado final, a trajetória histórica e penalidades por rupturas de regime.
                   </p>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left tabular-nums text-[11px]">
+                  <table className="w-full text-left tabular-nums text-[13px]">
                     <thead>
                       <tr className="border-b border-border text-muted">
                         <th className="py-1.5 font-medium">Indicador</th>
@@ -392,12 +392,12 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
                       Marcos Temporais — Score Anual (Mediana p50)
                     </h4>
-                    <p className="mt-0.5 text-[10px] text-muted">
+                    <p className="mt-0.5 text-[13px] text-muted">
                       Exibe o Score Anual instantâneo de cada marco temporal (sem média acumulada de trajetória nem penalidade global).
                     </p>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left tabular-nums text-[11px]">
+                    <table className="w-full text-left tabular-nums text-[13px]">
                       <thead>
                         <tr className="border-b border-border text-muted">
                           <th className="py-1.5 text-right font-medium">Ano</th>

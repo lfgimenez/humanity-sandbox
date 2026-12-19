@@ -68,19 +68,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <h2 className="text-sm font-semibold text-bad">
             Falha ao exibir {region}
           </h2>
-          <p className="mt-1 text-xs text-ink">
+          <p className="mt-1 text-[13px] text-ink">
             Ocorreu um erro de renderização nesta região. Você pode recarregar sem perder a
             simulação em andamento.
           </p>
           {this.state.errorMessage && (
-            <p className="mt-2 break-words rounded border border-bad/30 bg-surface/70 px-2 py-1 font-mono text-xs text-bad">
+            <p className="mt-2 break-words rounded border border-bad/30 bg-surface/70 px-2 py-1 font-mono text-[13px] text-bad">
               {this.state.errorMessage}
             </p>
           )}
           <button
             type="button"
             onClick={this.handleReset}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition hover:bg-accent"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Recarregar visão

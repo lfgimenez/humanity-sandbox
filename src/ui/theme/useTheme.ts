@@ -11,6 +11,10 @@ export type ThemeName = 'light' | 'dark';
  * junto com a exceção no teste.
  */
 export function resolveInitialTheme(): ThemeName {
+  // `?tema=claro|escuro` força o tema (útil para capturas e links de revisão).
+  const forced = new URLSearchParams(window.location.search).get('tema');
+  if (forced === 'claro') return 'light';
+  if (forced === 'escuro') return 'dark';
   if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: light)').matches) {
     return 'light';
   }

@@ -39,12 +39,12 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-warn" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
             Gemini API Opcional (apenas em memória)
           </h3>
         </div>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+          className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
             narrative.hasApiKey
               ? 'bg-good/15 text-good'
               : 'bg-border text-muted'
@@ -54,7 +54,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         </span>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-muted">
+      <p className="text-[13px] leading-relaxed text-muted">
         Sem chave de API, todos os relatórios funcionam com templates determinísticos locais. Se
         informada, a chave fica <strong>exclusivamente na memória RAM desta aba</strong> (nunca
         gravada em armazenamento do navegador nem exportada).
@@ -64,7 +64,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         <div>
           <label
             htmlFor={`${idPrefix}-gemini-key`}
-            className="mb-1 block text-[11px] font-semibold text-ink"
+            className="mb-1 block text-[13px] font-semibold text-ink"
           >
             Chave da Gemini API
           </label>
@@ -76,7 +76,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
               onChange={(e) => narrative.setApiKey(e.target.value)}
               placeholder="AIza..."
               autoComplete="off"
-              className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
             />
             <button
               type="button"
@@ -102,7 +102,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         <div>
           <label
             htmlFor={`${idPrefix}-gemini-model`}
-            className="mb-1 block text-[11px] font-semibold text-ink"
+            className="mb-1 block text-[13px] font-semibold text-ink"
           >
             Modelo Gemini
           </label>
@@ -110,7 +110,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
             id={`${idPrefix}-gemini-model`}
             value={narrative.model}
             onChange={(e) => narrative.setModel(e.target.value as GeminiNarrativeModel)}
-            className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+            className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[13px] text-ink focus:border-accent focus:outline-none"
           >
             {GEMINI_MODEL_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -121,7 +121,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         </div>
       </div>
 
-      <p className="text-[11px] leading-relaxed text-muted">
+      <p className="text-[13px] leading-relaxed text-muted">
         Dica: utilize uma chave criada no <strong>Google AI Studio</strong> sem restrições de HTTP
         Referrer que bloqueiem <code className="rounded bg-border px-1">localhost</code>.
       </p>
@@ -129,7 +129,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
       {testResult && (
         <div
           role="status"
-          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] ${
+          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${
             testResult.ok
               ? 'border-good/40 bg-good/10 text-good'
               : 'border-bad/40 bg-bad/10 text-bad'
@@ -148,7 +148,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         <button
           type="button"
           onClick={onBackToReport}
-          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
+          className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent"
         >
           Voltar ao Relatório
         </button>
@@ -156,7 +156,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
           type="button"
           disabled={!narrative.hasApiKey || testing}
           onClick={() => void handleTest()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
         >
           {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
           {testing ? 'Testando...' : 'Testar conexão'}

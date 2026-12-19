@@ -152,7 +152,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
             type="button"
             onClick={() => onSeekYear(Math.max(0, viewYear - 1))}
             disabled={viewYear <= 0}
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[13px] font-medium text-ink hover:bg-raised disabled:opacity-40"
             title="Voltar 1 ano no replay (Seta esquerda)"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -164,7 +164,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
             onClick={onTogglePlay}
             disabled={!canAdvanceOrReplay}
             title={isPlaying ? 'Pausar simulação (Espaço)' : 'Reproduzir simulação (Espaço)'}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent shadow-sm transition hover:bg-accent disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:bg-accent disabled:opacity-40"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {isPlaying ? 'Pausar' : 'Play'}
@@ -177,7 +177,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
               else if (canStepForward) onStepBy(1);
             }}
             disabled={!canAdvanceOrReplay}
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[13px] font-medium text-ink hover:bg-raised disabled:opacity-40"
             title="Avançar 1 ano (Seta direita)"
           >
             +1a
@@ -188,7 +188,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
             type="button"
             onClick={() => onStepBy(10)}
             disabled={!canStepForward}
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[13px] font-medium text-ink hover:bg-raised disabled:opacity-40"
             title="Simular +10 anos (Shift + Seta direita)"
           >
             <FastForward className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
           <div
             role="group"
             aria-label="Velocidade da simulação"
-            className="ml-1 flex items-center rounded-lg border border-border p-0.5 text-xs"
+            className="ml-1 flex items-center rounded-lg border border-border p-0.5 text-[13px]"
           >
             {([1, 5, 20] as PlaybackSpeed[]).map((spd) => (
               <button
@@ -207,7 +207,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
                 type="button"
                 aria-pressed={speed === spd}
                 onClick={() => onChangeSpeed(spd)}
-                className={`rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums transition ${
+                className={`rounded-md px-2 py-1 text-[13px] font-semibold tabular-nums transition ${
                   speed === spd
                     ? 'bg-raised text-ink'
                     : 'text-muted hover:text-ink'
@@ -221,7 +221,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
           <button
             type="button"
             onClick={onReset}
-            className="ml-1 inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-ink hover:bg-raised"
+            className="ml-1 inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
             title="Reiniciar simulação no Ano 0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -231,7 +231,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
 
         {/* Timeline Scrubbing Slider with Major Event Markers */}
         <div className="flex min-w-[240px] flex-1 items-center gap-2.5">
-          <span className="text-xs font-semibold tabular-nums text-ink">
+          <span className="text-[13px] font-semibold tabular-nums text-ink">
             Ano {viewYear}
           </span>
           <div className="relative flex flex-1 items-center">
@@ -260,7 +260,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
               </div>
             )}
           </div>
-          <label className="inline-flex items-center gap-1 text-xs tabular-nums text-muted">
+          <label className="inline-flex items-center gap-1 text-[13px] tabular-nums text-muted">
             <span>Simulado: {maxYear} /</span>
             <input
               type="number"
@@ -280,14 +280,14 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
               }}
               aria-label="Horizonte de simulação em anos"
               title="Alterar duração total da simulação (1 a 2000 anos; Enter para aplicar sem reiniciar)"
-              className="w-16 rounded border border-border bg-raised px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-ink focus:border-accent focus:outline-none"
+              className="w-16 rounded border border-border bg-raised px-1.5 py-0.5 text-center text-[13px] font-semibold tabular-nums text-ink focus:border-accent focus:outline-none"
             />
-            <span className="text-[11px] text-muted">anos</span>
+            <span className="text-[13px] text-muted">anos</span>
           </label>
           {civilizationEnded && (
             <span
               title={endCause ?? undefined}
-              className="rounded border border-bad/40 bg-bad/15 px-2 py-0.5 text-[10px] font-semibold text-bad"
+              className="rounded border border-bad/40 bg-bad/15 px-2 py-0.5 text-[13px] font-semibold text-bad"
             >
               Extinto no Ano {endYear ?? maxYear}
               {endCause ? ` · ${endCause}` : ''}
@@ -295,7 +295,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
           )}
           {maxYear >= durationYears && !civilizationEnded && (
             <>
-              <span className="rounded bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-good">
+              <span className="rounded bg-good/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-good">
                 Horizonte atingido
               </span>
               {durationYears < 2000 && (
@@ -303,7 +303,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
                   type="button"
                   onClick={() => onChangeDurationYears(Math.min(2000, durationYears + 50))}
                   title="Estender o horizonte da simulação em +50 anos sem reiniciar"
-                  className="rounded border border-good/40 bg-good/10 px-1.5 py-0.5 text-[10px] font-semibold text-good transition hover:bg-good/20"
+                  className="rounded border border-good/40 bg-good/10 px-1.5 py-0.5 text-[13px] font-semibold text-good transition hover:bg-good/20"
                 >
                   +50a
                 </button>
@@ -311,7 +311,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
             </>
           )}
           {viewYear < maxYear && (
-            <span className="rounded bg-warn/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-warn">
+            <span className="rounded bg-warn/20 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-warn">
               Replay
             </span>
           )}
@@ -321,7 +321,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
               onClick={onTogglePauseOnMajorEvent}
               aria-pressed={pauseOnMajorEvent}
               title="Pausar automaticamente em crises globais ou mudanças de regime"
-              className={`rounded-md border px-2 py-1 text-[10px] font-semibold transition ${
+              className={`rounded-md border px-2 py-1 text-[13px] font-semibold transition ${
                 pauseOnMajorEvent
                   ? 'border-warn bg-warn/15 text-warn'
                   : 'border-border text-muted hover:bg-raised'
@@ -333,7 +333,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
           <button
             type="button"
             onClick={onOpenFork}
-            className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent transition hover:bg-accent/20"
+            className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-[13px] font-semibold text-accent transition hover:bg-accent/20"
             title="Bifurcar a linha do tempo a partir deste ano"
           >
             <GitFork className="h-3.5 w-3.5" />
@@ -344,19 +344,19 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
 
       {/* Expandable Chronicle Drawer (hover pauses live ticker preview) */}
       {chronicleOpen && (
-        <div className="absolute bottom-full left-3 right-3 z-40 mb-1 max-h-48 overflow-y-auto rounded-xl border border-border bg-surface/95 p-2.5 text-xs shadow-2xl backdrop-blur-xs">
+        <div className="absolute bottom-full left-3 right-3 z-40 mb-1 max-h-48 overflow-y-auto rounded-xl border border-border bg-surface/95 p-2.5 text-[13px] shadow-2xl backdrop-blur-xs">
           <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
             <span>Marcos & Crônica Recente (até Ano {viewYear})</span>
             <button
               type="button"
               onClick={() => setChronicleOpen(false)}
-              className="rounded px-1.5 py-0.5 text-[10px] text-muted hover:bg-border"
+              className="rounded px-1.5 py-0.5 text-[13px] text-muted hover:bg-border"
             >
               Fechar
             </button>
           </div>
           {recentMajorChronicle.length === 0 ? (
-            <div className="py-2 text-[11px] text-muted">
+            <div className="py-2 text-[13px] text-muted">
               Nenhum marco histórico registrado até o Ano {viewYear}.
             </div>
           ) : (
@@ -369,7 +369,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
                     onSeekYear(ev.year);
                     setChronicleOpen(false);
                   }}
-                  className="flex w-full items-start justify-between gap-2 rounded-md border border-border px-2 py-1 text-left text-[11px] hover:border-accent/50"
+                  className="flex w-full items-start justify-between gap-2 rounded-md border border-border px-2 py-1 text-left text-[13px] hover:border-accent/50"
                 >
                   <span>
                     <strong className="mr-1.5 tabular-nums text-accent">
@@ -377,7 +377,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
                     </strong>
                     <span className="text-ink">{ev.descriptionPt}</span>
                   </span>
-                  <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-[9px] font-semibold uppercase text-muted">
+                  <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-[11px] font-semibold uppercase text-muted">
                     {EVENT_TYPE_LABELS_PT[ev.type] ?? ev.type}
                   </span>
                 </button>
@@ -393,7 +393,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
         aria-live="polite"
         onMouseEnter={() => setHoverPaused(true)}
         onMouseLeave={() => setHoverPaused(false)}
-        className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1 text-[11px] text-ink"
+        className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1 text-[13px] text-ink"
       >
         <div className="min-w-0 flex-1 truncate">
           <span className="mr-2 font-semibold uppercase tracking-wider text-accent">
@@ -404,7 +404,7 @@ export const TimeControlBar: React.FC<TimeControlBarProps> = ({
         <button
           type="button"
           onClick={() => setChronicleOpen((o) => !o)}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold text-accent hover:bg-accent/15"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[13px] font-semibold text-accent hover:bg-accent/15"
         >
           {chronicleOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
           {chronicleOpen ? 'Ocultar' : `Histórico (${recentMajorChronicle.length})`}

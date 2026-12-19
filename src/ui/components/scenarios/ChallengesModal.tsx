@@ -115,7 +115,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               >
                 Desafios da Sociedade &amp; Comportamento Coletivo
               </h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-[13px] text-muted">
                 Proponha grandes choques com alerta prévio e observe como cidadãos e regimes reagem (Ano atual: {currentYear})
               </p>
             </div>
@@ -130,7 +130,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {/* 6 Challenge Cards */}
           <div>
             <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -154,7 +154,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-bold text-ink">{item.namePt}</span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-muted">
+                    <p className="mt-1 text-[13px] leading-snug text-muted">
                       {item.descriptionPt}
                     </p>
                   </button>
@@ -173,7 +173,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                 2. Configurar "{selectedMeta.namePt}" — Projeto: {selectedMeta.projectNamePt}
               </div>
               {projectedEnd > durationYears && (
-                <span className="rounded bg-warn/15 px-2 py-0.5 text-[10px] font-semibold text-warn">
+                <span className="rounded bg-warn/15 px-2 py-0.5 text-[13px] font-semibold text-warn">
                   Estende horizonte automaticamente para Ano {Math.min(2000, projectedEnd)}
                 </span>
               )}
@@ -181,7 +181,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+                <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
                   Ano de Aviso
                 </span>
                 <input
@@ -195,7 +195,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               </label>
 
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+                <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
                   Ano de Impacto / Início
                 </span>
                 <input
@@ -218,7 +218,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               </label>
 
               <label>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+                <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
                   Duração (anos)
                 </span>
                 <input
@@ -233,7 +233,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               </label>
 
               <div>
-                <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
+                <span className="mb-1 block text-[11px] font-semibold uppercase text-muted">
                   Severidade
                 </span>
                 <div className="flex gap-1">
@@ -246,10 +246,10 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                       key={opt.val}
                       type="button"
                       onClick={() => setSeverity(opt.val)}
-                      className={`flex-1 rounded border px-1.5 py-1.5 text-[11px] font-semibold tabular-nums transition ${
+                      className={`flex-1 rounded border px-1.5 py-1.5 text-[13px] font-semibold tabular-nums transition ${
                         Math.abs(severity - opt.val) < 0.05
                           ? 'border-warn bg-warn text-on-accent'
-                          : 'border-border bg-surface text-on-accent hover:bg-raised'
+                          : 'border-border bg-surface text-muted hover:bg-raised'
                       }`}
                     >
                       {opt.label}
@@ -260,7 +260,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-muted">
+              <span className="text-[13px] text-muted">
                 {safeAnnounce < safeTarget
                   ? `${safeTarget - safeAnnounce} anos de preparação coletiva antes do impacto no Ano ${safeTarget}.`
                   : `Ativação imediata no Ano ${safeTarget}.`}
@@ -282,7 +282,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
               <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
                 Desafios na Simulação ({scheduledChallenges.length})
               </span>
-              <span className="text-[11px] text-muted">
+              <span className="text-[13px] text-muted">
                 Dica: use também o <strong>Comparador</strong> para testar o mesmo desafio em dois regimes diferentes!
               </span>
             </div>
@@ -326,10 +326,10 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                           <span className="font-bold text-ink">
                             {meta.namePt}
                           </span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${phaseBadge.cls}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${phaseBadge.cls}`}>
                             {phaseBadge.text}
                           </span>
-                          <span className="text-[11px] tabular-nums text-muted">
+                          <span className="text-[13px] tabular-nums text-muted">
                             Alvo: Ano {sc.targetYear}
                             {sc.durationYears > 1 ? `–${sc.targetYear + sc.durationYears - 1}` : ''} ·{' '}
                             {formatNum(sc.severity, 1)}×
@@ -341,7 +341,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                             type="button"
                             onClick={() => void onRemoveChallenge(sc.id)}
                             aria-label={`Remover desafio ${meta.namePt}`}
-                            className="inline-flex items-center gap-1 rounded border border-bad/30 px-2 py-1 text-[10px] font-semibold text-bad hover:bg-bad/10"
+                            className="inline-flex items-center gap-1 rounded border border-bad/30 px-2 py-1 text-[13px] font-semibold text-bad hover:bg-bad/10"
                           >
                             <Trash2 className="h-3 w-3" />
                             Remover
@@ -352,18 +352,18 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                       {st && phase !== 'scheduled' && (
                         <div className="mt-2.5 space-y-2">
                           <div>
-                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                               <span className="inline-flex items-center gap-1 text-muted">
                                 <Shield className="h-3 w-3 text-accent" />
                                 {meta.projectNamePt}:{' '}
                                 <strong>{formatNum(st.collectiveProgress, 1)}%</strong>
                                 {(phase === 'active' || phase === 'resolved') && (
-                                  <span className="text-[10px] text-muted">
+                                  <span className="text-[13px] text-muted">
                                     (pré-impacto: {formatNum(preImpact, 1)}%)
                                   </span>
                                 )}
                               </span>
-                              <span className="text-[10px] text-muted">
+                              <span className="text-[13px] text-muted">
                                 {st.privatePreparedCount} {prepLabels.countLabelPt} · {st.regimeStrategyPt}
                               </span>
                             </div>
@@ -377,7 +377,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
 
                           {totalStances > 0 && (
                             <div>
-                              <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase text-muted">
+                              <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase text-muted">
                                 <Users className="h-3 w-3" />
                                 Comportamento dos Habitantes ({totalStances} jovens/adultos):
                               </div>
@@ -396,7 +396,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                                   );
                                 })}
                               </div>
-                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted">
+                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted">
                                 {stanceLabels.map((item) => {
                                   const count = st.stanceCounts[item.key] ?? 0;
                                   return (
@@ -413,7 +413,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                           )}
 
                           {st.outcomeSummaryPt && (
-                            <p className="rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[11px] text-ink">
+                            <p className="rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[13px] text-ink">
                               <strong>Desfecho:</strong> {st.outcomeSummaryPt}
                             </p>
                           )}

@@ -569,11 +569,11 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   const canAdvanceOrReplay = syncYear < maxYear || !bothReachedHorizon;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-xs text-bad"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-[13px] text-bad"
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -582,7 +582,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           <button
             type="button"
             onClick={() => void initBoth(initialForkSpec)}
-            className="rounded border border-bad/40 px-2 py-0.5 text-[11px] font-semibold hover:bg-bad/20"
+            className="rounded border border-bad/40 px-2 py-0.5 text-[13px] font-semibold hover:bg-bad/20"
           >
             Tentar novamente
           </button>
@@ -736,7 +736,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           className="h-1.5 flex-1 cursor-pointer accent-accent"
         />
         {fullScoreA && fullScoreB && (
-          <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] tabular-nums">
+          <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[13px] tabular-nums">
             <span className="font-semibold text-accent">Score Geral:</span>
             <span className="font-bold" style={{ color: colorA }}>
               A {formatNum(fullScoreA.overall, 2)}
@@ -765,7 +765,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               {sideA.civilizationEnded && (
                 <span
                   title={sideA.endCause ?? undefined}
-                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[10px] font-semibold text-bad"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[13px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideA.endYear ?? sideA.metrics[sideA.metrics.length - 1]?.year ?? sideAYear}
                 </span>
@@ -819,7 +819,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               {sideB.civilizationEnded && (
                 <span
                   title={sideB.endCause ?? undefined}
-                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[10px] font-semibold text-bad"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[13px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideB.endYear ?? sideB.metrics[sideB.metrics.length - 1]?.year ?? sideBYear}
                 </span>
@@ -882,7 +882,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             Tabela de Diferenças no Ano {syncYear}
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-left tabular-nums text-xs">
+            <table className="w-full text-left tabular-nums text-[13px]">
               <thead>
                 <tr className="border-b border-border text-muted">
                   <th className="py-1.5 font-medium">Indicador</th>

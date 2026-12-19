@@ -46,7 +46,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-5 text-xs leading-relaxed text-ink">
+        <div className="space-y-4 overflow-y-auto p-5 text-[13px] leading-relaxed text-ink">
           <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-warn">
             <strong>Aviso metodológico:</strong> Este simulador é um <em>modelo heurístico</em>{' '}
             com parâmetros ajustáveis pelo painel Configurar. Serve para explorar tendências
@@ -55,7 +55,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
           </div>
 
           <div>
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               Instituições em vigor
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -63,7 +63,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                 <div className="font-semibold text-ink">
                   {government.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[13px] text-muted">
                   <div>Imposto: {formatPct(government.taxRate, 0)}</div>
                   <div>Redistribuição: {formatPct(government.redistribution, 0)}</div>
                   <div>Liberdade civil: {formatPct(government.civilLiberty, 0)}</div>
@@ -76,7 +76,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                 <div className="font-semibold text-ink">
                   {economy.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[13px] text-muted">
                   <div>Eficiência: {formatNum(economy.productiveEfficiency, 2)}×</div>
                   <div>Mercado: {formatPct(economy.market, 0)}</div>
                   <div>Planejamento: {formatPct(economy.planning, 0)}</div>
@@ -89,7 +89,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                 <div className="font-semibold text-ink">
                   {religiousPolicy.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[13px] text-muted">
                   <div>Oficial: {religiousPolicy.officialReligion ?? 'Nenhuma'}</div>
                   <div>Tolerância: {formatPct(religiousPolicy.tolerance, 0)}</div>
                   <div>Laicidade: {formatPct(religiousPolicy.laicity, 0)}</div>
@@ -100,7 +100,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
           </div>
 
           <div>
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               Decisões de modelagem registradas
             </h3>
             <ul className="space-y-2">

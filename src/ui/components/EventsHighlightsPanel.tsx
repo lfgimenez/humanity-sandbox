@@ -81,7 +81,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
   const hl = currentMetrics?.highlights;
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {/* Automatic Year Highlights */}
       {currentMetrics && (
         <div className="space-y-2 rounded-lg border border-border bg-surface p-3">
@@ -89,7 +89,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">
               Destaques do Ano {currentMetrics.year}
             </h3>
-            <span className="tabular-nums text-[11px] text-muted">
+            <span className="tabular-nums text-[13px] text-muted">
               +{currentMetrics.births} nasc. · −{currentMetrics.deaths} óbitos
             </span>
           </div>
@@ -98,7 +98,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             <button
               type="button"
               onClick={() => onSelectPerson(hl.topRiser!.personId)}
-              className="flex w-full items-start gap-2 rounded-md border border-good/30 bg-good/10 p-2 text-left text-[11px] text-good hover:bg-good/15"
+              className="flex w-full items-start gap-2 rounded-md border border-good/30 bg-good/10 p-2 text-left text-[13px] text-good hover:bg-good/15"
             >
               <TrendingUp className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{hl.topRiser.summaryPt}</span>
@@ -109,7 +109,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             <button
               type="button"
               onClick={() => onSelectPerson(hl.topFaller!.personId)}
-              className="flex w-full items-start gap-2 rounded-md border border-bad/30 bg-bad/10 p-2 text-left text-[11px] text-bad hover:bg-bad/15"
+              className="flex w-full items-start gap-2 rounded-md border border-bad/30 bg-bad/10 p-2 text-left text-[13px] text-bad hover:bg-bad/15"
             >
               <TrendingDown className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{hl.topFaller.summaryPt}</span>
@@ -120,7 +120,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             <button
               type="button"
               onClick={() => onSelectPerson(hl.leadFigure!.personId)}
-              className="flex w-full items-start gap-2 rounded-md border border-warn/30 bg-warn/10 p-2 text-left text-[11px] text-warn hover:bg-warn/15"
+              className="flex w-full items-start gap-2 rounded-md border border-warn/30 bg-warn/10 p-2 text-left text-[13px] text-warn hover:bg-warn/15"
             >
               <Award className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
@@ -142,7 +142,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar evento por texto ou ano (ex: pandemia, 15)..."
             aria-label="Buscar eventos por texto ou ano"
-            className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-xs text-ink"
+            className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-[13px] text-ink"
           />
         </div>
 
@@ -164,17 +164,17 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
                   setFilter(k);
                   if (k === 'economy') setHideMicroEvents(false);
                 }}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                className={`rounded-md px-2 py-1 text-[13px] font-medium transition ${
                   filter === k
                     ? 'bg-accent text-on-accent'
-                    : 'border border-border text-on-accent hover:bg-raised'
+                    : 'border border-border text-muted hover:bg-raised'
                 }`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-muted">
+          <label className="inline-flex cursor-pointer items-center gap-1 text-[13px] text-muted">
             <input
               type="checkbox"
               checked={hideMicroEvents}
@@ -183,7 +183,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             />
             Ocultar micro-eventos
           </label>
-          <span className="text-[10px] tabular-nums text-muted">
+          <span className="text-[13px] tabular-nums text-muted">
             Exibindo {displayedEvents.length} de {matchingEvents.length} eventos
           </span>
         </div>
@@ -196,7 +196,7 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             key={`${ev.year}-${ev.type}-${idx}`}
             className="rounded-lg border border-border bg-surface px-2.5 py-2"
           >
-            <div className="flex items-center justify-between text-[10px]">
+            <div className="flex items-center justify-between text-[13px]">
               <button
                 type="button"
                 onClick={() => onSeekYear(ev.year)}
@@ -208,14 +208,14 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
                 {isSuccessionEvent(ev) ? 'Sucessão' : (EVENT_TYPE_LABELS_PT[ev.type] ?? ev.type)}
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-ink">
+            <p className="mt-0.5 text-[13px] text-ink">
               {ev.descriptionPt}
             </p>
             {ev.personId !== undefined && (
               <button
                 type="button"
                 onClick={() => onSelectPerson(ev.personId!)}
-                className="mt-1 text-[10px] font-medium text-accent hover:underline"
+                className="mt-1 text-[13px] font-medium text-accent hover:underline"
               >
                 Ver habitante #{ev.personId}
               </button>
@@ -227,14 +227,14 @@ export const EventsHighlightsPanel: React.FC<EventsHighlightsPanelProps> = ({
             <button
               type="button"
               onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-raised"
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-raised"
             >
               Carregar mais (+{Math.min(PAGE_SIZE, matchingEvents.length - displayedEvents.length)})
             </button>
             <button
               type="button"
               onClick={() => setVisibleCount(matchingEvents.length)}
-              className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent/20"
+              className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-[13px] font-semibold text-accent hover:bg-accent/20"
             >
               Mostrar todos ({matchingEvents.length})
             </button>
