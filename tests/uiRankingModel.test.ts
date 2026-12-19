@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SCORE_WEIGHT_PROFILES } from '../src/engine/scoring';
 import { summarizeSeedScores, type SeedScore, type SeedScoreSummary } from '../src/engine/seedScores';
 import type { ScenarioConfig } from '../src/engine/types';
 import { SCENARIO_PRESETS } from '../src/scenarios/presets';
 import {
   SPREAD_THRESHOLD,
   buildRanking,
+  profileWeightsPercent,
+  rankChanges,
+  rankMap,
   rankingTotals,
   type RankEntry,
 } from '../src/ui/screens/compare/rankingModel';
@@ -81,5 +85,32 @@ describe('Interface: ranking por sementes (F-01)', () => {
   it('sem cenários, a tabela fica vazia (estado vazio)', () => {
     expect(buildRanking([])).toEqual([]);
     expect(rankingTotals([])).toEqual({ executions: 0, extinctions: 0 });
+  });
+});
+
+describe('Interface: perfis de peso no ranking (F-06)', () => {
+  it('mostra os pesos de cada perfil em pontos percentuais, somando 100', () => {
+    for (const id of Object.keys(SCORE_WEIGHT_PROFILES) as Array<keyof typeof SCORE_WEIGHT_PROFILES>) {
+      const pct = profileWeightsPercent(id);
+      expect(pct).toHaveLength(6);
+      expect(pct.reduce((a, b) => a + b, 0)).toBe(100);
+    }
+    expect(profileWeightsPercent('balanced')).toEqual([25, 20, 18, 15, 12, 10]);
+  });
+
+  it('diz quem subiu e quem desceu entre dois perfis', () => {
+    const before = buildRanking([
+      entry('a', summary(9, 8, 9.5, 0.1)),
+      entry('b', summary(7, 6, 8, 0.1)),
+      entry('c', summary(5, 4, 6, 0.1)),
+    ]);
+    const after = buildRanking([
+      entry('a', summary(6, 5, 7, 0.1)),
+      entry('b', summary(7, 6, 8, 0.1)),
+      entry('c', summary(8, 7, 9, 0.1)),
+      entry('d', summary(1, 0, 2, 0.1)),
+    ]);
+    const changes = rankChanges(after, rankMap(before));
+    expect(changes).toEqual({ c: 2, b: 0, a: -2 });
   });
 });

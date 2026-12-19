@@ -1,3 +1,9 @@
+import {
+  SCORE_PILLAR_META,
+  SCORE_WEIGHT_PROFILES,
+  type ScoreWeightProfileId,
+  type ScoreWeights,
+} from '../../../engine/scoring';
 import { isTechnicalTie, type SeedScoreSummary } from '../../../engine/seedScores';
 import type { ScenarioConfig } from '../../../engine/types';
 
@@ -81,4 +87,28 @@ export function rankingTotals(rows: RankRow[]): { executions: number; extinction
     }),
     { executions: 0, extinctions: 0 }
   );
+}
+
+/** F-06: pesos de um perfil em pontos percentuais, na ordem dos pilares de `SCORE_PILLAR_META`. */
+export function profileWeightsPercent(id: ScoreWeightProfileId): number[] {
+  const weights = SCORE_WEIGHT_PROFILES[id].weights;
+  return (Object.keys(SCORE_PILLAR_META) as Array<keyof ScoreWeights>).map((k) => Math.round(weights[k] * 100));
+}
+
+/** Posição de cada cenário por chave, para comparar dois perfis de peso. */
+export function rankMap(rows: RankRow[]): Record<string, number> {
+  return Object.fromEntries(rows.map((r) => [r.key, r.rank]));
+}
+
+/**
+ * F-06: quantas posições cada cenário subiu (positivo) ou desceu (negativo) em relação ao perfil anterior.
+ * Cenário que não estava no ranking anterior fica de fora.
+ */
+export function rankChanges(rows: RankRow[], previous: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    const before = previous[r.key];
+    if (before !== undefined) out[r.key] = before - r.rank;
+  }
+  return out;
 }

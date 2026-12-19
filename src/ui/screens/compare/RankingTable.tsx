@@ -4,13 +4,23 @@ import { formatNum } from '../../utils/format';
 import { RangeBar } from './RangeBar';
 import type { RankRow } from './rankingModel';
 
+function changeLabel(delta: number | undefined): string {
+  if (delta === undefined) return 'novo';
+  if (delta === 0) return 'mesma posição';
+  const n = Math.abs(delta);
+  return `${delta > 0 ? 'sobe' : 'cai'} ${n} ${n === 1 ? 'posição' : 'posições'}`;
+}
+
 const TICKS = [0, 2, 4, 6, 8, 10];
 
 /** Tabela real do ranking: ordem por mediana, faixa por semente e troca de regime. */
-export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: string) => void }> = ({
-  rows,
-  onOpenDetail,
-}) => (
+export const RankingTable: React.FC<{
+  rows: RankRow[];
+  onOpenDetail: (key: string) => void;
+  /** Posições ganhas (positivo) ou perdidas em relação ao perfil de pesos anterior. */
+  changes?: Record<string, number> | null;
+  previousLabel?: string | null;
+}> = ({ rows, onOpenDetail, changes = null, previousLabel = null }) => (
   <div className="overflow-x-auto rounded-card border border-border bg-surface">
     <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
       <caption className="sr-only">
@@ -40,6 +50,11 @@ export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: strin
           <th scope="col" className="label px-3 py-2 text-right font-medium">
             Extinção
           </th>
+          {changes && (
+            <th scope="col" className="label px-3 py-2 text-right font-medium">
+              Frente ao {previousLabel}
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -77,6 +92,9 @@ export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: strin
             <td className="num whitespace-nowrap px-3 py-2.5 text-right text-ink">
               {r.extinctRuns} de {r.runs}
             </td>
+            {changes && (
+              <td className="num whitespace-nowrap px-3 py-2.5 text-right text-ink">{changeLabel(changes[r.key])}</td>
+            )}
           </tr>
         ))}
       </tbody>

@@ -141,3 +141,8 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - **Detalhe do cenário** (faixas ao longo do tempo) roda `runMonteCarloSim` só quando alguém abre o cenário, com as mesmas N sementes do ranking e cancelamento ao fechar. Os botões "Relatório e IA" ficam desligados até o resultado chegar.
 - **Menos de 20 sementes** (`MIN_SEEDS_FOR_RANKING`): aviso "a ordem do ranking é pouco confiável". O campo continua aceitando de 5 a 50.
 - **Aba Nota:** botão "Calcular a faixa em 20 sementes" (hook `useSeedBand`, mesma fonte). Mostra mediana, p10–p90 e parcela extinta. O horizonte é o do cenário, entre 50 e 300 anos, para terminar em segundos. Sem a faixa, a aba escreve `SINGLE_SEED_NOTE_PT` ("uma história possível"). O botão para o Comparar continua, como "Comparar com outros cenários".
+
+### F-06. Perfis de peso na tela Comparar (resolve `TODO(motor)` 2 do pacote H)
+- Os quatro perfis de `SCORE_WEIGHT_PROFILES` (Equilibrado, Bem-estar, Liberdade, Sustentabilidade) são botões ativos. O perfil escolhido vai como `weights` ao `runScoreAcrossSeedsPool`. A tela mostra a descrição e os pesos em pontos percentuais, na ordem dos pilares.
+- **Como o ranking muda:** quando o lote termina com um perfil diferente do lote anterior, a tabela ganha a coluna "Frente ao <perfil anterior>" ("sobe 2 posições", "cai 1 posição", "mesma posição", "novo"). Se o perfil escolhido difere do da tabela, aparece o aviso "a tabela usa o perfil X; rode de novo".
+- **Modo livre não foi feito.** `ScoreOptions.weights` aceita pesos livres, mas o editor de sete controles com normalização pede desenho próprio. Fica para depois. O interruptor `normativeFreedomPenalty` também não entrou (não estava nos itens).

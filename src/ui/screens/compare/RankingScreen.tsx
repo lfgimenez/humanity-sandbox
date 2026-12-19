@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SCORE_PILLAR_META } from '../../../engine/scoring';
+import { SCORE_PILLAR_META, SCORE_WEIGHT_PROFILES, type ScoreWeightProfileId } from '../../../engine/scoring';
 import { MIN_SEEDS_FOR_RANKING } from '../../../engine/seedScores';
 import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
@@ -12,7 +12,7 @@ import { Button } from '../../primitives/Button';
 import { Card } from '../../primitives/Card';
 import { Modal, ModalHeader } from '../../primitives/Modal';
 import { formatNum } from '../../utils/format';
-import { buildRanking, rankingTotals } from './rankingModel';
+import { buildRanking, profileWeightsPercent, rankChanges, rankMap, rankingTotals } from './rankingModel';
 import { RankingTable } from './RankingTable';
 import type { RankingController } from './useRanking';
 
@@ -35,7 +35,8 @@ const DEFAULT_REFERENCES = [
 ];
 
 const CURRENT_KEY = 'current';
-const PILLAR_WEIGHTS = Object.values(SCORE_PILLAR_META).map((m) => Math.round(m.weight * 100));
+const PROFILE_IDS = Object.keys(SCORE_WEIGHT_PROFILES) as ScoreWeightProfileId[];
+const PILLAR_LABELS = Object.values(SCORE_PILLAR_META).map((m) => m.labelPt);
 
 function formatElapsed(ms: number): string {
   const sec = Math.max(0, ms) / 1000;
@@ -76,6 +77,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set([currentKey, ...DEFAULT_REFERENCES])
   );
+  const [profileId, setProfileId] = useState<ScoreWeightProfileId>('balanced');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -96,7 +98,13 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   );
 
   const start = () => {
-    void ranking.run({ scenarios: chosen, runs, years });
+    void ranking.run({
+      scenarios: chosen,
+      runs,
+      years,
+      weights: SCORE_WEIGHT_PROFILES[profileId].weights,
+      profileLabel: SCORE_WEIGHT_PROFILES[profileId].labelPt,
+    });
   };
 
   // Pedido vindo do Novo experimento: o cenário montado entra primeiro, com as referências.
@@ -120,12 +128,29 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
       scenarios: list,
       runs: runRequest.runs,
       years: Math.max(50, Math.min(1000, req.durationYears)),
+      weights: SCORE_WEIGHT_PROFILES[profileId].weights,
+      profileLabel: SCORE_WEIGHT_PROFILES[profileId].labelPt,
     });
   }, [runRequest, ranking, onRequestHandled]);
 
   const rows = useMemo(() => buildRanking(ranking.entries), [ranking.entries]);
   const totals = useMemo(() => rankingTotals(rows), [rows]);
   const running = ranking.status === 'running';
+
+  // F-06: guarda a ordem do lote anterior com outro perfil de pesos, para mostrar quem subiu e quem desceu.
+  const lastDoneRef = useRef<{ label: string; ranks: Record<string, number> } | null>(null);
+  const [previousProfile, setPreviousProfile] = useState<{ label: string; ranks: Record<string, number> } | null>(null);
+  useEffect(() => {
+    if (ranking.status !== 'done' || !ranking.lastJob) return;
+    const current = { label: ranking.lastJob.profileLabel, ranks: rankMap(rows) };
+    const before = lastDoneRef.current;
+    setPreviousProfile(before && before.label !== current.label ? before : null);
+    lastDoneRef.current = current;
+  }, [ranking.status]);
+  const changes = useMemo(
+    () => (previousProfile ? rankChanges(rows, previousProfile.ranks) : null),
+    [rows, previousProfile]
+  );
   const detail = detailKey ? (ranking.entries.find((e) => e.key === detailKey) ?? null) : null;
   const report = useMemo(
     () => (detail && detailResult ? buildMonteCarloReport(detailResult, detail.scenario) : null),
@@ -215,11 +240,23 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
           {rows.length > 0 ? (
             <>
-              <RankingTable rows={rows} onOpenDetail={setDetailKey} />
+              <RankingTable
+                rows={rows}
+                onOpenDetail={setDetailKey}
+                changes={changes}
+                previousLabel={previousProfile?.label ?? null}
+              />
               {headerJob && (
                 <p className="text-[12px] text-muted">
                   Sementes 1 a {headerJob.runs}, as mesmas para todos os cenários. A faixa vai do percentil 10 ao 90.
-                  Clique no nome de um cenário para ver as faixas ao longo do tempo.
+                  Clique no nome de um cenário para ver as faixas ao longo do tempo. Perfil de pesos:{' '}
+                  {headerJob.profileLabel}.
+                </p>
+              )}
+              {headerJob && headerJob.profileLabel !== SCORE_WEIGHT_PROFILES[profileId].labelPt && !running && (
+                <p role="status" className="text-[12px] text-warn">
+                  A tabela usa o perfil {headerJob.profileLabel}. Rode de novo para ver o perfil{' '}
+                  {SCORE_WEIGHT_PROFILES[profileId].labelPt}.
                 </p>
               )}
             </>
@@ -318,23 +355,23 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
             <div className="mt-3">
               <span className="text-[13px] font-medium text-ink">O que a nota valoriza</span>
               <div role="group" aria-label="Perfil de pesos" className="mt-1.5 flex flex-wrap gap-1.5">
-                {/* TODO(motor): perfis de peso (bem-estar, liberdade, sustentabilidade) exigem pesos configuráveis em computeScenarioScore. */}
-                <Button variant="secondary" aria-pressed="true" className="border-accent">
-                  Equilibrado
-                </Button>
-                {['Bem-estar', 'Liberdade', 'Sustentabilidade'].map((label) => (
+                {PROFILE_IDS.map((id) => (
                   <Button
-                    key={label}
+                    key={id}
                     variant="secondary"
-                    aria-pressed="false"
-                    disabled
-                    title="Disponível quando o motor aceitar outros pesos."
+                    aria-pressed={profileId === id}
+                    disabled={running}
+                    className={profileId === id ? 'border-accent' : ''}
+                    onClick={() => setProfileId(id)}
                   >
-                    {label}
+                    {SCORE_WEIGHT_PROFILES[id].labelPt}
                   </Button>
                 ))}
               </div>
-              <p className="num mt-1.5 text-[12px] text-muted">Pesos atuais: {PILLAR_WEIGHTS.join(', ')}.</p>
+              <p className="mt-1.5 text-[12px] text-muted">{SCORE_WEIGHT_PROFILES[profileId].descriptionPt}</p>
+              <p className="num mt-1 text-[12px] text-muted">
+                Pesos ({PILLAR_LABELS.join(', ')}): {profileWeightsPercent(profileId).join(', ')}.
+              </p>
             </div>
 
             <Button
