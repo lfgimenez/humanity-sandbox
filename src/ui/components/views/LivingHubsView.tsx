@@ -144,7 +144,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
     activeEventTypes.includes('economic_crisis');
 
   return (
-    <div className="flex h-full min-h-[260px] flex-col justify-between bg-slate-100/60 dark:bg-slate-950/70">
+    <div className="flex h-full min-h-[260px] flex-col justify-between bg-raised/60">
       <div className="relative min-h-0 flex-1">
         <svg
           viewBox="0 0 900 490"
@@ -338,9 +338,9 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
 
       {/* Selected District Strip */}
       {!compact && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/90 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface/90 px-3 py-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-3 tabular-nums">
-            <span className="font-bold text-slate-900 dark:text-white">{selStats.namePt}:</span>
+            <span className="font-bold text-ink">{selStats.namePt}:</span>
             <span>Pop. <strong>{selStats.pop}</strong></span>
             <span>Mediana <strong>{formatUsd(selStats.medianIncome)}</strong></span>
             <span>Felicidade <strong>{formatNum(selStats.avgHappiness, 1)}</strong></span>
@@ -348,7 +348,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[10px]">
             {selStats.segments.slice(0, 4).map((s) => (
-              <span key={s.key} className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+              <span key={s.key} className="inline-flex items-center gap-1 text-muted">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
                 {s.label}: {s.pct}%
               </span>
