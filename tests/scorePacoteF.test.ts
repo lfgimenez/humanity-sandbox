@@ -119,3 +119,27 @@ describe('Pacote F — S-04: sem bônus por nome', () => {
     expect(last.subsistenceCostAdult).toBeGreaterThan(0);
   });
 });
+
+describe('Pacote F — S-05: prosperidade que não satura', () => {
+  it('com o Ano 0 como referência, o PIB per capita pontua o crescimento, não o nível', () => {
+    const st = baselineRun(60);
+    const ref = st.metrics[0]!;
+    const last = st.metrics.at(-1)!;
+    const pros = (m: YearMetrics) =>
+      computeSnapshotScore(m, undefined, { reference: ref }).pillars.find((p) => p.key === 'prosperity')!.score;
+    // Um país rico que parou de crescer não ganha nota cheia; um que cresce mais pontua mais.
+    const atYear = (year: number, gdpPerCapita: number): YearMetrics => ({ ...last, year, gdpPerCapita, priceIndex: 1 });
+    const richStagnant = atYear(500, ref.gdpPerCapita / Math.max(0.5, ref.priceIndex) * 40);
+    const richGrowing = atYear(500, ref.gdpPerCapita / Math.max(0.5, ref.priceIndex) * 400);
+    const levelOnly = (m: YearMetrics) => computeSnapshotScore(m).pillars.find((p) => p.key === 'prosperity')!.score;
+    expect(levelOnly(richStagnant)).toBe(levelOnly(richGrowing));
+    expect(pros(richGrowing)).toBeGreaterThan(pros(richStagnant));
+  });
+
+  it('a nota do cenário usa o Ano 0 da própria série como referência', () => {
+    const st = baselineRun(60);
+    const own = computeScenarioScore(st.metrics, st.events);
+    const explicit = computeScenarioScore(st.metrics, st.events, { reference: st.metrics[0]! });
+    expect(own.overall).toBe(explicit.overall);
+  });
+});

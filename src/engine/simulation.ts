@@ -1073,14 +1073,14 @@ function quantile(sorted: number[], q: number): number {
 function aggregateBand(
   runsMetrics: YearMetrics[][],
   maxLen: number,
-  extractor: (m: YearMetrics) => number
+  extractor: (m: YearMetrics, run: YearMetrics[]) => number
 ): MonteCarloBandPoint[] {
   const points: MonteCarloBandPoint[] = [];
   for (let y = 0; y < maxLen; y++) {
     const vals: number[] = [];
     for (const run of runsMetrics) {
       const m = run[y] ?? run[run.length - 1];
-      if (m) vals.push(extractor(m));
+      if (m) vals.push(extractor(m, run));
     }
     vals.sort((a, b) => a - b);
     const mean = vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
@@ -1242,7 +1242,11 @@ export function aggregateMonteCarloRuns(
       totalFertilityRate: aggregateBand(allMetrics, maxLen, (m) => m.totalFertilityRate),
       legitimacy: aggregateBand(allMetrics, maxLen, (m) => m.legitimacy),
       environmentHealth: aggregateBand(allMetrics, maxLen, (m) => m.environmentHealth),
-      overallScore: aggregateBand(allMetrics, maxLen, (m) => computeSnapshotScore(m).overall),
+      overallScore: aggregateBand(
+        allMetrics,
+        maxLen,
+        (m, run) => computeSnapshotScore(m, undefined, { reference: run[0] }).overall
+      ),
     },
     summary: {
       overallScore: overallSummary,

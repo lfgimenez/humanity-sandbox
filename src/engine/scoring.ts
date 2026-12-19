@@ -124,13 +124,17 @@ export function computeSnapshotScore(
     0.35 * (10 - hardship);
 
   // 2. Economic Prosperity (20%) — real GDP per capita across wider multi-century range
+  // S-05: with a Year 0 reference, GDP scores by its annualised real growth since Year 0 (it does not
+  // saturate); without one (a lone snapshot), it falls back to the log level between US$ 1k and 250k.
   const realGdpPerCapita = m.gdpPerCapita / Math.max(0.5, m.priceIndex);
-  const gdpLogNorm = clamp(
-    (Math.log(Math.max(500, realGdpPerCapita)) - Math.log(1000)) /
-      (Math.log(250000) - Math.log(1000)),
-    0,
-    1
-  );
+  const gdpLogNorm = options?.reference
+    ? computeGrowthNorm(realGdpPerCapita, options.reference, m.year)
+    : clamp(
+        (Math.log(Math.max(500, realGdpPerCapita)) - Math.log(1000)) /
+          (Math.log(250000) - Math.log(1000)),
+        0,
+        1
+      );
   const employmentNorm = clamp(1 - m.unemploymentRate * 3.5 - m.informalShare * 0.35, 0, 1);
   const priceNorm = clamp(1 - Math.abs(m.priceIndex - 1.0) * 0.7, 0, 1);
   const educNorm = clamp(m.avgEducation / 5, 0, 1);
@@ -284,7 +288,23 @@ export function computePrematureDeathRate(metrics: YearMetrics[]): number {
 /** S-02: years averaged to form the "final state" of a scenario. */
 export const FINAL_WINDOW_YEARS = 20;
 
+/** S-05: annual real growth that scores zero and the span up to a full score. */
+export const GROWTH_SCORE_FLOOR = -0.005;
+export const GROWTH_SCORE_SPAN = 0.025;
+/** S-05: the growth rate is annualised over at least this many years, to damp early noise. */
+export const GROWTH_MIN_YEARS = 20;
+
+function computeGrowthNorm(realGdpPerCapita: number, reference: YearMetrics, year: number): number {
+  const realRef = reference.gdpPerCapita / Math.max(0.5, reference.priceIndex);
+  if (realRef <= 0 || realGdpPerCapita <= 0) return 0;
+  const years = Math.max(GROWTH_MIN_YEARS, year - reference.year);
+  const rate = Math.log(realGdpPerCapita / realRef) / years;
+  return clamp((rate - GROWTH_SCORE_FLOOR) / GROWTH_SCORE_SPAN, 0, 1);
+}
+
 export interface ScoreOptions {
+  /** S-05: Year 0 metrics; prosperity then scores growth since Year 0 instead of the GDP level. */
+  reference?: YearMetrics;
   /** S-01: apply the overall cap when perceived freedom is very low (off by default). */
   normativeFreedomPenalty?: boolean;
 }
@@ -317,9 +337,10 @@ export function computeScenarioScore(
   }
 
   const last = metrics[metrics.length - 1]!;
-  const finalSnap = computeSnapshotScore(last);
+  const snapOptions: ScoreOptions = { ...options, reference: options?.reference ?? metrics[0]! };
+  const finalSnap = computeSnapshotScore(last, undefined, snapOptions);
   const smoothedLastImr = computeSmoothedInfantMortalityRate(metrics, metrics.length - 1, 10);
-  const finalSnapBlended = computeSnapshotScore(last, smoothedLastImr);
+  const finalSnapBlended = computeSnapshotScore(last, smoothedLastImr, snapOptions);
   const startIdx = metrics.length > 1 ? 1 : 0;
 
   const pillarSums: Record<ScorePillarKey, number> = {
@@ -347,7 +368,7 @@ export function computeScenarioScore(
   for (let i = startIdx; i < metrics.length; i++) {
     const m = metrics[i]!;
     const smoothedImr = computeSmoothedInfantMortalityRate(metrics, i, 10);
-    const snap = computeSnapshotScore(m, smoothedImr);
+    const snap = computeSnapshotScore(m, smoothedImr, snapOptions);
     trajOverallSum += snap.overall;
     trajFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
     for (const p of snap.pillars) {

@@ -38,7 +38,10 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
       createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 30, seed: 42 }),
       30
     );
-    const snapScore = computeSnapshotScore(sim.metrics[sim.metrics.length - 1]!);
+    // S-05: a nota do ano usa o Ano 0 como referência de crescimento, como a nota do cenário.
+    const snapScore = computeSnapshotScore(sim.metrics[sim.metrics.length - 1]!, undefined, {
+      reference: sim.metrics[0]!,
+    });
     expect(snapScore.pillars).toHaveLength(6);
     expect(snapScore.overall).toBeGreaterThanOrEqual(0);
     expect(snapScore.overall).toBeLessThanOrEqual(10);

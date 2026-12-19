@@ -122,3 +122,10 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Pontos de ambiente por `id` e eficiência fixa da utopia:** não há mais regra por `id` de ambiente em `src/engine` (conferido por busca) e a eficiência fixa saiu em M-28 (D-8). Nada a remover.
 - **`computeGini` com soma zero continua devolvendo 0.** O Gini de renda alimenta legitimidade, felicidade e sucessão. Trocar o valor mudaria a dinâmica, que está fora do escopo do Pacote F. Na nota, o caso fica coberto pela suficiência: renda mediana zero zera a equidade.
 - **Alternativa:** devolver `NaN` ou 1 quando a soma é zero. Descartada pelo mesmo motivo; fica anotada em `ACHADOS.md` para um pacote de motor.
+
+### D-19. S-05: prosperidade pelo crescimento desde o Ano 0
+- **Decisão:** quando há referência do Ano 0 (`ScoreOptions.reference`), o componente de PIB do pilar de prosperidade pontua o crescimento real anualizado desde o Ano 0: −0,5% ao ano dá zero e +2% ao ano dá nota cheia. A taxa é anualizada sobre pelo menos 20 anos, para amortecer o ruído do começo. A nota do cenário usa o Ano 0 da própria série. A banda de Monte Carlo da nota anual usa o Ano 0 de cada execução.
+- **Sem referência:** um retrato solto continua na escala logarítmica de nível (US$ 1 mil a 250 mil). A interface deve passar o Ano 0 ao calcular a "Nota do ano" para as duas notas medirem a mesma coisa; isso está em `ACHADOS.md`, nas pendências de interface.
+- **Teste ajustado:** o teste "finalSnapshotScore igual à nota do retrato" de `scoringAndAdvancedReports.test.ts` passou a calcular o retrato com o Ano 0 como referência, como a nota do cenário faz. A asserção de igualdade não mudou.
+- **Medida:** na bateria pós-Pacote E, o PIB per capita nominal cresce de 9 a 164 vezes em 500 anos (0,45% a 1,0% ao ano). Na escala nova isso dá de 3,8 a 6,1 pontos, sem teto comum.
+- **Alternativa:** percentil entre cenários. Descartada porque a nota de um cenário passaria a depender dos outros cenários rodados.
