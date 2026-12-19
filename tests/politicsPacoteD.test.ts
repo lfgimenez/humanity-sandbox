@@ -12,7 +12,8 @@ import {
   RELIGIOUS_POLICY_PRESETS,
 } from '../src/engine/institutions';
 import { SeededPRNG } from '../src/engine/prng';
-import { createSimulation, runSimulation } from '../src/engine/simulation';
+import { applyDecreeToState } from '../src/engine/decrees';
+import { createSimulation, runSimulation, stepYear } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 
 const cohortData = rawData as RawHumanityData;
@@ -207,4 +208,74 @@ describe('Pacote D — M-03: formação de Estado a partir da anarquia', () => {
     }
     expect(formed / seeds.length).toBeGreaterThanOrEqual(0.8);
   }, 60_000);
+});
+
+describe('Pacote D — M-04: eleições com disputa real', () => {
+  it('o baseline alterna a orientação vencedora em pelo menos 20% das eleições, com 2 ou 3 candidatos', () => {
+    let changes = 0;
+    let pairs = 0;
+    for (const seed of [1, 2, 3]) {
+      const st = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed, durationYears: 200, regimeLocked: true }),
+        200,
+        { lightMode: true }
+      );
+      const elections = st.events.filter((e) => e.type === 'election');
+      expect(elections.length).toBeGreaterThan(40);
+      const multi = elections.filter((e) => Number(e.metadata?.candidates ?? 1) >= 2).length;
+      expect(multi / elections.length).toBeGreaterThan(0.9);
+      for (let i = 1; i < elections.length; i++) {
+        pairs++;
+        if (elections[i]!.metadata?.orientation !== elections[i - 1]!.metadata?.orientation) changes++;
+      }
+      expect(elections.some((e) => e.metadata?.incumbentLost === true)).toBe(true);
+    }
+    expect(changes / pairs).toBeGreaterThanOrEqual(0.2);
+  }, 60_000);
+
+  it('a minarquia mantém gasto de saúde abaixo de 0,15 após 500 anos', () => {
+    const st = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.minarchy_libertarian!, seed: 42, durationYears: 500, regimeLocked: true }),
+      500,
+      { lightMode: true }
+    );
+    expect(st.activeGovernment.healthSpending).toBeLessThan(0.15);
+  }, 60_000);
+
+  it('um decreto de renda básica persiste após duas eleições', () => {
+    const make = () =>
+      createSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.baseline!, seed: 42, durationYears: 40, regimeLocked: true })
+      );
+    const withDecree = make();
+    const control = make();
+    for (let y = 0; y < 10; y++) {
+      stepYear(withDecree);
+      stepYear(control);
+    }
+    applyDecreeToState(withDecree, 'universal_basic_income');
+    for (let y = 10; y < 22; y++) {
+      stepYear(withDecree);
+      stepYear(control);
+    }
+    const elections = withDecree.events.filter((e) => e.type === 'election' && e.year > 10);
+    expect(elections.length).toBeGreaterThanOrEqual(2);
+    expect(withDecree.activeGovernment.redistribution - control.activeGovernment.redistribution).toBeGreaterThan(0.12);
+  }, 30_000);
+
+  it('engajamento é herdado dos pais e o contador de populismo não reinicia na reeleição', () => {
+    const st = runSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.left_populism!, seed: 42, durationYears: 30, regimeLocked: true }),
+      30
+    );
+    const born = st.persons.filter((p) => p.birthYear > 0);
+    expect(born.length).toBeGreaterThan(5);
+    const distinct = new Set(born.map((p) => p.engagement.toFixed(3)));
+    expect(distinct.size).toBeGreaterThan(3);
+    expect(st.populistYearsInPower ?? 0).toBeGreaterThan(8);
+  }, 30_000);
 });

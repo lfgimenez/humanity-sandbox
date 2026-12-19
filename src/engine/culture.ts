@@ -477,11 +477,22 @@ export function runCultureAndBeliefsStep(
     }
   }
 
+  const engagementRate = SIMULATION_CONFIG.politics.engagementAdjustRate;
+  const openness = clamp(gov.civilLiberty * (0.5 + 0.5 * gov.politicalParticipation), 0, 1);
   for (const p of living) {
     const nv = nextValuesMap.get(p.id);
     const nr = nextReligiosityMap.get(p.id);
     if (nv) p.values = nv;
     if (nr !== undefined) p.religiosity = nr;
+    // M-04: engagement follows schooling, political openness and stress
+    if (year - p.birthYear >= 16) {
+      const target = clamp(
+        0.12 + 0.09 * p.education + 0.3 * openness - 0.003 * Math.max(0, p.stress - 40),
+        0.02,
+        0.95
+      );
+      p.engagement = clamp(p.engagement + (target - p.engagement) * engagementRate, 0.02, 0.98);
+    }
   }
 }
 

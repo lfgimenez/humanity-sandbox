@@ -194,6 +194,20 @@ function inferExtinctionCausePt(
   return `Esgotamento demográfico da coorte remanescente no Ano ${endYear}`;
 }
 
+/**
+ * M-04: incumbent performance since the last election, in [-1, 1].
+ * Annual GDP per capita growth and the change in mean happiness.
+ */
+export function computeRetrospectiveVote(metrics: YearMetrics[], lastElectionYear: number): number {
+  const now = metrics[metrics.length - 1];
+  const then = metrics.find((m) => m.year === lastElectionYear) ?? metrics[0];
+  if (!now || !then || now.year <= then.year || then.gdpPerCapita <= 0 || now.gdpPerCapita <= 0) return 0;
+  const years = now.year - then.year;
+  const growth = Math.pow(now.gdpPerCapita / then.gdpPerCapita, 1 / years) - 1;
+  const happinessChange = (now.avgHappiness - then.avgHappiness) / 10;
+  return Math.max(-1, Math.min(1, growth * 20 + happinessChange));
+}
+
 /** M-01: the scenario's starting regime is treated as consolidated (no new-regime fragility). */
 const INITIAL_REGIME_SINCE_YEAR = -100;
 
@@ -370,6 +384,8 @@ export function createSimulation(
     appliedPolicyPatches: [],
     lowLegitimacyYears: 0,
     regimeSinceYear: INITIAL_REGIME_SINCE_YEAR,
+    policyBaseline: cloneGovernment(gov),
+    populistYearsInPower: 0,
     lastElectionYear: 0,
     nextPersonId: loaded.nextPersonId,
     nextHouseholdId: loaded.nextHouseholdId,
@@ -705,9 +721,13 @@ export function stepYear(
     opinionLeaders,
     state.activeRuler,
     state.activeGovernment,
-    state.activeEconomy
+    state.activeEconomy,
+    state.populistYearsInPower ?? 0
   );
   state.activeRuler = rulerUpdate.ruler;
+  const rulerIsPopulist =
+    state.activeRuler?.style === 'populist_left' || state.activeRuler?.style === 'populist_right';
+  state.populistYearsInPower = rulerIsPopulist ? (state.populistYearsInPower ?? 0) + 1 : 0;
   if (rulerUpdate.event) yearLogs.push(rulerUpdate.event);
 
   const electionResult = runPeriodicElection(
@@ -720,7 +740,11 @@ export function stepYear(
     state.lastElectionYear,
     currentIncomeGini,
     state.activeRuler,
-    prngPolitics.fork('eleicao')
+    prngPolitics.fork('eleicao'),
+    {
+      baseline: state.policyBaseline,
+      retrospective: computeRetrospectiveVote(state.metrics, state.lastElectionYear),
+    }
   );
   if (electionResult.happened) {
     state.lastElectionYear = nextYear;
@@ -764,6 +788,7 @@ export function stepYear(
   state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
   if (stabilityResult.changed && !state.scenario.regimeLocked) {
     state.regimeSinceYear = nextYear;
+    state.policyBaseline = cloneGovernment(stabilityResult.newGovernment);
     state.activeGovernment = stabilityResult.newGovernment;
     state.activeEconomy = stabilityResult.newEconomy;
     state.activeReligionPolicy = stabilityResult.newReligiousPolicy;
@@ -959,6 +984,7 @@ export function forkSimulationAtYear(
   }
   if (scenarioOverrides.government) {
     baseState.regimeSinceYear = clampedForkYear;
+    baseState.policyBaseline = cloneGovernment(scenarioOverrides.government);
   }
   if (scenarioOverrides.government || scenarioOverrides.economy) {
     beginRegimeTransition(baseState.city, 10);

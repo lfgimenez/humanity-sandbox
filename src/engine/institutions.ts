@@ -918,7 +918,8 @@ export function maintainActiveRuler(
   leaders: OpinionLeaderSummary[],
   currentRuler: ActiveRuler | null,
   gov: GovernmentModule,
-  econ: EconomicSystemModule
+  econ: EconomicSystemModule,
+  populistYearsInPower?: number
 ): {
   ruler: ActiveRuler | null;
   event?: SimulationEvent;
@@ -992,7 +993,9 @@ export function maintainActiveRuler(
   let polarizationBoost = 0;
 
   if (active.style === 'populist_left' || active.style === 'populist_right') {
-    legitimacyBonus = active.termYears <= 4 ? 0.04 : active.termYears >= 7 ? -0.025 : 0;
+    // M-04: the honeymoon uses years of populism in power, which reelection does not reset.
+    const yearsInPower = populistYearsInPower ?? active.termYears;
+    legitimacyBonus = yearsInPower <= 4 ? 0.04 : yearsInPower >= 7 ? -0.025 : 0;
     gov.stateCapacity = Number(clamp(gov.stateCapacity - 0.005, 0.35, 1).toFixed(3));
     gov.corruption = Number(clamp(gov.corruption + 0.004, 0, 0.72).toFixed(3));
     gov.civilLiberty = Number(clamp(gov.civilLiberty - 0.004, 0.2, 1).toFixed(3));
@@ -1004,10 +1007,70 @@ export function maintainActiveRuler(
   return { ruler: active, event, legitimacyBonus, polarizationBoost };
 }
 
+export interface ElectionOptions {
+  /** M-04: policy baseline (preset plus decrees). Elections move policy inside a band around it. */
+  baseline?: GovernmentModule;
+  /** M-04: incumbent performance in the term, in [-1, 1] (income growth and happiness change). */
+  retrospective?: number;
+}
+
+export type ElectionOrientation = 'esquerda' | 'centro' | 'direita';
+
+interface ElectionCandidate {
+  person: Person;
+  incumbent: boolean;
+}
+
+function platformDistance(a: ValuesAxes, b: ValuesAxes): number {
+  return (
+    Math.abs(a.collectivism - b.collectivism) * 0.45 +
+    Math.abs(a.tradition - b.tradition) * 0.3 +
+    Math.abs(a.authority - b.authority) * 0.25
+  );
+}
+
+export function classifyPlatformOrientation(v: ValuesAxes): ElectionOrientation {
+  if (v.collectivism > 0.06) return 'esquerda';
+  if (v.collectivism < -0.06) return 'direita';
+  return 'centro';
+}
+
 /**
- * Periodic elections every 4 years in participatory regimes.
- * Adult citizens vote based on their 5 value axes, shifting taxes, redistribution, spending & laicity,
- * aligning government along Left <-> Right and selecting an active ruler/mandate.
+ * M-04: two or three candidates come from the opinion leaders (the incumbent runs if alive),
+ * each with a platform taken from their own values. Platforms must differ.
+ */
+function pickElectionCandidates(
+  year: number,
+  livingPersons: Person[],
+  leaders: OpinionLeaderSummary[],
+  currentRuler: ActiveRuler | null
+): ElectionCandidate[] {
+  const byId = new Map(livingPersons.map((p) => [p.id, p]));
+  const isAdult = (p: Person) => year - p.birthYear >= 18;
+  const out: ElectionCandidate[] = [];
+  const incumbent = currentRuler ? byId.get(currentRuler.personId) : undefined;
+  if (incumbent && isAdult(incumbent)) out.push({ person: incumbent, incumbent: true });
+  const pool = leaders
+    .map((l) => byId.get(l.personId))
+    .filter((p): p is Person => Boolean(p) && isAdult(p!) && p!.id !== incumbent?.id);
+  for (const p of pool) {
+    if (out.length >= 3) break;
+    if (out.every((c) => platformDistance(c.person.values, p.values) >= 0.12)) {
+      out.push({ person: p, incumbent: false });
+    }
+  }
+  for (const p of pool) {
+    if (out.length >= 2) break;
+    if (!out.some((c) => c.person.id === p.id)) out.push({ person: p, incumbent: false });
+  }
+  return out;
+}
+
+/**
+ * Periodic elections every 4 years in participatory regimes (M-04).
+ * Adults vote by value proximity to each candidate's platform, plus a retrospective vote on the
+ * incumbent. Policy moves toward the winning platform inside a band around the policy baseline
+ * (preset plus decrees), so elections no longer undo decrees nor pull every regime to one value.
  */
 export function runPeriodicElection(
   year: number,
@@ -1019,8 +1082,15 @@ export function runPeriodicElection(
   lastElectionYear: number,
   incomeGini: number,
   currentRuler: ActiveRuler | null,
-  prng: SeededPRNG
-): { happened: boolean; event?: SimulationEvent; electedRuler?: ActiveRuler | null } {
+  prng: SeededPRNG,
+  options: ElectionOptions = {}
+): {
+  happened: boolean;
+  event?: SimulationEvent;
+  electedRuler?: ActiveRuler | null;
+  orientation?: ElectionOrientation;
+  incumbentLost?: boolean;
+} {
   const pCfg = SIMULATION_CONFIG.politics;
   if (year < pCfg.electionIntervalYears) return { happened: false };
   if (gov.politicalParticipation < pCfg.minParticipationForElection) return { happened: false };
@@ -1029,110 +1099,127 @@ export function runPeriodicElection(
   const voters = livingPersons.filter((p) => year - p.birthYear >= 18);
   if (voters.length === 0) return { happened: false };
 
-  let totalWeight = 0;
-  let wCollectivism = 0;
-  let wTradition = 0;
-  let wAuthority = 0;
-  let wHappiness = 0;
+  const candidates = pickElectionCandidates(year, livingPersons, leaders, currentRuler);
+  if (candidates.length === 0) return { happened: false };
 
+  const retro = clamp(options.retrospective ?? 0, -1, 1);
+  const tallies = candidates.map(() => 0);
+  let totalWeight = 0;
+  let wHappiness = 0;
   for (const v of voters) {
     const turnoutProb = 0.4 + 0.55 * v.engagement;
     if (!prng.chance(turnoutProb)) continue;
     const weight = 0.6 + v.engagement;
+    let best = 0;
+    let bestU = -Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i]!;
+      let u = -platformDistance(v.values, c.person.values) + prng.normalApprox(0, pCfg.electionVoteNoise);
+      if (c.incumbent) u += pCfg.electionRetrospectiveWeight * retro;
+      if (u > bestU) {
+        bestU = u;
+        best = i;
+      }
+    }
+    tallies[best] = tallies[best]! + weight;
     totalWeight += weight;
-    wCollectivism += v.values.collectivism * weight;
-    wTradition += v.values.tradition * weight;
-    wAuthority += v.values.authority * weight;
     wHappiness += (v.happiness / 100) * weight;
   }
-
   if (totalWeight <= 0) return { happened: false };
 
-  const meanColl = wCollectivism / totalWeight;
-  const meanTrad = wTradition / totalWeight;
-  const meanAuth = wAuthority / totalWeight;
+  let winnerIdx = 0;
+  for (let i = 1; i < candidates.length; i++) {
+    if (tallies[i]! > tallies[winnerIdx]!) winnerIdx = i;
+  }
+  const winner = candidates[winnerIdx]!;
+  const platform = winner.person.values;
   const meanHap = wHappiness / totalWeight;
   const step = pCfg.electionPolicyStep;
+  const band = pCfg.electionPolicyBand;
+  const baseline = options.baseline ?? GOVERNMENT_PRESETS[gov.id];
 
-  // Target redistribution, tax & public spending respond to voters while staying anchored to constitutional regime bounds
-  const basePreset = GOVERNMENT_PRESETS[gov.id];
-  const voterRedist = clamp(0.45 + meanColl * 0.4 + (meanHap < 0.55 ? 0.1 : 0), 0.1, 0.9);
-  const voterTax = clamp(0.22 + voterRedist * 0.35, 0.1, 0.65);
-  const voterHealthEduc = clamp(0.5 + meanColl * 0.25 - meanTrad * 0.1, 0.2, 0.9);
-  const targetRedist = clamp(
-    voterRedist * 0.35 + basePreset.redistribution * 0.65,
-    Math.max(0.05, basePreset.redistribution - 0.12),
-    Math.min(0.9, basePreset.redistribution + 0.12)
-  );
-  const targetTax = clamp(
-    voterTax * 0.35 + basePreset.taxRate * 0.65,
-    Math.max(0.08, basePreset.taxRate - 0.1),
-    Math.min(0.65, basePreset.taxRate + 0.1)
-  );
-  const targetHealth = clamp(
-    voterHealthEduc * 0.4 + basePreset.healthSpending * 0.6,
-    0.2,
-    0.95
-  );
-  const targetEduc = clamp(
-    voterHealthEduc * 0.4 + basePreset.educationSpending * 0.6,
-    0.2,
-    0.95
-  );
-  const targetLiberty = clamp(0.8 - Math.max(0, meanAuth) * 0.35, 0.35, 0.95);
+  // Platform pulls each policy toward one side of the baseline band.
+  const redistPull = clamp(platform.collectivism * 1.4 + (meanHap < 0.55 ? 0.15 : 0), -1, 1);
+  const servicesPull = clamp(platform.collectivism * 1.1 - platform.tradition * 0.3, -1, 1);
+  const libertyPull = clamp(-platform.authority * 1.3, -1, 1);
+  const towards = (current: number, base: number, pull: number, width: number, min: number, max: number) => {
+    const target = clamp(base + width * pull, Math.max(min, base - width), Math.min(max, base + width));
+    return Number((current + clamp(target - current, -step, step)).toFixed(3));
+  };
 
-  if (gov.id !== 'utopian_communism') {
-    gov.redistribution = Number((gov.redistribution + clamp(targetRedist - gov.redistribution, -step, step)).toFixed(3));
-    gov.taxRate = Number((gov.taxRate + clamp(targetTax - gov.taxRate, -step, step)).toFixed(3));
+  if (gov.taxRate > 0 || baseline.taxRate > 0) {
+    gov.redistribution = towards(gov.redistribution, baseline.redistribution, redistPull, band * 1.2, 0, 0.9);
+    gov.taxRate = towards(gov.taxRate, baseline.taxRate, redistPull, band, 0, 0.65);
   }
-  gov.healthSpending = Number((gov.healthSpending + clamp(targetHealth - gov.healthSpending, -step, step)).toFixed(3));
-  gov.educationSpending = Number((gov.educationSpending + clamp(targetEduc - gov.educationSpending, -step, step)).toFixed(3));
-  gov.civilLiberty = Number((gov.civilLiberty + clamp(targetLiberty - gov.civilLiberty, -step * 0.6, step * 0.6)).toFixed(3));
+  gov.healthSpending = towards(gov.healthSpending, baseline.healthSpending, servicesPull, band * 0.8, 0, 0.95);
+  gov.educationSpending = towards(gov.educationSpending, baseline.educationSpending, servicesPull, band * 0.8, 0, 0.95);
+  gov.civilLiberty = towards(gov.civilLiberty, baseline.civilLiberty, libertyPull, band, 0.2, 0.98);
 
   if (relPolicy.id === 'secular' || relPolicy.id === 'moderate_official') {
-    const targetLaicity = clamp(0.7 - meanTrad * 0.35, 0.2, 0.95);
+    const targetLaicity = clamp(0.7 - platform.tradition * 0.35, 0.2, 0.95);
     relPolicy.laicity = Number((relPolicy.laicity + clamp(targetLaicity - relPolicy.laicity, -step, step)).toFixed(3));
   }
 
+  const orientation = classifyPlatformOrientation(platform);
   let mandateLabel = 'plataforma liberal-reformista (Centro)';
   let electedStyle: RulerStyle = gov.id === 'minarchy' ? 'libertarian' : 'reformist';
-  if (gov.id === 'left_populism' || (meanColl > 0.16 && (incomeGini > 0.44 || meanHap < 0.54))) {
+  if (gov.id === 'left_populism' || (platform.collectivism > 0.16 && (incomeGini > 0.44 || meanHap < 0.54))) {
     mandateLabel = 'plataforma populista de esquerda (Esquerda)';
     electedStyle = 'populist_left';
-  } else if (gov.id === 'right_populism' || (meanTrad > 0.22 && (meanAuth > 0.14 || meanHap < 0.54))) {
+  } else if (gov.id === 'right_populism' || (platform.tradition > 0.22 && (platform.authority > 0.14 || meanHap < 0.54))) {
     mandateLabel = 'plataforma nacional-populista (Direita)';
     electedStyle = 'populist_right';
-  } else if (meanColl > 0.18) {
+  } else if (orientation === 'esquerda') {
     mandateLabel = 'plataforma social-distributiva (Centro-esquerda / Esquerda)';
     electedStyle = 'reformist';
-  } else if (meanColl < -0.15 && meanTrad > 0.12) {
+  } else if (orientation === 'direita' && platform.tradition > 0.12) {
     mandateLabel = 'plataforma conservadora de mercado (Direita)';
     electedStyle = 'reformist';
-  } else if (meanColl < -0.15) {
+  } else if (orientation === 'direita') {
     mandateLabel = 'plataforma liberal de mercado (Centro-direita / Direita)';
     electedStyle = 'libertarian';
   }
 
   let electedRuler: ActiveRuler | null = currentRuler;
-  const candidate = pickBestRulerCandidate(year, livingPersons, leaders, gov);
-  if (!isMonarchyRegime(gov.id) && !isStatelessRegime(gov.id) && candidate) {
-    electedRuler = buildActiveRulerFromPerson(year, candidate, gov, econ, electedStyle);
+  if (!isMonarchyRegime(gov.id) && !isStatelessRegime(gov.id)) {
+    if (winner.incumbent && currentRuler && currentRuler.personId === winner.person.id) {
+      electedRuler = { ...currentRuler, style: electedStyle, styleLabelPt: RULER_STYLE_LABELS[electedStyle] };
+    } else {
+      electedRuler = buildActiveRulerFromPerson(year, winner.person, gov, econ, electedStyle);
+    }
   }
 
-  const leadName = electedRuler?.name ?? leaders[0]?.name ?? 'Coalizão Cívica';
-  const coalitionSuffix = isMonarchyRegime(gov.id) && leaders[0] ? ` (parlamento liderado por ${leaders[0].name})` : '';
+  const incumbentLost = candidates.some((c) => c.incumbent) && !winner.incumbent;
+  const share = Math.round((tallies[winnerIdx]! / totalWeight) * 100);
+  const rivals = candidates
+    .filter((_, i) => i !== winnerIdx)
+    .map((c) => c.person.name)
+    .join(' e ');
+  const coalitionSuffix =
+    isMonarchyRegime(gov.id) ? ' (parlamento)' : '';
+  const outcomePt = winner.incumbent
+    ? 'reeleição'
+    : incumbentLost
+      ? 'derrota do governo'
+      : 'nova liderança';
 
   return {
     happened: true,
     electedRuler,
+    orientation,
+    incumbentLost,
     event: {
       year,
       type: 'election',
-      personId: leaders[0]?.personId ?? electedRuler?.personId,
-      descriptionPt: `Eleições gerais (Ano ${year}): coalizão liderada por ${leadName}${coalitionSuffix} venceu com ${mandateLabel}.`,
+      personId: winner.person.id,
+      descriptionPt: `Eleições gerais (Ano ${year}): coalizão liderada por ${winner.person.name}${coalitionSuffix} venceu com ${mandateLabel}, ${share}% dos votos${rivals ? ` contra ${rivals}` : ''} (${outcomePt}).`,
       metadata: {
-        leaderId: leaders[0]?.personId ?? 0,
+        leaderId: winner.person.id,
         mandate: mandateLabel,
+        orientation,
+        voteShare: share,
+        candidates: candidates.length,
+        incumbentLost,
       },
     },
   };

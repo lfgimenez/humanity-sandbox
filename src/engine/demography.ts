@@ -1172,7 +1172,13 @@ export function runReproductionStep(
         lastBirthYear: null,
         ancestorFounderIds: [...founderSet],
         values: childValues,
-        engagement: 0.2,
+        // M-04: engagement inherited from the parents, with noise
+        engagement: clamp(
+          (woman.engagement + (father?.engagement ?? woman.engagement)) / 2 +
+            prng.fork('engajamento', newbornId).normalApprox(0, 0.1),
+          0.02,
+          0.98
+        ),
         conscientiousness: clamp(
           (woman.conscientiousness + (father?.conscientiousness ?? 0.5)) / 2 + prng.range(-0.1, 0.1),
           0.05,

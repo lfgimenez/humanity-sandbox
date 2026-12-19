@@ -840,6 +840,10 @@ export interface SimulationState {
   lowLegitimacyYears: number;
   /** M-01: year the current regime took power (optional for older saved states). */
   regimeSinceYear?: number;
+  /** M-04: policy baseline (regime preset plus decrees) that elections move around. */
+  policyBaseline?: GovernmentModule;
+  /** M-04: consecutive years with a populist ruler; reelection does not reset it. */
+  populistYearsInPower?: number;
   lastElectionYear: number;
   nextPersonId: number;
   nextHouseholdId: number;

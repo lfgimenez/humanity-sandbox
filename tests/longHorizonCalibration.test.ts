@@ -749,7 +749,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     // 1000-year regression check for Eco-Democracy and Right Populism
     const eco1000 = runSimulation(
       cohortData,
-      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, seed: 42, durationYears: 1000 }),
+      createScenario({ ...SCENARIO_PRESETS.eco_democracy_arid!, seed: 42, durationYears: 1000, regimeLocked: true }),
       1000,
       { lightMode: true }
     );

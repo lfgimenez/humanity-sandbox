@@ -229,6 +229,12 @@ export const SIMULATION_CONFIG = {
     electionIntervalYears: 4,
     minParticipationForElection: 0.6,
     electionPolicyStep: 0.05,
+    /** M-04: half-width of the band around the policy baseline that elections can move. */
+    electionPolicyBand: 0.1,
+    electionVoteNoise: 0.12,
+    electionRetrospectiveWeight: 0.25,
+    /** M-04: annual engagement update (schooling, liberty, stress). */
+    engagementAdjustRate: 0.05,
   },
 
   migration: {

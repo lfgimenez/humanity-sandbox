@@ -2,6 +2,7 @@ import { getCityEnvironment } from './environments';
 import type {
   DecreeDefinition,
   DecreeId,
+  GovernmentModule,
   PolicyPatch,
   SimulationEvent,
   SimulationState,
@@ -54,9 +55,32 @@ export const DECREE_CATALOG: Record<DecreeId, DecreeDefinition> = {
   },
 };
 
+/**
+ * M-04: a decree or reform changes the policy baseline by the same amount it changes the active
+ * government, so later elections move policy around the decreed level instead of undoing it.
+ */
+function carryPolicyChangeToBaseline(
+  state: SimulationState,
+  before: GovernmentModule
+): void {
+  const baseline = state.policyBaseline;
+  if (!baseline) return;
+  const after = state.activeGovernment as unknown as Record<string, unknown>;
+  const prev = before as unknown as Record<string, unknown>;
+  const base = baseline as unknown as Record<string, unknown>;
+  for (const key of Object.keys(after)) {
+    const a = after[key];
+    const b = prev[key];
+    if (typeof a === 'number' && typeof b === 'number' && typeof base[key] === 'number' && a !== b) {
+      base[key] = Number(((base[key] as number) + (a - b)).toFixed(4));
+    }
+  }
+}
+
 export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): SimulationEvent {
   const def = DECREE_CATALOG[decreeId];
   const gov = state.activeGovernment;
+  const govBefore = { ...gov };
   const econ = state.activeEconomy;
   const rel = state.activeReligionPolicy;
 
@@ -120,6 +144,7 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
     }
   }
 
+  carryPolicyChangeToBaseline(state, govBefore);
   state.appliedDecrees.push({ year: state.year, decreeId });
   const event: SimulationEvent = {
     year: state.year,
@@ -133,7 +158,9 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
 
 export function applyPolicyPatchToState(state: SimulationState, patch: PolicyPatch): SimulationEvent {
   if (patch.government) {
+    const govBefore = { ...state.activeGovernment };
     Object.assign(state.activeGovernment, patch.government);
+    carryPolicyChangeToBaseline(state, govBefore);
   }
   if (patch.economy) {
     Object.assign(state.activeEconomy, patch.economy);
