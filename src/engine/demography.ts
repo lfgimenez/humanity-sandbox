@@ -1067,16 +1067,22 @@ export function runReproductionStep(
       const avgParentReligiosity = father
         ? (woman.religiosity + father.religiosity) / 2
         : woman.religiosity;
-      const inheritProb =
-        avgParentReligiosity < 0.2
-          ? 0.65
-          : avgParentReligiosity < 0.35
-            ? 0.78
-            : fCfg.parentReligionInheritanceProb;
+      // M-19: inheritance follows the parents' religiosity and schooling and the regime's
+      // religious influence; there is no fixed minimum loss per generation.
+      const avgParentEducation = father ? (woman.education + father.education) / 2 : woman.education;
+      const inheritProb = clamp(
+        0.72 + 0.45 * avgParentReligiosity - 0.025 * avgParentEducation + 0.2 * gov.religiousInfluence,
+        0.3,
+        0.98
+      );
 
       let religion: Religion = 'sem religião';
       if (prng.chance(inheritProb)) {
-        religion = father && prng.chance(0.45) ? father.religion : woman.religion;
+        // M-19: a clandestine faith is passed on at home.
+        religion =
+          father && prng.chance(0.45)
+            ? (father.privateReligion ?? father.religion)
+            : (woman.privateReligion ?? woman.religion);
       }
 
       const cCfg = SIMULATION_CONFIG.culture;

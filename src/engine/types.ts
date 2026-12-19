@@ -79,6 +79,8 @@ export interface Person {
   householdId: number;
   ethnicity: string;
   religion: Religion;
+  /** M-19: faith kept in private while the public affiliation is the one the state demands. */
+  privateReligion?: Religion | null;
   /** 0 to 1 */
   religiosity: number;
   /** 0 to 5 */

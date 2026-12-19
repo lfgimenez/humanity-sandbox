@@ -3,8 +3,17 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
-import { cloneEconomy, cloneGovernment, ECONOMY_PRESETS, GOVERNMENT_PRESETS } from '../src/engine/institutions';
-import { runSimulation } from '../src/engine/simulation';
+import {
+  alignReligionForGovernment,
+  cloneEconomy,
+  cloneGovernment,
+  ECONOMY_PRESETS,
+  GOVERNMENT_PRESETS,
+  RELIGIOUS_POLICY_PRESETS,
+} from '../src/engine/institutions';
+import { religiousWageDiscrimination } from '../src/engine/economy';
+import { religiousPersecutionPressure } from '../src/engine/events';
+import { createSimulation, runSimulation } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 import { BATTERY_SCENARIOS } from '../scripts/battery-scenarios';
 import type { EconomicSystemModule, GovernmentModule } from '../src/engine/types';
@@ -118,4 +127,63 @@ describe('Pacote E — M-18: ambiente como estoque que pode colapsar', () => {
     expect(env(50) - env(10)).toBeGreaterThan(4);
     expect(env(50)).toBeGreaterThan(env(0) + 8);
   }, 60_000);
+});
+
+describe('Pacote E — M-19: religião com perseguição real e sem pisos', () => {
+  it('o ateísmo de Estado não preserva um piso de 7% de fiéis, e a fé clandestina aparece', () => {
+    let clandestine = 0;
+    for (const seed of [1, 2, 42]) {
+      const st = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.central_planning_socialism!, seed, durationYears: 200, regimeLocked: true }),
+        200,
+        { lightMode: true }
+      );
+      const last = st.metrics[st.metrics.length - 1]!;
+      const believers = last.population - last.religionCounts['sem religião'];
+      const floors = st.metrics.filter(
+        (m) => m.population >= 30 && m.population - m.religionCounts['sem religião'] === Math.ceil(0.07 * m.population)
+      ).length;
+      expect(floors / st.metrics.length).toBeLessThan(0.2);
+      expect(believers).not.toBe(Math.ceil(0.07 * last.population));
+      const early = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.central_planning_socialism!, seed, durationYears: 40, regimeLocked: true }),
+        40,
+        { lightMode: true }
+      );
+      clandestine += early.persons.filter((p) => p.privateReligion && p.privateReligion !== p.religion).length;
+    }
+    expect(clandestine).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('minorias sob Estado confessional intolerante ganham menos e elevam o risco de conflito', () => {
+    const theo = RELIGIOUS_POLICY_PRESETS.theocratic_christian;
+    const sim = createSimulation(cohortData, createScenario({ ...SCENARIO_PRESETS.theocracy!, seed: 42 }));
+    const living = sim.persons.filter((p) => p.alive);
+    const minority = living.find((p) => p.religion !== 'cristianismo')!;
+    const majority = living.find((p) => p.religion === 'cristianismo')!;
+    expect(religiousWageDiscrimination(minority, theo)).toBeGreaterThan(0.05);
+    expect(religiousWageDiscrimination(majority, theo)).toBe(0);
+    expect(religiousWageDiscrimination(minority, RELIGIOUS_POLICY_PRESETS.secular)).toBe(0);
+    expect(religiousPersecutionPressure(living, theo)).toBeGreaterThan(0.02);
+    expect(religiousPersecutionPressure(living, RELIGIOUS_POLICY_PRESETS.secular)).toBe(0);
+  });
+
+  it('teocracia que sucede o ateísmo de Estado instala religião de fé, não "sem religião"', () => {
+    const sim = createSimulation(cohortData, createScenario({ ...SCENARIO_PRESETS.theocracy!, seed: 42 }));
+    const rel = alignReligionForGovernment(
+      GOVERNMENT_PRESETS.theocracy,
+      RELIGIOUS_POLICY_PRESETS.state_atheism,
+      sim.persons.filter((p) => p.alive)
+    );
+    expect(rel.officialReligion).not.toBeNull();
+    expect(rel.officialReligion).not.toBe('sem religião');
+    const freed = alignReligionForGovernment(
+      GOVERNMENT_PRESETS.liberal_democracy,
+      RELIGIOUS_POLICY_PRESETS.state_atheism,
+      []
+    );
+    expect(freed.stateAtheism ?? false).toBe(false);
+  });
 });

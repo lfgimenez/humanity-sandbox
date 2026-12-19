@@ -9,6 +9,7 @@ import type {
   LegitimacyBreakdown,
   OpinionLeaderSummary,
   Person,
+  Religion,
   PoliticalAlignment,
   PoliticalSpectrumSummary,
   ReligiousPolicyModule,
@@ -610,7 +611,7 @@ export function computePerceivedFreedom(
   let religiousPenalty = 0;
   if (relPolicy.officialReligion && person.religion !== relPolicy.officialReligion) {
     religiousPenalty = (1 - relPolicy.tolerance) * (0.2 + 0.5 * person.religiosity);
-  } else if (relPolicy.id === 'state_atheism' && person.religion !== 'sem religião') {
+  } else if (relPolicy.stateAtheism && person.religion !== 'sem religião') {
     religiousPenalty = (1 - relPolicy.tolerance) * 0.6 * person.religiosity;
   }
 
@@ -1789,36 +1790,7 @@ export function evaluatePoliticalStability(
 
   const newEcon = alignEconomyForGovernment(newGov.id, currentEcon);
 
-  let newRel = currentRelPolicy;
-  if (newGov.id === 'theocracy' && !currentRelPolicy.officialReligion) {
-    const counts = new Map<string, number>();
-    for (const p of livingPersons) {
-      if (p.religion !== 'sem religião') {
-        counts.set(p.religion, (counts.get(p.religion) ?? 0) + 1);
-      }
-    }
-    let dominant = 'cristianismo';
-    let best = -1;
-    for (const [rel, c] of counts.entries()) {
-      if (c > best) {
-        best = c;
-        dominant = rel;
-      }
-    }
-    if (dominant === 'islamismo') {
-      newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.theocratic_islamic);
-    } else if (dominant === 'hinduísmo') {
-      newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.theocratic_hindu);
-    } else {
-      newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.theocratic_christian);
-    }
-  } else if (newGov.id === 'anarchy') {
-    if (currentRelPolicy.id !== 'secular' || currentRelPolicy.officialReligion !== null) {
-      newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);
-    }
-  } else if ((newGov.id === 'liberal_democracy' || newGov.id === 'eco_democracy') && currentRelPolicy.tolerance < 0.4) {
-    newRel = cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);
-  }
+  const newRel = alignReligionForGovernment(newGov, currentRelPolicy, livingPersons);
 
   const newRuler = initializeActiveRuler(year, livingPersons, leaders, newGov, newEcon);
   const leaderSuffix = leaders[0] ? ` sob liderança de ${leaders[0].name}` : '';
@@ -1852,6 +1824,50 @@ export function evaluatePoliticalStability(
     newRuler,
     event,
   };
+}
+
+/**
+ * M-19: religious policy that a new regime brings, by the regime's parameters.
+ * - High religious influence (>= 0.8) installs a confessional state of the dominant faith, unless
+ *   one is already in place (state atheism is not a faith: 'sem religião' does not count).
+ * - A stateless order dissolves any official religion.
+ * - A free regime (civil liberty >= 0.75) ends persecution and state atheism.
+ */
+export function alignReligionForGovernment(
+  newGov: GovernmentModule,
+  currentRel: ReligiousPolicyModule,
+  livingPersons: Person[]
+): ReligiousPolicyModule {
+  const hasFaithOfficial =
+    currentRel.officialReligion !== null && currentRel.officialReligion !== 'sem religião';
+  if (newGov.religiousInfluence >= 0.8 && !hasFaithOfficial) {
+    const counts = new Map<Religion, number>();
+    for (const p of livingPersons) {
+      if (p.religion !== 'sem religião') counts.set(p.religion, (counts.get(p.religion) ?? 0) + 1);
+    }
+    let dominant: Religion = 'cristianismo';
+    let best = -1;
+    for (const [rel, c] of counts.entries()) {
+      if (c > best) {
+        best = c;
+        dominant = rel;
+      }
+    }
+    const confessional = Object.values(RELIGIOUS_POLICY_PRESETS).find(
+      (r) => r.officialReligion === dominant && r.tolerance < 0.4
+    );
+    return cloneReligiousPolicy(confessional ?? RELIGIOUS_POLICY_PRESETS.theocratic_christian);
+  }
+  if (newGov.stateless) {
+    if (currentRel.officialReligion !== null || currentRel.laicity < 0.8) {
+      return cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);
+    }
+    return currentRel;
+  }
+  if (newGov.civilLiberty >= 0.75 && (currentRel.tolerance < 0.4 || currentRel.stateAtheism)) {
+    return cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular);
+  }
+  return currentRel;
 }
 
 export { isAutocraticLineageRegime, isMonarchyRegime };

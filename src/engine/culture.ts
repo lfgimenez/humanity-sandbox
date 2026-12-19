@@ -22,6 +22,33 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+/**
+ * M-19: conversion destination drawn in proportion to the tie strength of each other faith the
+ * person is exposed to; with no exposure, the dominant faith.
+ */
+function pickExposedReligion(
+  p: Person,
+  byId: Map<number, Person>,
+  fallback: Religion,
+  stream: SeededPRNG
+): Religion {
+  const exposure = new Map<Religion, number>();
+  let total = 0;
+  for (const t of p.ties) {
+    const other = byId.get(t.targetId);
+    if (!other || other.religion === p.religion) continue;
+    exposure.set(other.religion, (exposure.get(other.religion) ?? 0) + t.strength);
+    total += t.strength;
+  }
+  if (total <= 0) return fallback;
+  let r = stream.next() * total;
+  for (const [religion, w] of exposure) {
+    r -= w;
+    if (r <= 0) return religion;
+  }
+  return fallback;
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -359,19 +386,14 @@ export function runCultureAndBeliefsStep(
     const partner = p.partnerId !== null ? byId.get(p.partnerId) ?? null : null;
     const secularShare = religionCounts['sem religião'] / Math.max(1, living.length);
     const totalBelievers = living.length - religionCounts['sem religião'];
-    const minBelieverFloor =
-      relPolicy.stateAtheism ? Math.max(4, Math.ceil(living.length * 0.07)) : 0;
+    // M-19: no believer floor and no secular ceiling; secularization slows as it saturates.
     const minMinorityGroupSize = Math.max(3, Math.floor(living.length * 0.04));
-    const pluralismCap = 0.64;
     const canDisaffiliateToSecular =
       p.religion !== 'sem religião' &&
       relPolicy.laicity > 0.6 &&
-      secularShare < pluralismCap &&
       religionCounts[p.religion] > minMinorityGroupSize &&
-      totalBelievers > minBelieverFloor;
-    const disaffRoom = canDisaffiliateToSecular
-      ? clamp((pluralismCap - secularShare) / 0.35, 0.15, 1)
-      : 0;
+      totalBelievers > 0;
+    const disaffRoom = canDisaffiliateToSecular ? clamp((1 - secularShare) ** 2 / 0.6, 0.02, 1) : 0;
 
     const regimePressure =
       relPolicy.officialReligion && p.religion !== relPolicy.officialReligion
@@ -381,15 +403,18 @@ export function runCultureAndBeliefsStep(
     const inSpiritualCrisis = p.stress > 60 || p.happiness < 45 || city.security < 0.48;
     const policyRevivalMult = 0.6 + 0.8 * relPolicy.tolerance;
     const revivalCapBoost = secularShare > 0.54 ? 1 + (secularShare - 0.54) * 3.0 : 1;
-    const belowStateAtheismFloor =
-      relPolicy.stateAtheism && totalBelievers < minBelieverFloor;
+    // M-19: under state atheism faith still returns in spiritual crises (underground revival).
     const secularRevivalBoost =
-      p.religion === 'sem religião' &&
-      (!relPolicy.stateAtheism || belowStateAtheismFloor)
-        ? (belowStateAtheismFloor ? 0.015 : inSpiritualCrisis ? 0.012 : 0.0025) *
-          policyRevivalMult *
-          revivalCapBoost
+      p.religion === 'sem religião'
+        ? relPolicy.stateAtheism
+          ? inSpiritualCrisis
+            ? 0.012 * policyRevivalMult
+            : 0
+          : (inSpiritualCrisis ? 0.012 : 0.0025) * policyRevivalMult * revivalCapBoost
         : 0;
+    // M-19: a private faith resurfaces once the state tolerates it again.
+    const clandestineReturn =
+      p.privateReligion && p.privateReligion !== p.religion && relPolicy.tolerance >= 0.6 ? 0.15 : 0;
     const lowReligiosityDisaffBoost =
       canDisaffiliateToSecular && p.religiosity < 0.12 ? 0.015 * disaffRoom : 0;
     const convProb = clamp(
@@ -400,21 +425,23 @@ export function runCultureAndBeliefsStep(
         lowReligiosityDisaffBoost,
       cCfg.minConversionProb,
       cCfg.maxConversionProb
-    );
+    ) + clandestineReturn;
 
     if (year >= 1 && prng.chance(convProb)) {
-      let targetReligion: Religion = dominantFaithReligion;
+      // M-19: the default destination follows the faiths the person is exposed to through ties.
+      let targetReligion: Religion = pickExposedReligion(p, byId, dominantFaithReligion, prng.fork('conversao', p.id));
       const isLowReligSecularCity = relPolicy.laicity > 0.6 && meanRelig < 0.25;
-      if (relPolicy.officialReligion && prng.chance(0.65)) {
-        if (
-          relPolicy.stateAtheism &&
+      let forcedByState = false;
+      if (clandestineReturn > 0 && p.privateReligion) {
+        targetReligion = p.privateReligion;
+      } else if (relPolicy.officialReligion && prng.chance(0.65)) {
+        // M-19: devout believers resist state pressure in proportion to their religiosity.
+        const resists =
+          relPolicy.tolerance < 0.4 &&
           p.religion !== 'sem religião' &&
-          totalBelievers <= minBelieverFloor
-        ) {
-          targetReligion = p.religion;
-        } else {
-          targetReligion = relPolicy.officialReligion;
-        }
+          prng.fork('resistencia', p.id).chance(p.religiosity * 0.8);
+        targetReligion = resists ? p.religion : relPolicy.officialReligion;
+        forcedByState = relPolicy.tolerance < 0.4;
       } else if (
         partner &&
         partner.religion !== p.religion &&
@@ -424,12 +451,11 @@ export function runCultureAndBeliefsStep(
         targetReligion = partner.religion;
       } else if (p.religion === 'sem religião') {
         if (
-          (!relPolicy.stateAtheism || totalBelievers < minBelieverFloor) &&
+          (!relPolicy.stateAtheism || inSpiritualCrisis) &&
           (!isLowReligSecularCity ||
             inSpiritualCrisis ||
             secularShare > 0.46 ||
-            p.religiosity >= 0.15 ||
-            belowStateAtheismFloor)
+            p.religiosity >= 0.15)
         ) {
           const livingFaiths = faithReligions.filter((r) => religionCounts[r] > 0);
           targetReligion =
@@ -445,21 +471,19 @@ export function runCultureAndBeliefsStep(
         targetReligion = 'sem religião';
       }
 
-      if (
-        relPolicy.stateAtheism &&
-        p.religion !== 'sem religião' &&
-        targetReligion === 'sem religião' &&
-        totalBelievers <= minBelieverFloor
-      ) {
-        targetReligion = p.religion;
-      }
-
       if (targetReligion !== p.religion) {
         const oldRel = p.religion;
         p.religion = targetReligion;
         religionCounts[oldRel] = Math.max(0, religionCounts[oldRel] - 1);
         religionCounts[targetReligion] += 1;
-        if (targetReligion === 'sem religião') {
+        if (forcedByState && oldRel !== 'sem religião' && p.religiosity >= 0.3) {
+          // M-19: clandestine faith. The public affiliation changes; the private one survives.
+          p.privateReligion = oldRel;
+          nextReligiosityMap.set(p.id, clamp(relig * 0.85, 0.1, 0.95));
+        } else if (targetReligion === p.privateReligion) {
+          p.privateReligion = null;
+          nextReligiosityMap.set(p.id, clamp(Math.max(0.4, relig), 0.25, 0.95));
+        } else if (targetReligion === 'sem religião') {
           nextReligiosityMap.set(p.id, 0.08);
         } else {
           const baseMin = oldRel === 'sem religião' ? 0.28 : 0.45;

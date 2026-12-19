@@ -454,7 +454,8 @@ export function stepYear(
     state.activeGovernment,
     lastLegitimacy,
     yearLogs,
-    prngEvents
+    prngEvents,
+    state.activeReligionPolicy
   );
   const rawEffects = aggregateEventEffects(state.activeEvents);
   const challengeResult = processChallengesStep({
@@ -514,7 +515,8 @@ export function stepYear(
     state.city,
     state.activeGovernment,
     state.activeEconomy,
-    eventEffects
+    eventEffects,
+    { religiousPolicy: state.activeReligionPolicy }
   );
 
   // 4. Taxation, redistribution & budget allocation

@@ -10,6 +10,7 @@ import type {
   GovernmentModule,
   Household,
   Person,
+  ReligiousPolicyModule,
   ProductiveSector,
   SimulationEvent,
 } from './types';
@@ -82,6 +83,39 @@ export function computeSoilFertilityFromEnvironment(
     0.05,
     maxSoilFertility
   );
+}
+
+/** M-19: share of a minority worker's labor income withheld under religious intolerance. */
+export function religiousWageDiscrimination(person: Person, relPolicy?: ReligiousPolicyModule): number {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return 0;
+  if (person.religion === relPolicy.officialReligion) return 0;
+  return (0.4 - relPolicy.tolerance) * 0.5;
+}
+
+function applyReligiousWageDiscrimination(
+  workerOutputs: Array<{ person: Person; output: number }>,
+  relPolicy?: ReligiousPolicyModule
+): void {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return;
+  let majorityIncome = 0;
+  for (const { person } of workerOutputs) {
+    if (religiousWageDiscrimination(person, relPolicy) === 0) majorityIncome += person.annualIncome;
+  }
+  if (majorityIncome <= 0) return;
+  let withheld = 0;
+  for (const { person } of workerOutputs) {
+    const cut = religiousWageDiscrimination(person, relPolicy);
+    if (cut > 0) {
+      withheld += person.annualIncome * cut;
+      person.annualIncome *= 1 - cut;
+    }
+  }
+  if (withheld <= 0) return;
+  for (const { person } of workerOutputs) {
+    if (religiousWageDiscrimination(person, relPolicy) === 0) {
+      person.annualIncome += withheld * (person.annualIncome / majorityIncome);
+    }
+  }
 }
 
 /**
@@ -392,7 +426,7 @@ export function runProductionStep(
   gov: GovernmentModule,
   econ: EconomicSystemModule,
   eventEffects: EventAggregatedEffects,
-  options?: { skipEnvironmentUpdate?: boolean; isYear0Init?: boolean }
+  options?: { skipEnvironmentUpdate?: boolean; isYear0Init?: boolean; religiousPolicy?: ReligiousPolicyModule }
 ): ProductionOutput {
   const envPreset = getCityEnvironment(city.environmentId);
   const instEff = computeInstitutionalEfficiency(gov, econ);
@@ -617,6 +651,9 @@ export function runProductionStep(
   for (const { person: p, output } of workerOutputs) {
     p.annualIncome = output * effectiveLaborShare;
   }
+  // M-19: under an intolerant confessional (or atheist) state, religious minorities earn less;
+  // the withheld income goes to the majority workers, so labor income is unchanged in total.
+  applyReligiousWageDiscrimination(workerOutputs, options?.religiousPolicy);
 
   // Apply explicit administrative wage compression parameter multiplicatively across active workers (M-17),
   // preserving total labor compensation without paying a flat UBI floor to near-zero productivity.
@@ -1441,15 +1478,15 @@ export function runCapitalAndInfrastructureStep(
   }
 
   // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling.
-  // M-15 (documented elasticity): the driver weighs schooling 45%, innovation incentive 35% and
+  // M-15 (documented elasticity): the driver weighs schooling 35%, innovation incentive 45% and
   // capital intensity 20%. With the rest equal, innovation 0.90 against 0.25 yields about 1.5x the
   // technology at Year 200. The 0.5% floor is scaled by schooling (x0.12 without schools), by the
   // population's critical mass, by corruption and by repression, so it is not a free floor.
   const avgEducation = fiscal.avgEducation;
   const capitalIntensityRatio = clamp((city.capital / Math.max(1, gdp)) / 4.2, 0.25, 1.0);
   const techDriver = clamp(
-    0.45 * (avgEducation / 5) +
-      0.35 * econ.innovationIncentive +
+    0.35 * (avgEducation / 5) +
+      0.45 * econ.innovationIncentive +
       0.2 * capitalIntensityRatio,
     0,
     1

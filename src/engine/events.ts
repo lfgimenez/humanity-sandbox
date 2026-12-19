@@ -9,6 +9,7 @@ import type {
   GlobalEventType,
   GovernmentModule,
   Person,
+  ReligiousPolicyModule,
   ResidentialDistrictId,
   ScheduledEvent,
   SimulationEvent,
@@ -231,7 +232,8 @@ export function processGlobalEvents(
   gov: GovernmentModule,
   lastLegitimacy: number,
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  relPolicy?: ReligiousPolicyModule
 ): ActiveGlobalEvent[] {
   const stillActive: ActiveGlobalEvent[] = [];
   for (const ev of activeEvents) {
@@ -307,9 +309,34 @@ export function processGlobalEvents(
         triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, conflictStream);
       }
     }
+
+    // M-19: persecuted religious minorities raise the risk of internal conflict.
+    const persecution = religiousPersecutionPressure(persons, relPolicy);
+    if (persecution > 0 && !stillActive.some((e) => e.type === 'internal_conflict')) {
+      const sectarianStream = prng.fork('evento:conflito_religioso', year);
+      if (sectarianStream.chance(persecution)) {
+        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, sectarianStream);
+      }
+    }
   }
 
   return stillActive;
+}
+
+/** M-19: annual chance of sectarian conflict from a persecuted minority (0 when tolerant). */
+export function religiousPersecutionPressure(persons: Person[], relPolicy?: ReligiousPolicyModule): number {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return 0;
+  let living = 0;
+  let minority = 0;
+  for (const p of persons) {
+    if (!p.alive) continue;
+    living += 1;
+    if (p.religion !== relPolicy.officialReligion || (p.privateReligion && p.privateReligion !== p.religion)) {
+      minority += 1;
+    }
+  }
+  if (living === 0) return 0;
+  return Math.min(0.15, (minority / living) * (0.4 - relPolicy.tolerance) * 0.5);
 }
 
 export function aggregateEventEffects(activeEvents: ActiveGlobalEvent[]): EventAggregatedEffects {
