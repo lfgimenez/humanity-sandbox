@@ -195,12 +195,12 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
   return (
     <Modal open={open} onClose={onClose} labelledBy="scenario-config-title" size="3xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-sky-500" />
+            <Sliders className="h-4 w-4 text-accent" />
             <h2
               id="scenario-config-title"
-              className="text-sm font-bold text-slate-900 dark:text-white"
+              className="text-sm font-bold text-ink"
             >
               Configuração de Cenário & Exportar/Importar
             </h2>
@@ -209,17 +209,17 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar configuração de cenário"
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-lg p-1 text-muted hover:bg-raised"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* General bar: Preset, Seed, Duration & Environment */}
-        <div className="space-y-2 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+        <div className="space-y-2 border-b border-border bg-raised px-5 py-3 text-xs">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
             <label className="sm:col-span-2">
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                 Carregar Preset Completo
               </span>
               <select
@@ -241,7 +241,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                     }));
                   }
                 }}
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded border border-border bg-surface px-2 py-1 text-xs"
               >
                 {!SCENARIO_PRESETS[draft.id] && (
                   <option value="custom">{draft.namePt}</option>
@@ -251,7 +251,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
             </label>
 
             <label>
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                 Semente (PRNG)
               </span>
               <input
@@ -262,12 +262,12 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   const nextSeed = Math.max(1, Number(e.target.value) || 1);
                   markAsCustom((prev) => ({ ...prev, seed: nextSeed }));
                 }}
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded border border-border bg-surface px-2 py-1 text-xs tabular-nums"
               />
             </label>
 
             <label>
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                 Duração (anos)
               </span>
               <input
@@ -301,14 +301,14 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                     }));
                   }
                 }}
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded border border-border bg-surface px-2 py-1 text-xs tabular-nums"
               />
             </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="min-w-[240px] flex-1">
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                 Ambiente / Contexto da Cidade
               </span>
               <select
@@ -317,7 +317,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   const nextEnv = e.target.value as CityEnvironmentId;
                   markAsCustom((prev) => ({ ...prev, environmentId: nextEnv }));
                 }}
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded border border-border bg-surface px-2 py-1 text-xs"
               >
                 {Object.values(CITY_ENVIRONMENTS).map((env) => (
                   <option key={env.id} value={env.id}>
@@ -327,7 +327,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
               </select>
             </label>
             <label className="w-40">
-              <span className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">
+              <span className="mb-1 block text-[10px] font-semibold uppercase text-muted">
                 Imigração anual
               </span>
               <input
@@ -344,10 +344,10 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   markAsCustom((prev) => ({ ...prev, immigrationPerYear: clamped }));
                 }}
                 aria-label="Imigração anual (pessoas por ano)"
-                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded border border-border bg-surface px-2 py-1 text-xs"
               />
             </label>
-            <p className="flex-1 pt-3 text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="flex-1 pt-3 text-[11px] text-muted">
               {CITY_ENVIRONMENTS[draft.environmentId ?? 'balanced'].descriptionPt}
             </p>
           </div>
@@ -357,7 +357,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
         <div
           role="tablist"
           aria-label="Seções de configuração do cenário"
-          className="flex flex-wrap gap-1 border-b border-slate-200 px-5 py-2 text-xs font-semibold dark:border-slate-800"
+          className="flex flex-wrap gap-1 border-b border-border px-5 py-2 text-xs font-semibold"
         >
           {CONFIG_TABS.map(([id, label], idx) => (
             <button
@@ -372,8 +372,8 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={`rounded-md px-2.5 py-1 transition ${
                 tab === id
-                  ? 'bg-sky-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'bg-accent text-on-accent'
+                  : 'text-on-accent hover:bg-raised'
               }`}
             >
               {label}
@@ -391,7 +391,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
           {tab === 'government' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-ink">
                   Preset de Governo:
                 </span>
                 <select
@@ -402,7 +402,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                       markAsCustom((prev) => ({ ...prev, government: cloneGovernment(g) }));
                     }
                   }}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="rounded border border-border bg-surface px-2 py-1"
                 >
                   {Object.values(GOVERNMENT_PRESETS).map((g) => (
                     <option key={g.id} value={g.id}>
@@ -426,7 +426,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 <ParamSlider label="Influência religiosa" value={draft.government.religiousInfluence} onChange={(v) => updateGov('religiousInfluence', v)} />
                 <ParamSlider label="Participação política" value={draft.government.politicalParticipation} onChange={(v) => updateGov('politicalParticipation', v)} />
                 {(draft.challenges?.length ?? 0) > 0 && (
-                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                     <strong>{draft.challenges!.length}</strong> desafio(s) da sociedade preservado(s)
                     neste cenário (use o botão <strong>Desafios</strong> na barra superior para
                     adicionar ou editar).
@@ -439,7 +439,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
           {tab === 'economy' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-ink">
                   Sistema Econômico:
                 </span>
                 <select
@@ -450,7 +450,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                       markAsCustom((prev) => ({ ...prev, economy: cloneEconomy(ec) }));
                     }
                   }}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="rounded border border-border bg-surface px-2 py-1"
                 >
                   {Object.values(ECONOMY_PRESETS).map((ec) => (
                     <option key={ec.id} value={ec.id}>
@@ -468,7 +468,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 <ParamSlider label="Incentivo à inovação" value={draft.economy.innovationIncentive} onChange={(v) => updateEcon('innovationIncentive', v)} />
                 <ParamSlider label="Desigualdade natural" value={draft.economy.naturalInequality} onChange={(v) => updateEcon('naturalInequality', v)} />
                 {(draft.challenges?.length ?? 0) > 0 && (
-                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                     <strong>{draft.challenges!.length}</strong> desafio(s) da sociedade preservado(s)
                     neste cenário (use o botão <strong>Desafios</strong> na barra superior para
                     adicionar ou editar).
@@ -482,7 +482,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label>
-                  <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="mb-1 block font-semibold text-ink">
                     Preset de Política Religiosa
                   </span>
                   <select
@@ -496,7 +496,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                         }));
                       }
                     }}
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded border border-border bg-surface px-2 py-1.5"
                   >
                     {Object.values(RELIGIOUS_POLICY_PRESETS).map((rp) => (
                       <option key={rp.id} value={rp.id}>
@@ -507,7 +507,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 </label>
 
                 <label>
-                  <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="mb-1 block font-semibold text-ink">
                     Religião Oficial
                   </span>
                   <select
@@ -515,7 +515,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                     onChange={(e) =>
                       updateRel('officialReligion', e.target.value ? (e.target.value as Religion) : null)
                     }
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded border border-border bg-surface px-2 py-1.5"
                   >
                     <option value="">Nenhuma (pluralista)</option>
                     {RELIGIONS.map((r) => (
@@ -533,7 +533,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 <ParamSlider label="Financiamento de templos" value={draft.religiousPolicy.templeFunding} onChange={(v) => updateRel('templeFunding', v)} />
                 <ParamSlider label="Ensino religioso" value={draft.religiousPolicy.religiousEducation} onChange={(v) => updateRel('religiousEducation', v)} />
                 {(draft.challenges?.length ?? 0) > 0 && (
-                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                     <strong>{draft.challenges!.length}</strong> desafio(s) da sociedade preservado(s)
                     neste cenário (use o botão <strong>Desafios</strong> na barra superior para
                     adicionar ou editar).
@@ -546,7 +546,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
           {tab === 'events' && (
             <div className="space-y-4">
               <div>
-                <h3 className="mb-2 font-semibold text-slate-700 dark:text-slate-200">
+                <h3 className="mb-2 font-semibold text-ink">
                   Probabilidade anual dos eventos globais
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -563,28 +563,28 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
-                <h3 className="mb-2 font-semibold text-slate-700 dark:text-slate-200">
+              <div className="border-t border-border pt-3">
+                <h3 className="mb-2 font-semibold text-ink">
                   Agendar evento em ano específico
                 </h3>
                 <div className="flex flex-wrap items-end gap-2">
                   <label>
-                    <span className="mb-1 block text-[10px] text-slate-500">Ano</span>
+                    <span className="mb-1 block text-[10px] text-muted">Ano</span>
                     <input
                       type="number"
                       min={1}
                       max={draft.durationYears}
                       value={schedYear}
                       onChange={(e) => setSchedYear(Number(e.target.value) || 1)}
-                      className="w-20 rounded border border-slate-300 bg-white px-2 py-1 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+                      className="w-20 rounded border border-border bg-surface px-2 py-1 tabular-nums"
                     />
                   </label>
                   <label className="flex-1">
-                    <span className="mb-1 block text-[10px] text-slate-500">Evento</span>
+                    <span className="mb-1 block text-[10px] text-muted">Evento</span>
                     <select
                       value={schedType}
                       onChange={(e) => setSchedType(e.target.value as GlobalEventType)}
-                      className="w-full rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+                      className="w-full rounded border border-border bg-surface px-2 py-1"
                     >
                       {(Object.keys(EVENT_TYPE_LABELS) as Array<keyof EventProbabilities>).map((k) => (
                         <option key={k} value={k}>
@@ -596,11 +596,11 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   </label>
                   {schedType === 'natural_disaster' && (
                     <label>
-                      <span className="mb-1 block text-[10px] text-slate-500">Distrito</span>
+                      <span className="mb-1 block text-[10px] text-muted">Distrito</span>
                       <select
                         value={schedDistrict}
                         onChange={(e) => setSchedDistrict(e.target.value as ResidentialDistrictId)}
-                        className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+                        className="rounded border border-border bg-surface px-2 py-1"
                       >
                         {(['center', 'industrial', 'popular', 'upscale', 'agricultural'] as ResidentialDistrictId[]).map(
                           (d) => (
@@ -615,7 +615,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   <button
                     type="button"
                     onClick={addScheduledEvent}
-                    className="inline-flex items-center gap-1 rounded bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-500"
+                    className="inline-flex items-center gap-1 rounded bg-accent px-3 py-1 font-semibold text-on-accent hover:bg-accent"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Agendar
@@ -627,7 +627,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                     {draft.scheduledEvents.map((ev, idx) => (
                       <li
                         key={`${ev.year}-${ev.type}-${idx}`}
-                        className="flex items-center justify-between rounded border border-slate-200 px-2.5 py-1 dark:border-slate-800"
+                        className="flex items-center justify-between rounded border border-border px-2.5 py-1"
                       >
                         <span>
                           <strong>Ano {ev.year}:</strong> {ev.type}
@@ -642,7 +642,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                               scheduledEvents: prev.scheduledEvents.filter((_, i) => i !== idx),
                             }))
                           }
-                          className="text-rose-500 hover:text-rose-400"
+                          className="text-bad hover:text-bad"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -651,7 +651,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   </ul>
                 )}
                 {(draft.challenges?.length ?? 0) > 0 && (
-                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                     <strong>{draft.challenges!.length}</strong> desafio(s) da sociedade preservado(s)
                     neste cenário (use o botão <strong>Desafios</strong> na barra superior para
                     adicionar ou editar).
@@ -663,11 +663,11 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
 
           {tab === 'io' && (
             <div className="space-y-4">
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                <h3 className="font-semibold text-slate-800 dark:text-white">
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="font-semibold text-ink">
                   Exportar Configuração & Dados (em memória)
                 </h3>
-                <p className="mt-1 text-slate-500">
+                <p className="mt-1 text-muted">
                   Baixe a configuração do cenário (incluindo eventos injetados ao vivo), registro de
                   decretos, métricas anuais e log de eventos em JSON, ou as séries temporais em CSV.
                 </p>
@@ -675,7 +675,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   <button
                     type="button"
                     onClick={onExportJson}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white hover:bg-sky-500"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Exportar Config + Métricas (.json)
@@ -683,7 +683,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   <button
                     type="button"
                     onClick={onExportCsv}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-semibold text-ink hover:bg-raised"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Exportar Métricas CSV
@@ -691,17 +691,17 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                <h3 className="font-semibold text-slate-800 dark:text-white">
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="font-semibold text-ink">
                   Importar Configuração de Cenário (.json)
                 </h3>
-                <p className="mt-1 text-slate-500">
+                <p className="mt-1 text-muted">
                   Restaura os módulos institucionais, semente, duração, probabilidades e agenda de
                   eventos (incluindo eventos injetados ao vivo) e inicia uma{' '}
                   <strong>nova simulação a partir do Ano 0</strong>. Não retoma estado populacional
                   intermediário nem reaplica decretos ao vivo antigos.
                 </p>
-                <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-semibold text-ink hover:bg-raised">
                   <Upload className="h-3.5 w-3.5" />
                   Selecionar arquivo JSON
                   <input
@@ -712,12 +712,12 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                   />
                 </label>
                 {importFeedback && (
-                  <p className="mt-2 text-[11px] font-medium text-sky-600 dark:text-sky-400">
+                  <p className="mt-2 text-[11px] font-medium text-accent">
                     {importFeedback}
                   </p>
                 )}
                 {(draft.challenges?.length ?? 0) > 0 && (
-                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                     <strong>{draft.challenges!.length}</strong> desafio(s) da sociedade preservado(s)
                     neste cenário (use o botão <strong>Desafios</strong> na barra superior para
                     adicionar ou editar).
@@ -729,11 +729,11 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised"
           >
             Cancelar
           </button>
@@ -746,7 +746,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
               });
               onClose();
             }}
-            className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
           >
             Aplicar e Reiniciar Cenário
           </button>
@@ -764,10 +764,10 @@ const ParamSlider: React.FC<{
   isMultiplier?: boolean;
   onChange: (val: number) => void;
 }> = ({ label, value, min = 0, max = 1, step = 0.05, isMultiplier = false, onChange }) => (
-  <label className="block rounded-lg border border-slate-200 p-2 dark:border-slate-800">
+  <label className="block rounded-lg border border-border p-2">
     <div className="mb-1 flex justify-between text-[11px]">
-      <span className="text-slate-700 dark:text-slate-300">{label}</span>
-      <span className="font-bold tabular-nums text-slate-900 dark:text-white">
+      <span className="text-ink">{label}</span>
+      <span className="font-bold tabular-nums text-ink">
         {isMultiplier ? `${value.toFixed(2)}×` : `${Math.round(value * 100)}%`}
       </span>
     </div>
@@ -778,7 +778,7 @@ const ParamSlider: React.FC<{
       step={step}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
-      className="h-1.5 w-full cursor-pointer accent-sky-500"
+      className="h-1.5 w-full cursor-pointer accent-accent"
     />
   </label>
 );
