@@ -59,7 +59,7 @@ const MODES: Array<{ id: Exclude<AppMode, 'setup'>; label: string }> = [
 ];
 
 /** Barra superior em três grupos (D-01): cenário à esquerda, modos ao centro, ações à direita. */
-export const AppHeader: React.FC<AppHeaderProps> = ({
+const AppHeaderImpl: React.FC<AppHeaderProps> = ({
   mode,
   onChangeMode,
   scenario,
@@ -336,3 +336,5 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   );
 };
 
+/** D-14: a casca só redesenha quando uma prop muda. */
+export const AppHeader = React.memo(AppHeaderImpl);

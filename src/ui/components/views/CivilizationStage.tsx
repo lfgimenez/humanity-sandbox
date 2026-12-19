@@ -11,6 +11,7 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useThrottledValue } from '../../hooks/useThrottledValue';
 import { panelId, Tabs, tabId } from '../../primitives/Tabs';
 import { DistrictMap } from '../../stage/DistrictMap';
 import {
@@ -87,7 +88,7 @@ const FOOTER_HINTS: Record<StageViewMode, string> = {
   charts: 'Os números ano a ano. Clique em um gráfico para ir ao ano.',
 };
 
-export const CivilizationStage: React.FC<CivilizationStageProps> = ({
+const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
   activeView,
   onChangeView,
   city,
@@ -124,6 +125,9 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
   const base = useId();
   const [legendOpen, setLegendOpen] = useState(false);
   const phone = useMediaQuery('(max-width: 639px)');
+  // D-14: os gráficos pesados atualizam a 4 Hz enquanto a simulação toca.
+  const statsMetrics = useThrottledValue(metrics, 250, isPlaying);
+  const statsYear = useThrottledValue(viewYear, 250, isPlaying);
   const [cityModeState, setCityModeState] = useState<CityViewMode>('districts');
   const cityMode = cityModeProp ?? cityModeState;
   const setCityMode = onChangeCityMode ?? setCityModeState;
@@ -299,11 +303,11 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
         {view === 'charts' && (
           <div className="h-full overflow-hidden">
             <FullStatsPanel
-              metrics={metrics}
+              metrics={statsMetrics}
               events={events}
               currentSnapshots={snapshots}
               personsMetaMap={personsMetaMap}
-              viewYear={viewYear}
+              viewYear={statsYear}
               onSeekYear={onSeekYear}
             />
           </div>
@@ -393,3 +397,6 @@ const LegendPopover: React.FC<{
     </div>
   </div>
 );
+
+/** D-14: a casca só redesenha quando uma prop muda. */
+export const CivilizationStage = React.memo(CivilizationStageImpl);

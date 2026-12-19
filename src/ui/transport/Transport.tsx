@@ -30,7 +30,7 @@ export interface TransportProps {
 const SPEEDS: PlaybackSpeed[] = [1, 5, 20];
 
 /** Barra de tempo (D-06): reproduzir, velocidade, linha do tempo, ano e menu "mais". Uma linha só. */
-export const Transport: React.FC<TransportProps> = ({
+const TransportImpl: React.FC<TransportProps> = ({
   viewYear,
   maxYear,
   durationYears,
@@ -197,3 +197,6 @@ export const Transport: React.FC<TransportProps> = ({
     </footer>
   );
 };
+
+/** D-14: a casca só redesenha quando uma prop muda. */
+export const Transport = React.memo(TransportImpl);

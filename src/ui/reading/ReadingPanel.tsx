@@ -24,7 +24,7 @@ interface ReadingPanelProps {
 }
 
 /** Painel de leitura (D-03, D-04): Resumo, Nota, Crônica e Pessoas. */
-export const ReadingPanel: React.FC<ReadingPanelProps> = ({
+const ReadingPanelImpl: React.FC<ReadingPanelProps> = ({
   tab,
   onChangeTab,
   scenario,
@@ -80,3 +80,6 @@ export const ReadingPanel: React.FC<ReadingPanelProps> = ({
     </aside>
   );
 };
+
+/** D-14: a casca só redesenha quando uma prop muda. */
+export const ReadingPanel = React.memo(ReadingPanelImpl);

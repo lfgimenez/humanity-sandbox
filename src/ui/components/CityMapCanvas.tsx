@@ -313,7 +313,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const physW = Math.floor(size.width * dpr);
     const physH = Math.floor(size.height * dpr);
     if (canvas.width !== physW || canvas.height !== physH) {

@@ -237,7 +237,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = size.width;
         const h = size.height;
         if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {

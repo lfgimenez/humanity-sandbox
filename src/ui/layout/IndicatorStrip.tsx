@@ -101,7 +101,7 @@ const SPECS: Spec[] = [
 ];
 
 /** Faixa de indicadores (D-02): seis números com rótulo por extenso, variação em 10 anos e a nota. */
-export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
+const IndicatorStripImpl: React.FC<IndicatorStripProps> = ({
   metrics,
   currentMetrics,
   viewYear,
@@ -152,3 +152,6 @@ export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
     </section>
   );
 };
+
+/** D-14: a casca só redesenha quando uma prop muda. */
+export const IndicatorStrip = React.memo(IndicatorStripImpl);
