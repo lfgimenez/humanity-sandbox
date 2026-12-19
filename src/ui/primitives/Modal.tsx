@@ -1,0 +1,97 @@
+import { X } from 'lucide-react';
+import React, { useRef } from 'react';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
+import { Button } from './Button';
+import { cx } from './cx';
+
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
+
+const SIZES: Record<ModalSize, string> = {
+  sm: 'sm:max-w-md',
+  md: 'sm:max-w-2xl',
+  lg: 'sm:max-w-4xl',
+  xl: 'sm:max-w-7xl',
+  full: 'sm:max-w-[96vw]',
+};
+
+export interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  /** Id do elemento que dá o nome ao diálogo (o título). */
+  labelledBy: string;
+  size?: ModalSize;
+  /** Altura fixa de 92vh, para conteúdo que rola por dentro. */
+  tall?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Casca única dos diálogos. Cuida de fundo, foco preso, Esc e restauração do foco.
+ * No celular ocupa a tela toda (D-08).
+ */
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  onClose,
+  labelledBy,
+  size = 'md',
+  tall = false,
+  className,
+  children,
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useAccessibleModal(open, ref, onClose);
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+      data-modal-open="true"
+    >
+      <div
+        ref={ref}
+        tabIndex={-1}
+        className={cx(
+          'flex w-full flex-col overflow-hidden border-border bg-surface text-ink shadow-2xl focus:outline-none',
+          'h-full sm:h-auto sm:rounded-card sm:border',
+          tall ? 'sm:h-[92vh]' : 'sm:max-h-[90vh]',
+          SIZES[size],
+          className
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
+
+export const ModalHeader: React.FC<{
+  id: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  icon?: React.ReactNode;
+  onClose: () => void;
+  closeLabel?: string;
+  actions?: React.ReactNode;
+}> = ({ id, title, subtitle, icon, onClose, closeLabel = 'Fechar', actions }) => (
+  <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+    <div className="flex min-w-0 items-center gap-2">
+      {icon}
+      <div className="min-w-0">
+        <h2 id={id} className="text-[15px] font-semibold text-ink">
+          {title}
+        </h2>
+        {subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}
+      </div>
+    </div>
+    <div className="flex shrink-0 items-center gap-1">
+      {actions}
+      <Button variant="ghost" size="md" iconOnly onClick={onClose} aria-label={closeLabel}>
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  </div>
+);
