@@ -33,3 +33,39 @@ Registros factuais observados durante a execução do Pacote B (`M-12`, `M-11`, 
 
 8. **Achado para pacotes futuros (`Pacote F / M-17` — `central_planning`):**
    - Durante a recalibração de `M-05..M-10` com redução da mortalidade infantil e ajustes de fecundidade, o preset `central_planning` (`taxRate: 0.60, redistribution: 0.90`) passou a comprimir o `incomeGini` do ano 200 para `~0,134–0,144` (abaixo do piso `0,15` de `M-17`). Ajuste pontual em `src/engine/institutions.ts` (`redistribution: 0.72`, `naturalInequality: 0.28`, `wageCompression: 0.24`) restaura `Gini >= 0,15` mantendo-o como maior redistribuição estatal acima da social-democracia (`0,70`).
+
+## Pendências de interface da trilha do motor (Pacotes D, E e F)
+
+A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o que a interface precisa refletir.
+
+### Pacote D — Política
+- **`ScenarioConfig.regimeLocked`** (M-01): experimento controlado em que o regime inicial nunca cai. O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. Falta um interruptor na criação de cenário, com o texto "regime travado (experimento controlado)".
+- **Estado novo** (M-01, M-04, M-21): `SimulationState.regimeSinceYear`, `policyBaseline`, `populistYearsInPower` e `pendingTransitionCapitalLoss`. São internos; não precisam de tela, mas um painel de política pode mostrar "no poder desde o Ano X".
+- **Eventos de eleição** (M-04): o evento traz `metadata` com `leaderId`, `mandate`, `orientation`, `voteShare`, `candidates` e `incumbentLost`. A linha do tempo pode mostrar o percentual de votos e a derrota do incumbente.
+- **Eventos de troca de regime** (M-21): `metadata` traz `transitionType`, `violent`, `conflictYears`, `hazard` e `causes`. A linha do tempo pode separar transições violentas e mostrar os anos de conflito.
+
+### Pacote E — Módulos
+- **Traços de comportamento** (M-28): governo, economia e política religiosa ganharam campos opcionais (`stateless`, `horizontalAssemblies`, `solidarityProduction`, `eliteShelters`, `envPressureMultiplier`, `envRecoveryBonus`, `envNeglectPenalty`, `regimePolarization`, `crisisStrategy`, `marketExchange`, `cleanTechAdoption`, `circularEconomy`, `capitalContributionShare`, `jobRationing`, `communalPoolBase`, `communalPoolCohesion`, `guaranteedJobRatio`, `stateAtheism` e outros, ver `src/engine/types.ts`). O editor de cenário personalizado não os expõe.
+- **Índice de escassez** (M-16): o motor documenta `priceIndex` como índice de escassez, não inflação acumulada. A interface ainda escreve "Índice de Preços" (`FullStatsPanel`) e o relatório (`reportBuilder`) usa o mesmo rótulo. Trocar por "Índice de escassez".
+- **Decretos com custo e intervalo** (M-20): cada decreto custa 4% do PIB do tesouro (`DECREE_COST_SHARE_OF_GDP`), tem intervalo mínimo de 10 anos (`DECREE_MIN_INTERVAL_YEARS`) e `decreeAvailableFromYear(state, decreeId)` diz quando ele volta. Um decreto recusado gera evento com `metadata: { decreeId, refused: true, availableFromYear }`. O painel de decretos deve mostrar custo, ano de liberação e a recusa.
+- **Religião privada** (M-19): `Person.privateReligion` guarda a fé mantida em segredo sob ateísmo de Estado ou perseguição. O perfil da pessoa pode mostrá-la.
+- **Endogamia** (M-24): não foi feita no motor; nada a mostrar.
+
+### Pacote F — Nota
+- **Dois nomes** (S-08): `SCORE_NAMES_PT` exporta "Nota do ano" (retrato) e "Nota do cenário" (trajetória). Hoje aparecem "Score", "Score Geral", "Score Composto" e "Score Anual" em `TopBar`, `NarrativeSummaryModal`, `ComparatorReportModal`, `MonteCarloReportModal`, `MonteCarloView`, `ScenarioComparatorView`, `advancedReports`, `geminiNarrator` e `reportBuilder`. O teste `scoringAndAdvancedReports.test.ts` espera o título "## Score Geral por Pilar (0–10)" do relatório; ao renomear, troque o título esperado. A nota do Ano 0 não deve aparecer antes de simular.
+- **Nota do ano com referência** (S-05): `computeSnapshotScore(m, imr, { reference: metrics[0] })` pontua o crescimento desde o Ano 0. `TopBar` e `ScenarioComparatorView` chamam `computeSnapshotScore(m)` sem referência e caem na escala de nível. Passe o Ano 0 da execução.
+- **Penalidade normativa** (S-01): `ScoreOptions.normativeFreedomPenalty` liga o teto de 6,2 quando a liberdade percebida fica abaixo de 18%. Mostrar como interruptor "penalidade normativa por falta de liberdade", desligado por padrão.
+- **Perfis de peso** (S-09): `SCORE_WEIGHT_PROFILES` (Equilibrado, Bem-estar, Liberdade, Sustentabilidade) com `labelPt`, `descriptionPt` e `weights`; `ScoreOptions.weights` aceita o modo livre (normaliza para somar 1). A tela Comparar deve oferecer os perfis, o modo livre e mostrar como o ranking muda.
+- **Nota com incerteza** (S-07): `runScoreAcrossSeedsPool(scenario, seeds, years, { signal, onProgress, weights })` em `workerClient.ts` devolve `{ median, p10, p90, stdDev, n, extinctShare, scores }` e cancela por `AbortSignal`. `isTechnicalTie(a, b)` diz quando avisar "empate técnico". `MIN_SEEDS_FOR_RANKING = 20`. Com semente única, escrever `SINGLE_SEED_NOTE_PT` ("uma história possível") ao lado da nota.
+- **Métricas novas** (S-03, S-04): `YearMetrics.prematureDeaths`, `dependencyRatio`, `medianAdultIncome` e `subsistenceCostAdult`. O painel de estatísticas pode mostrar razão de dependência e mortes prematuras.
+
+### Outros achados da trilha do motor
+- **Premissa desatualizada:** `src/engine/assumptions.ts`, item `city-environments`, ainda descreve a calibração pré-M-11. O texto da nota (`overall-composite-score`) foi reescrito em S-08.
+- **`computeGini` com soma zero** devolve 0 e alimenta a dinâmica (legitimidade, felicidade, sucessão). A nota já trata o caso pela suficiência (D-18). Um pacote de motor pode decidir outro valor.
+- **Carregador da coorte:** a condição `bio.includes('saúde de primeira')` em `src/data/loader.ts` nunca casa, porque a biografia chega sem acentos. Corrigir muda a fragilidade de uma pessoa da coorte e recalibra todas as histórias; ficou de fora de M-33.
+- **Testes de calibração de semente única:** os testes de longo prazo com uma semente (42, 500 a 1.000 anos) quebram com qualquer mudança de dinâmica, porque o modelo é caótico. Isso impediu M-23, M-34 e M-35 (D-15). Proposta: trocar essas asserções pela mediana de 5 sementes.
+
+### Bateria final (Pacote F, 20 sementes, 500 anos): critérios que falham
+- **Gini abaixo de 0,15:** só `utopian_communism` tem Gini baixo de fato (mediana 0,061 nas 20 sementes, sem extinção), por causa do compartilhamento comunitário de 85%. Em `state_capitalism_tech` (17 de 20 extintas), `custom_minarchy_ind` (12 de 20) e `custom_socdem_aging` (19 de 20) a mediana cai abaixo de 0,15 porque `battery:check` conta o Gini 0 das execuções extintas; entre as vivas, a mediana é 0,41, 0,22 e 0,33. O critério deveria ignorar execuções extintas, como o de salto da expectativa de vida já faz. As três extinções frequentes são dinâmica (Pacote C), não nota.
+- **Eixo `nationalism`:** mediana do máximo absoluto 0,125. M-35 não foi aplicado (D-15); o patch está nas notas da sessão.
+- **Catástrofe composta:** maior em 8 de 20 sementes. Ver D-17: o par diverge por completo depois do Ano 45 e, em várias sementes, a versão sem catástrofe se extingue.
