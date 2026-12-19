@@ -133,7 +133,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
   // If the user selects the classic 2D Map, delegate directly so its built-in zoom/pan bar stays integrated
   if (activeView === 'map') {
     return (
-      <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface">
         <StageSwitcherHeader
           activeView={activeView}
           onChangeView={onChangeView}
@@ -177,7 +177,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
   }
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface">
       <StageSwitcherHeader
         activeView={activeView}
         onChangeView={onChangeView}
@@ -248,16 +248,16 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
 
         {/* Unified compact color legend strip for Diorama & Hubs */}
         {activeView !== 'river' && !compact && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1 text-[10px] dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-raised px-3 py-1 text-[10px]">
             <div className="flex flex-wrap items-center gap-3">
               {legendItems.map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                <span key={item.label} className="inline-flex items-center gap-1.5 text-ink">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
                   {item.label}
                 </span>
               ))}
             </div>
-            <span className="text-slate-500 dark:text-slate-400">
+            <span className="text-muted">
               {heatmapMode !== 'none' ? `${HEATMAP_MODE_LABELS[heatmapMode]} · ` : ''}
               Coroa: governante · Anel: acompanhado/sel. · Clique em ? para guia completo
             </span>
@@ -291,7 +291,7 @@ const StageSwitcherHeader: React.FC<{
   onToggleLegend,
   compact,
 }) => (
-  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/80">
+  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-raised/90 px-2.5 py-1.5 text-xs">
     <div
       role="tablist"
       aria-label="Alternar visualização da civilização"
@@ -307,8 +307,8 @@ const StageSwitcherHeader: React.FC<{
           onClick={() => onChangeView(opt.id)}
           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
             activeView === opt.id
-              ? 'bg-sky-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
+              ? 'bg-accent text-on-accent shadow-xs'
+              : 'text-on-accent hover:bg-border/70'
           }`}
         >
           {opt.icon}
@@ -321,11 +321,11 @@ const StageSwitcherHeader: React.FC<{
       <div className="flex flex-wrap items-center gap-1.5">
         {showColorSelector && (
           <label className="flex items-center gap-1 text-[11px]">
-            <span className="text-slate-500 dark:text-slate-400">Lente:</span>
+            <span className="text-muted">Lente:</span>
             <select
               value={colorMode}
               onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-ink"
             >
               {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -345,8 +345,8 @@ const StageSwitcherHeader: React.FC<{
           aria-label="Abrir legenda completa"
           className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition ${
             legendOpen
-              ? 'border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-              : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+              ? 'border-accent bg-accent/15 text-accent'
+              : 'border-border text-muted hover:bg-raised'
           }`}
         >
           <HelpCircle className="h-3 w-3" />
@@ -361,22 +361,22 @@ const LegendPopover: React.FC<{
   legendItems: Array<{ label: string; color: string }>;
   onClose: () => void;
 }> = ({ legendItems, onClose }) => (
-  <div className="absolute right-3 top-3 z-40 w-72 rounded-xl border border-slate-300 bg-white/95 p-3 text-[11px] shadow-2xl backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/95">
+  <div className="absolute right-3 top-3 z-40 w-72 rounded-xl border border-border bg-surface/95 p-3 text-[11px] shadow-2xl backdrop-blur-xs">
     <div className="mb-2 flex items-center justify-between">
-      <span className="font-bold text-slate-900 dark:text-white">Guia de Símbolos & Lentes</span>
+      <span className="font-bold text-ink">Guia de Símbolos & Lentes</span>
       <button
         type="button"
         onClick={onClose}
         aria-label="Fechar legenda"
-        className="rounded p-0.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+        className="rounded p-0.5 text-muted hover:bg-border"
       >
         <X className="h-3.5 w-3.5" />
       </button>
     </div>
 
-    <div className="space-y-2 text-slate-700 dark:text-slate-300">
+    <div className="space-y-2 text-ink">
       <div>
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
           Escala de Cor Ativa
         </div>
         <div className="flex flex-wrap gap-2">
@@ -389,8 +389,8 @@ const LegendPopover: React.FC<{
         </div>
       </div>
 
-      <div className="border-t border-slate-200 pt-2 dark:border-slate-800">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+      <div className="border-t border-border pt-2">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
           Marcadores de Cidadãos & Desafios
         </div>
         <ul className="space-y-1 text-[10px]">
