@@ -662,7 +662,10 @@ export function stepYear(
     state.activeReligionPolicy,
     yearLogs,
     prngCulture,
-    extraPolarization
+    extraPolarization,
+    // M-35: internal conflict or an active challenge in its impact phase is a threat to the city.
+    (state.activeEvents.some((e) => e.type === 'internal_conflict') ? 0.6 : 0) +
+      (state.activeChallenges.some((c) => c.phase === 'active') ? 0.6 : 0)
   );
 
   // 13. Happiness & causal breakdown

@@ -375,3 +375,18 @@ describe('Pacote D — M-21: custo de transição e sucessão', () => {
     expect(findClosestLivingDescendant(root!, all, livingOnlyGrandchild)?.id).toBe(grandchild!.id);
   });
 });
+
+describe('Pacote K — M-35: o eixo nationalism tem alvo institucional', () => {
+  it('na democracia liberal, sem ameaça, o nacionalismo médio cai abaixo de −0,1 em 100 anos (mediana de 3 sementes)', () => {
+    const values = [1, 2, 42].map((seed) => {
+      const st = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.liberal_democracy!, seed, durationYears: 100, regimeLocked: true }),
+        100,
+        { lightMode: true }
+      );
+      return st.metrics[100]!.meanValues.nationalism;
+    });
+    expect([...values].sort((a, b) => a - b)[1]!).toBeLessThan(-0.1);
+  }, 120_000);
+});
