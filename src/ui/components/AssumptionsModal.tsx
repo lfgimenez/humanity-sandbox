@@ -29,10 +29,10 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
 
   return (
     <Modal open={open} onClose={onClose} labelledBy="assumptions-title" size="2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
-            <h2 id="assumptions-title" className="text-sm font-bold text-slate-900 dark:text-white">
+            <AlertTriangle className="h-4 w-4 text-warn" />
+            <h2 id="assumptions-title" className="text-sm font-bold text-ink">
               Suposições do Modelo & Parâmetros Ativos
             </h2>
           </div>
@@ -40,14 +40,14 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-lg p-1 text-muted hover:bg-raised"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-amber-900 dark:text-amber-200">
+        <div className="space-y-4 overflow-y-auto p-5 text-xs leading-relaxed text-ink">
+          <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-warn">
             <strong>Aviso metodológico:</strong> Este simulador é um <em>modelo heurístico</em>{' '}
             com parâmetros ajustáveis pelo painel Configurar. Serve para explorar tendências
             comparativas entre instituições e horizontes históricos, não como previsão científica
@@ -55,15 +55,15 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
           </div>
 
           <div>
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
               Instituições em vigor
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
-                <div className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-lg border border-border p-2.5">
+                <div className="font-semibold text-ink">
                   {government.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
                   <div>Imposto: {formatPct(government.taxRate, 0)}</div>
                   <div>Redistribuição: {formatPct(government.redistribution, 0)}</div>
                   <div>Liberdade civil: {formatPct(government.civilLiberty, 0)}</div>
@@ -72,11 +72,11 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
-                <div className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-lg border border-border p-2.5">
+                <div className="font-semibold text-ink">
                   {economy.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
                   <div>Eficiência: {economy.productiveEfficiency.toFixed(2)}×</div>
                   <div>Mercado: {formatPct(economy.market, 0)}</div>
                   <div>Planejamento: {formatPct(economy.planning, 0)}</div>
@@ -85,11 +85,11 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
-                <div className="font-semibold text-slate-900 dark:text-white">
+              <div className="rounded-lg border border-border p-2.5">
+                <div className="font-semibold text-ink">
                   {religiousPolicy.namePt}
                 </div>
-                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
                   <div>Oficial: {religiousPolicy.officialReligion ?? 'Nenhuma'}</div>
                   <div>Tolerância: {formatPct(religiousPolicy.tolerance, 0)}</div>
                   <div>Laicidade: {formatPct(religiousPolicy.laicity, 0)}</div>
@@ -100,19 +100,19 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
           </div>
 
           <div>
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
               Decisões de modelagem registradas
             </h3>
             <ul className="space-y-2">
               {MODEL_ASSUMPTIONS.map((item) => (
                 <li
                   key={item.id}
-                  className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-800"
+                  className="rounded-lg border border-border p-2.5"
                 >
-                  <div className="font-semibold text-slate-900 dark:text-white">
+                  <div className="font-semibold text-ink">
                     {item.topicPt}
                   </div>
-                  <p className="mt-0.5 text-slate-600 dark:text-slate-400">{item.assumptionPt}</p>
+                  <p className="mt-0.5 text-muted">{item.assumptionPt}</p>
                 </li>
               ))}
             </ul>
