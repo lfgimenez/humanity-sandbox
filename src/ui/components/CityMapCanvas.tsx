@@ -1309,20 +1309,20 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     <div
       className={
         borderless
-          ? 'relative flex h-full flex-col overflow-hidden bg-white dark:bg-slate-900'
-          : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+          ? 'relative flex h-full flex-col overflow-hidden bg-surface'
+          : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface'
       }
     >
       {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-1.5 font-medium text-muted">
             <PaletteIcon />
             <span>Cores:</span>
             <select
               value={colorMode}
               onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink"
             >
               {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -1332,12 +1332,12 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             </select>
           </label>
 
-          <label className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-1.5 font-medium text-muted">
             <Layers className="h-3.5 w-3.5" />
             <select
               value={heatmapMode}
               onChange={(e) => onChangeHeatmapMode(e.target.value as HeatmapMode)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink"
             >
               {(Object.keys(HEATMAP_MODE_LABELS) as HeatmapMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -1353,8 +1353,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             onClick={() => setShowBubbles((b) => !b)}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
               showBubbles
-                ? 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? 'border-accent/50 bg-accent/15 text-accent'
+                : 'border-border text-muted hover:bg-raised'
             }`}
             title="Mostrar ou ocultar balões de reação dos habitantes"
           >
@@ -1363,7 +1363,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           </button>
 
           {densityMode && (
-            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
               Modo densidade ({livingSnapshots.length} hab)
             </span>
           )}
@@ -1371,7 +1371,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
         <div className="flex items-center gap-1">
           {followPersonId !== null && (
-            <span className="mr-1 inline-flex items-center gap-1 rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-600 dark:text-sky-300">
+            <span className="mr-1 inline-flex items-center gap-1 rounded bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
               <LocateFixed className="h-3 w-3" />
               Seguindo #{followPersonId}
             </span>
@@ -1379,7 +1379,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(3.5, Number((z * 1.2).toFixed(2))))}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Aumentar zoom"
           >
             <ZoomIn className="h-3.5 w-3.5" />
@@ -1387,7 +1387,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.75, Number((z * 0.83).toFixed(2))))}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Reduzir zoom"
           >
             <ZoomOut className="h-3.5 w-3.5" />
@@ -1398,7 +1398,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Centralizar mapa"
             title="Centralizar mapa"
           >
@@ -1442,10 +1442,10 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         />
 
         {primaryChallenge && (
-          <div className="pointer-events-none absolute left-3 top-3 z-20 max-w-xs rounded-xl border border-amber-500/40 bg-slate-900/85 px-3 py-2 text-[11px] text-slate-100 shadow-lg backdrop-blur-sm">
+          <div className="pointer-events-none absolute left-3 top-3 z-20 max-w-xs rounded-xl border border-warn/40 bg-surface/85 px-3 py-2 text-[11px] text-ink shadow-lg backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2 font-bold">
-              <span className="truncate text-amber-300">{primaryChallenge.namePt}</span>
-              <span className="shrink-0 text-[10px] uppercase text-slate-300">
+              <span className="truncate text-warn">{primaryChallenge.namePt}</span>
+              <span className="shrink-0 text-[10px] uppercase text-muted">
                 {primaryChallenge.phase === 'warning'
                   ? `Faltam ${Math.max(0, primaryChallenge.targetYear - viewYear)}a`
                   : primaryChallenge.phase === 'active'
@@ -1453,28 +1453,28 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     : 'Resolvido'}
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-slate-300">
+            <div className="mt-1 flex items-center justify-between text-[10px] text-muted">
               <span>Preparação coletiva</span>
-              <span className="font-bold tabular-nums text-sky-300">
+              <span className="font-bold tabular-nums text-accent">
                 {primaryChallenge.collectiveProgress.toFixed(0)}%
               </span>
             </div>
-            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-raised">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400"
+                className="h-full rounded-full bg-gradient-to-r from-warn to-good"
                 style={{
                   width: `${Math.min(100, Math.max(0, primaryChallenge.collectiveProgress))}%`,
                 }}
               />
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] tabular-nums text-slate-300">
+            <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] tabular-nums text-muted">
               <span>Mob.: {primaryChallenge.stanceCounts.mobilize}</span>
               <span>Abrigo: {primaryChallenge.stanceCounts.hoard}</span>
               <span>Fé: {primaryChallenge.stanceCounts.spiritual}</span>
               <span>Prot.: {primaryChallenge.stanceCounts.protest}</span>
             </div>
             {primaryChallenge.outcomeSummaryPt && (
-              <div className="mt-1 text-[10px] text-emerald-300">
+              <div className="mt-1 text-[10px] text-good">
                 {primaryChallenge.outcomeSummaryPt}
               </div>
             )}
@@ -1482,22 +1482,22 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         )}
 
         {civilizationEnded && endYear !== null && viewYear === endYear && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-[2px]">
-            <div className="pointer-events-auto rounded-xl border border-rose-500/40 bg-slate-900 px-6 py-4 text-center shadow-xl">
-              <p className="text-sm font-semibold uppercase tracking-wider text-rose-400">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-bg/70 backdrop-blur-[2px]">
+            <div className="pointer-events-auto rounded-xl border border-bad/40 bg-surface px-6 py-4 text-center shadow-xl">
+              <p className="text-sm font-semibold uppercase tracking-wider text-bad">
                 Fim da Civilização
               </p>
-              <p className="mt-1 text-lg font-bold text-white">
+              <p className="mt-1 text-lg font-bold text-ink">
                 População chegou a 0 habitantes no Ano {endYear}
               </p>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs text-muted">
                 Use a barra de tempo abaixo para fazer replay histórico ou reinicie com outro cenário.
               </p>
               {onOpenSummary && (
                 <button
                   type="button"
                   onClick={onOpenSummary}
-                  className="mt-3 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500"
+                  className="mt-3 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent"
                 >
                   Ver resumo final do cenário
                 </button>
@@ -1508,13 +1508,13 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
         {hovered && (
           <div
-            className="pointer-events-none fixed z-50 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs text-slate-100 shadow-xl"
+            className="pointer-events-none fixed z-50 rounded-lg border border-border bg-surface/95 px-3 py-2 text-xs text-ink shadow-xl"
             style={{ left: hovered.clientX + 12, top: hovered.clientY + 12 }}
           >
-            <div className="font-semibold text-white">
+            <div className="font-semibold text-ink">
               {hovered.meta?.name ?? `Pessoa #${hovered.snap.personId}`} ({hovered.snap.age} anos)
             </div>
-            <div className="mt-0.5 text-slate-300">
+            <div className="mt-0.5 text-muted">
               {DISTRICT_LABELS[hovered.snap.district]} · {SECTOR_LABELS[hovered.snap.sector]}
             </div>
             <div className="mt-1 grid grid-cols-3 gap-2 tabular-nums text-[11px]">
@@ -1523,7 +1523,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               <span>Felic.: {Math.round(hovered.snap.happiness)}</span>
             </div>
             {(hovered.snap.challengeStance || hovered.snap.hasPrivateShelter) && (
-              <div className="mt-1 text-[10px] text-amber-300">
+              <div className="mt-1 text-[10px] text-warn">
                 {hovered.snap.challengeStance
                   ? `Postura: ${STANCE_LABEL_PT[hovered.snap.challengeStance]}`
                   : ''}
@@ -1535,7 +1535,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       </div>
 
       {/* Compact Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-raised px-3 py-1.5 text-[11px] text-muted">
         <div className="flex flex-wrap items-center gap-3">
           {legendItems.map((item) => (
             <span key={item.label} className="inline-flex items-center gap-1.5">
@@ -1547,7 +1547,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             </span>
           ))}
         </div>
-        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-3 text-muted">
           <span>Menor: criança</span>
           <span>Coroa: governante</span>
           <span>Anel: 65+ / acomp.</span>
@@ -1560,6 +1560,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
 function PaletteIcon() {
   return (
-    <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-emerald-400 to-amber-400" />
+    <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-gradient-to-tr from-accent via-good to-warn" />
   );
 }
