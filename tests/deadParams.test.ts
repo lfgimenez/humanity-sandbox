@@ -59,7 +59,7 @@ export function findDeadParams(baseScenario: ScenarioConfig): Array<{ param: str
       if (typeof value !== 'number') continue;
       let maxChange = 0;
       for (const dir of [1, -1]) {
-        const next = value === 0 ? (dir > 0 ? 0.3 : 0) : value * (1 + 0.3 * dir);
+        const next: number = value === 0 ? (dir > 0 ? 0.3 : 0) : value * (1 + 0.3 * dir);
         if (next === value) continue;
         const scenario = { ...baseScenario, [moduleKey]: { ...mod, [key]: next } } as ScenarioConfig;
         const vals = indicatorsFor(scenario);
