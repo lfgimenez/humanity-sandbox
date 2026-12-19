@@ -805,6 +805,10 @@ export function computeYearMetrics(params: {
     meanAgeAtDeath,
     prematureDeaths,
     dependencyRatio,
+    medianAdultIncome: Number(adultMedianIncome.toFixed(2)),
+    subsistenceCostAdult: Number(
+      (SIMULATION_CONFIG.economy.subsistenceCostAdult * livingCostIndex).toFixed(2)
+    ),
     totalFertilityRate,
     gdp: Number(effectiveGdp.toFixed(2)),
     gdpPerCapita: Number(safeDiv(effectiveGdp, pop).toFixed(2)),

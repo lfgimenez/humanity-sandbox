@@ -102,3 +102,20 @@ describe('Pacote F — S-03: catástrofe não melhora a nota', () => {
     expect(hit.overall).toBeLessThan(base.overall);
   });
 });
+
+describe('Pacote F — S-04: sem bônus por nome', () => {
+  it('miséria universal não conta como equidade', () => {
+    const last = baselineRun().metrics.at(-1)!;
+    const equity = (m: YearMetrics) => computeSnapshotScore(m).pillars.find((p) => p.key === 'equity')!.score;
+    const misery: YearMetrics = { ...last, incomeGini: 0, wealthGini: 0, medianAdultIncome: 0 };
+    expect(equity(misery)).toBe(0);
+    const half: YearMetrics = { ...last, medianAdultIncome: (last.subsistenceCostAdult ?? 900) * 0.5 };
+    expect(equity(half)).toBeLessThan(equity({ ...last, medianAdultIncome: (last.subsistenceCostAdult ?? 900) * 2 }));
+  });
+
+  it('as métricas trazem a renda mediana adulta e o custo de subsistência', () => {
+    const last = baselineRun(10).metrics.at(-1)!;
+    expect(last.medianAdultIncome).toBeGreaterThan(0);
+    expect(last.subsistenceCostAdult).toBeGreaterThan(0);
+  });
+});

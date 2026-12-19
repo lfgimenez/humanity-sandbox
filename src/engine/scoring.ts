@@ -148,11 +148,14 @@ export function computeSnapshotScore(
     m.povertyCounts.high;
   const extremeShare = adultsCount > 0 ? m.povertyCounts.extreme / adultsCount : 0;
   const homelessShare = m.homelessCount / Math.max(1, m.population);
-  const equityRaw =
+  const distributionScore =
     0.45 * clamp((0.68 - m.incomeGini) / 0.5, 0, 1) * 10 +
     0.2 * clamp((0.92 - m.wealthGini) / 0.6, 0, 1) * 10 +
     0.25 * clamp(1 - extremeShare * 2.5, 0, 1) * 10 +
     0.1 * clamp(1 - homelessShare * 5, 0, 1) * 10;
+  // S-04: universal misery is not equity. Equity is scaled by sufficiency: the median adult income
+  // over the adult subsistence cost, capped at 1.
+  const equityRaw = distributionScore * computeIncomeSufficiency(m);
 
   // 4. Institutions & Freedom (15%): legitimacy net of its freedom share, so freedom counts once.
   const freedomContrib = m.causalBreakdown.legitimacy.freedomContrib;
@@ -230,6 +233,15 @@ export function computeSnapshotScore(
     overall: round2(overall),
     pillars,
   };
+}
+
+/**
+ * S-04: min(1, median adult income / adult subsistence cost). Returns 1 when the metrics carry no
+ * income data (snapshots built before S-04).
+ */
+export function computeIncomeSufficiency(m: YearMetrics): number {
+  if (m.medianAdultIncome === undefined || !m.subsistenceCostAdult) return 1;
+  return clamp(m.medianAdultIncome / m.subsistenceCostAdult, 0, 1);
 }
 
 /** S-01: freedom below this share of its maximum triggers the optional normative penalty. */

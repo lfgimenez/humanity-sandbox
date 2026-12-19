@@ -708,6 +708,10 @@ export interface YearMetrics {
   prematureDeaths?: number;
   /** S-03: (people under 15 + people 65 and over) / people aged 15 to 64. */
   dependencyRatio?: number;
+  /** S-04: median annual income of adults (18+). */
+  medianAdultIncome?: number;
+  /** S-04: annual subsistence cost of one adult at this year's living-cost index. */
+  subsistenceCostAdult?: number;
   totalFertilityRate: number;
   gdp: number;
   gdpPerCapita: number;
