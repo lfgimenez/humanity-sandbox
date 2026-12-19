@@ -168,3 +168,36 @@ describe('Pacote F — S-08: dois nomes para a nota', () => {
     expect(texts.filter((t) => /\bScore\b/.test(t))).toEqual([]);
   });
 });
+
+describe('Pacote F — S-09: pesos ajustáveis', () => {
+  it('os quatro perfis somam 1 e o Equilibrado reproduz a nota padrão', async () => {
+    const { SCORE_WEIGHT_PROFILES } = await import('../src/engine/scoring');
+    const ids = Object.keys(SCORE_WEIGHT_PROFILES).sort();
+    expect(ids).toEqual(['balanced', 'freedom', 'sustainability', 'wellbeing']);
+    for (const p of Object.values(SCORE_WEIGHT_PROFILES)) {
+      expect(Object.values(p.weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    }
+    const st = baselineRun(60);
+    const def = computeScenarioScore(st.metrics, st.events);
+    const bal = computeScenarioScore(st.metrics, st.events, { weights: SCORE_WEIGHT_PROFILES.balanced.weights });
+    expect(bal.overall).toBe(def.overall);
+  });
+
+  it('o peso muda a nota na direção do pilar favorecido, e o modo livre normaliza', async () => {
+    const { SCORE_WEIGHT_PROFILES } = await import('../src/engine/scoring');
+    const st = baselineRun(60);
+    const base = computeScenarioScore(st.metrics, st.events);
+    const best = [...base.pillars].sort((a, b) => b.score - a.score)[0]!;
+    const worst = [...base.pillars].sort((a, b) => a.score - b.score)[0]!;
+    const tilt = (key: string, w: number) => {
+      const weights = { ...SCORE_WEIGHT_PROFILES.balanced.weights, [key]: w };
+      return computeScenarioScore(st.metrics, st.events, { weights }).overall;
+    };
+    expect(tilt(best.key, 2)).toBeGreaterThan(base.overall);
+    expect(tilt(worst.key, 2)).toBeLessThan(base.overall);
+    const doubled = Object.fromEntries(
+      Object.entries(SCORE_WEIGHT_PROFILES.balanced.weights).map(([k, v]) => [k, v * 2])
+    ) as typeof SCORE_WEIGHT_PROFILES.balanced.weights;
+    expect(computeScenarioScore(st.metrics, st.events, { weights: doubled }).overall).toBe(base.overall);
+  });
+});

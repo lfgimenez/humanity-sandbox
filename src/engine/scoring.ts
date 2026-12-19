@@ -112,7 +112,7 @@ export function computeSnapshotScore(
       return {
         key,
         labelPt: meta.labelPt,
-        weight: meta.weight,
+        weight: resolveWeight(key, options?.weights),
         score: key === 'environment' ? round2(envRaw) : 0,
         descriptionPt: meta.descriptionPt,
       };
@@ -232,7 +232,7 @@ export function computeSnapshotScore(
     return {
       key,
       labelPt: meta.labelPt,
-      weight: meta.weight,
+      weight: resolveWeight(key, options?.weights),
       score: rawByKey[key],
       descriptionPt: meta.descriptionPt,
     };
@@ -263,6 +263,15 @@ export function computeIncomeSufficiency(m: YearMetrics): number {
 export const NORMATIVE_FREEDOM_THRESHOLD = 0.18;
 /** S-01: overall cap applied by the optional normative penalty. */
 export const NORMATIVE_FREEDOM_CAP = 6.2;
+
+function resolveWeight(key: ScorePillarKey, weights?: ScoreWeights): number {
+  if (!weights) return SCORE_PILLAR_META[key].weight;
+  const total = (Object.keys(SCORE_PILLAR_META) as ScorePillarKey[]).reduce(
+    (sum, k) => sum + Math.max(0, weights[k] ?? 0),
+    0
+  );
+  return total > 0 ? Math.max(0, weights[key] ?? 0) / total : SCORE_PILLAR_META[key].weight;
+}
 
 /**
  * S-01: pillars are combined by a weighted geometric mean (as the HDI does since 2010): a very
@@ -317,7 +326,42 @@ function computeGrowthNorm(realGdpPerCapita: number, reference: YearMetrics, yea
   return clamp((rate - GROWTH_SCORE_FLOOR) / GROWTH_SCORE_SPAN, 0, 1);
 }
 
+export type ScoreWeights = Record<ScorePillarKey, number>;
+export type ScoreWeightProfileId = 'balanced' | 'wellbeing' | 'freedom' | 'sustainability';
+
+/**
+ * S-09: ready-made weight profiles. The weights are a value judgement; the profiles make it explicit.
+ * Each profile sums to 1. "balanced" is the historical 25/20/18/15/12/10 split.
+ */
+export const SCORE_WEIGHT_PROFILES: Record<
+  ScoreWeightProfileId,
+  { labelPt: string; descriptionPt: string; weights: ScoreWeights }
+> = {
+  balanced: {
+    labelPt: 'Equilibrado',
+    descriptionPt: 'Pesos de referência do modelo, com o bem-estar à frente.',
+    weights: { wellbeing: 0.25, prosperity: 0.2, equity: 0.18, institutions: 0.15, environment: 0.12, demography: 0.1 },
+  },
+  wellbeing: {
+    labelPt: 'Bem-estar',
+    descriptionPt: 'Prioriza saúde, felicidade e ausência de fome.',
+    weights: { wellbeing: 0.4, prosperity: 0.15, equity: 0.15, institutions: 0.1, environment: 0.1, demography: 0.1 },
+  },
+  freedom: {
+    labelPt: 'Liberdade',
+    descriptionPt: 'Prioriza instituições legítimas e liberdade percebida.',
+    weights: { wellbeing: 0.2, prosperity: 0.15, equity: 0.1, institutions: 0.4, environment: 0.08, demography: 0.07 },
+  },
+  sustainability: {
+    labelPt: 'Sustentabilidade',
+    descriptionPt: 'Prioriza ambiente e solo preservados ao longo dos séculos.',
+    weights: { wellbeing: 0.2, prosperity: 0.1, equity: 0.15, institutions: 0.1, environment: 0.35, demography: 0.1 },
+  },
+};
+
 export interface ScoreOptions {
+  /** S-09: pillar weights (free mode or a profile from SCORE_WEIGHT_PROFILES); normalised to sum 1. */
+  weights?: ScoreWeights;
   /** S-05: Year 0 metrics; prosperity then scores growth since Year 0 instead of the GDP level. */
   reference?: YearMetrics;
   /** S-01: apply the overall cap when perceived freedom is very low (off by default). */

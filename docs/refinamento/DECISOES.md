@@ -134,3 +134,7 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Decisão:** a penalidade passa a ser 0,25 ponto por troca de regime por século, com teto de 0,8. História com menos de 100 anos conta como um século, o que mantém o valor antigo nas execuções curtas. Três trocas em 100 anos custam 0,75; três em 500 anos custam 0,15.
 - **Custo humano da transição:** não entrou como acréscimo na penalidade. As transições violentas (M-21) já produzem anos de conflito, perda de capital e mortes. Essas perdas entram no bem-estar pelas mortes prematuras acumuladas (S-03) e na prosperidade pela produção. Somá-las de novo na penalidade contaria a mesma variável duas vezes (S-01).
 - **Alternativa:** acréscimo por transição violenta proporcional aos anos de conflito. Fica como opção se a revisão humana preferir punir a violência em si, além das perdas.
+
+### D-21. S-09: perfis de peso
+- **Decisão:** `ScoreOptions.weights` recebe pesos por pilar, normalizados para somar 1 (modo livre). `SCORE_WEIGHT_PROFILES` traz quatro perfis: Equilibrado (25/20/18/15/12/10, o padrão), Bem-estar (bem-estar 40%), Liberdade (instituições 40%) e Sustentabilidade (ambiente 35%). Os demais pesos de cada perfil foram reduzidos de forma proporcional, com arredondamento. O ranking dos 30 cenários nos quatro perfis está em `docs/refinamento/ranking-perfis.md`.
+- **Alternativa:** só três perfis, como na seção 7 do documento. O prompt do Pacote F pede quatro, com o Equilibrado; segui o prompt.
