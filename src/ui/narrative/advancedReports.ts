@@ -16,6 +16,7 @@ import type {
 } from '../../engine/types';
 import { formatNum, formatUsd } from '../utils/format';
 import { pluralPt } from './reportBuilder';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export interface ComparatorPillarRow {
   key: ScorePillarKey;
@@ -385,6 +386,7 @@ export function formatComparatorReportAsMarkdown(
   lines.push(
     `- **Cenário B (Ano ${sideB.finalYear}):** ${sideB.governmentPt} · ${sideB.economyPt} · ${sideB.environmentPt} · Nota do cenário **${formatNum(sideB.score.overall, 2)}/10** (${sideB.score.gradeLabelPt})`
   );
+  lines.push(`> ${TOY_MODEL_NOTE_PT}`);
   lines.push('');
   lines.push('## Síntese Analítica');
   lines.push(narrativeText);
@@ -624,6 +626,7 @@ export function formatMonteCarloReportAsMarkdown(
   lines.push(
     `- **Robustez:** Sobrevivência ${formatNum(report.survivalPct, 1)}% · Estabilidade de Regime ${formatNum(report.regimeStabilityPct, 1)}% · Média de ${formatNum(report.avgGlobalEvents, 1)} eventos globais`
   );
+  lines.push(`> ${TOY_MODEL_NOTE_PT}`);
   lines.push('');
   lines.push('## Síntese Estatística');
   lines.push(narrativeText);

@@ -167,3 +167,9 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - A faixa já tinha um segmento por período (`buildRegimeSpans`, pacote H). Esta etapa liga cada segmento ao evento `regime_change` que o abriu (`annotateRegimeSpans`: mesmo regime de destino, ano a um de distância). A dica de cada segmento diz como o regime entrou ("Entrou por golpe militar (violenta, 2 anos de conflito)"), e transição violenta leva uma borda esquerda no tom de alerta. Um parágrafo só para leitor de tela lista todos os regimes (`aria-describedby` da linha do tempo).
 - Estado vazio: sem eventos ou sem métricas, a faixa não tem segmentos nem texto extra. Testes em `tests/uiStagePacote.test.ts`.
 - **Não conferido no navegador:** a borda de transição violenta e o contraste dos dois tons alternados.
+
+### F-09. Aviso de modelo de brinquedo
+- O aviso existia na aba Nota, em Novo experimento e no README. Passa a vir de uma constante só (`TOY_MODEL_NOTE_PT` em `src/ui/copy/toyModel.ts`), usada na aba Nota, na dica do selo da nota (faixa de indicadores) e acima da nota em `NarrativeSummaryModal`, `ComparatorReportModal` e `MonteCarloReportModal`.
+- **Relatórios exportados:** os três Markdown (simulação, comparador, Monte Carlo) trazem o aviso em citação logo depois do resumo. O da simulação acrescenta que a nota vem de uma semente ("uma história possível").
+- Teste: `tests/uiRelatorioAviso.test.ts`.
+- **Não conferido no navegador:** o espaçamento do aviso nos três modais.

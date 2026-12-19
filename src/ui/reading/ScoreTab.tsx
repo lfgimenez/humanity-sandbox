@@ -1,6 +1,7 @@
 import React from 'react';
 import { SCORE_NAMES_PT, SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
 import type { ScenarioConfig, ScenarioScoreResult } from '../../engine/types';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Button } from '../primitives/Button';
 import { formatNum, roundTo } from '../utils/format';
@@ -110,7 +111,7 @@ export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, o
       </div>
 
       <p className="m-0 text-[12px] text-muted">
-        Modelo de brinquedo: serve para comparar hipóteses, não para prever países.
+        {TOY_MODEL_NOTE_PT}
       </p>
     </div>
   );

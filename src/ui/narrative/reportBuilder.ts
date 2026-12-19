@@ -5,6 +5,7 @@ import {
   computeScenarioScore,
   computeSmoothedInfantMortalityRate,
   computeSnapshotScore,
+  SINGLE_SEED_NOTE_PT,
 } from '../../engine/scoring';
 import type {
   ActiveChallengeState,
@@ -22,6 +23,7 @@ import type {
   YearMetrics,
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatUsd } from '../utils/format';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export function pluralPt(count: number, singular: string, plural: string): string {
   return Math.abs(count) === 1 ? singular : plural;
@@ -663,6 +665,7 @@ export function formatReportAsMarkdown(
   lines.push(
     `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
   );
+  lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);

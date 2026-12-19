@@ -34,6 +34,7 @@ import {
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
 import { formatNum, formatUsd } from '../utils/format';
 import { Modal } from '../primitives';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 interface NarrativeSummaryModalProps {
   open: boolean;
@@ -264,6 +265,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             <>
               {/* Composite Overall Score Card */}
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-3.5">
+                <p className="m-0 mb-2 text-[12px] text-muted">{TOY_MODEL_NOTE_PT}</p>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-wider text-accent">

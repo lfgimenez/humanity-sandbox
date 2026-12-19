@@ -1,5 +1,6 @@
 import React from 'react';
 import { gradeLabelForScore, SCORE_NAMES_PT, SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 import { Popover } from '../primitives/Popover';
 import { formatNum } from '../utils/format';
 
@@ -29,7 +30,7 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({ overall, viewYear, pilla
       type="button"
       {...tp}
       onClick={onOpen ?? (tp?.onClick as (() => void) | undefined)}
-      title="Ver como a nota é calculada"
+      title={`Ver como a nota é calculada. ${TOY_MODEL_NOTE_PT}`}
       className="flex h-full w-full min-w-0 flex-col gap-1 bg-raised px-4 py-3 text-left transition hover:brightness-95"
     >
       <span className="label truncate text-muted">{SCORE_NAMES_PT.scenario} · {viewYear} anos</span>

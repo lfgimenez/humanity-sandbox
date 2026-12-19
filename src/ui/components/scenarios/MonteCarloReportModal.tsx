@@ -10,6 +10,7 @@ import { formatNum } from '../../utils/format';
 import { triggerFileDownload } from '../../utils/scenarioIO';
 import { GeminiKeyPanel } from './GeminiKeyPanel';
 import { Modal } from '../../primitives';
+import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
 
 interface MonteCarloReportModalProps {
   open: boolean;
@@ -141,6 +142,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {tab === 'report' && (
             <>
+              <p className="m-0 text-[12px] text-muted">{TOY_MODEL_NOTE_PT}</p>
               {/* Nota do cenário probabilística Banner */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-raised p-4 md:grid-cols-4">
                 <div className="rounded-lg border border-accent/30 bg-accent/10 p-3 md:col-span-2">
