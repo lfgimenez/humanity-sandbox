@@ -47,7 +47,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-bg/60 backdrop-blur-xs sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
