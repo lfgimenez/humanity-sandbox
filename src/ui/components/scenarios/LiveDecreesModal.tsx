@@ -53,10 +53,10 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
 
   return (
     <Modal open={open} onClose={onClose} labelledBy="live-decrees-title" size="2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-2">
-            <ScrollText className="h-4 w-4 text-emerald-500" />
-            <h2 id="live-decrees-title" className="text-sm font-bold text-slate-900 dark:text-white">
+            <ScrollText className="h-4 w-4 text-good" />
+            <h2 id="live-decrees-title" className="text-sm font-bold text-ink">
               Decretos ao Vivo & Injeção de Eventos (Ano {maxYear})
             </h2>
           </div>
@@ -64,7 +64,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal de decretos e eventos"
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="rounded-lg p-1 text-muted hover:bg-raised"
           >
             <X className="h-4 w-4" />
           </button>
@@ -73,7 +73,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
           {/* Decrees */}
           <div>
-            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               Aprovar Decretos Imediatos
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -82,26 +82,26 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                 return (
                   <div
                     key={d.id}
-                    className="flex flex-col justify-between rounded-lg border border-slate-200 p-2.5 dark:border-slate-800"
+                    className="flex flex-col justify-between rounded-lg border border-border p-2.5"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white">{d.namePt}</span>
+                        <span className="font-bold text-ink">{d.namePt}</span>
                         {count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good">
                             <CheckCircle2 className="h-2.5 w-2.5" />
                             {count}×
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      <p className="mt-1 text-[11px] text-muted">
                         {d.descriptionPt}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onApplyDecree(d.id)}
-                      className="mt-2.5 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+                      className="mt-2.5 rounded-md bg-good px-2.5 py-1 text-[11px] font-semibold text-on-accent transition hover:bg-good"
                     >
                       Aprovar no Ano {maxYear}
                     </button>
@@ -112,37 +112,37 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
           </div>
 
           {/* Live Event Injection */}
-          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="border-t border-border pt-4">
             <div className="mb-2 flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-purple-500" />
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <Zap className="h-3.5 w-3.5 text-accent" />
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">
                 Injetar Evento Global (Ano {minEventYear} a {durationYears})
               </h3>
             </div>
             {horizonReached ? (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+              <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
                 Horizonte da simulação ({durationYears} anos) já atingido. Aumente a duração em
                 Configurar ou reinicie para agendar novos eventos.
               </p>
             ) : (
               <div className="flex flex-wrap items-end gap-2">
                 <label>
-                  <span className="mb-1 block text-[10px] text-slate-500">Ano</span>
+                  <span className="mb-1 block text-[10px] text-muted">Ano</span>
                   <input
                     type="number"
                     min={minEventYear}
                     max={durationYears}
                     value={clampedEventYear}
                     onChange={(e) => setEventYear(Number(e.target.value) || minEventYear)}
-                    className="w-24 rounded border border-slate-300 bg-white px-2 py-1.5 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+                    className="w-24 rounded border border-border bg-surface px-2 py-1.5 tabular-nums"
                   />
                 </label>
                 <label className="flex-1">
-                  <span className="mb-1 block text-[10px] text-slate-500">Tipo de Evento</span>
+                  <span className="mb-1 block text-[10px] text-muted">Tipo de Evento</span>
                   <select
                     value={eventType}
                     onChange={(e) => setEventType(e.target.value as GlobalEventType)}
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800"
+                    className="w-full rounded border border-border bg-surface px-2 py-1.5"
                   >
                     {INJECTABLE_EVENTS.map((ev) => (
                       <option key={ev.type} value={ev.type}>
@@ -160,7 +160,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                       type: eventType,
                     });
                   }}
-                  className="rounded-lg bg-purple-600 px-3.5 py-1.5 font-semibold text-white hover:bg-purple-500"
+                  className="rounded-lg bg-accent px-3.5 py-1.5 font-semibold text-on-accent hover:bg-accent"
                 >
                   Injetar Evento
                 </button>
@@ -174,7 +174,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                   .map((s, i) => (
                     <span
                       key={`${s.year}-${s.type}-${i}`}
-                      className="rounded border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] text-purple-700 dark:text-purple-300"
+                      className="rounded border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] text-accent"
                     >
                       Ano {s.year}: {s.type}
                     </span>
