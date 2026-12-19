@@ -15,7 +15,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getChallengePrivatePrepLabels } from '../../engine/challenges';
 import type {
   CityState,
@@ -26,7 +26,6 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../engine/types';
-import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   buildSummaryCacheKey,
   type NarrativeController,
@@ -45,6 +44,7 @@ import {
 } from '../narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
 import { formatNum, formatUsd } from '../utils/format';
+import { Modal } from '../primitives';
 
 interface NarrativeSummaryModalProps {
   open: boolean;
@@ -91,8 +91,6 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     ok: boolean;
     detailPt: string;
   } | null>(null);
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   useEffect(() => {
     setConnectionResult(null);
@@ -213,17 +211,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-5 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="narrative-summary-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-800 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="narrative-summary-title" size="5xl" tall>
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
@@ -1024,8 +1012,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             Fechar
           </button>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };
 

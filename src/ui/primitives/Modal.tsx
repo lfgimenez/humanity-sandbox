@@ -4,14 +4,16 @@ import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { Button } from './Button';
 import { cx } from './cx';
 
-export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
+export type ModalSize = 'md' | 'lg' | '2xl' | '3xl' | '4xl' | '5xl' | '7xl';
 
 const SIZES: Record<ModalSize, string> = {
-  sm: 'sm:max-w-md',
-  md: 'sm:max-w-2xl',
-  lg: 'sm:max-w-4xl',
-  xl: 'sm:max-w-7xl',
-  full: 'sm:max-w-[96vw]',
+  md: 'sm:max-w-md',
+  lg: 'sm:max-w-lg',
+  '2xl': 'sm:max-w-2xl',
+  '3xl': 'sm:max-w-3xl',
+  '4xl': 'sm:max-w-4xl',
+  '5xl': 'sm:max-w-5xl',
+  '7xl': 'sm:max-w-7xl',
 };
 
 export interface ModalProps {
@@ -34,7 +36,7 @@ export const Modal: React.FC<ModalProps> = ({
   open,
   onClose,
   labelledBy,
-  size = 'md',
+  size = '2xl',
   tall = false,
   className,
   children,

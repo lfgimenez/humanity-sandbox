@@ -1,6 +1,5 @@
 import { Award, Check, Columns2, Copy, Download, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import {
   type ComparatorFullReport,
@@ -10,6 +9,7 @@ import {
 import { formatNum } from '../../utils/format';
 import { triggerFileDownload } from '../../utils/scenarioIO';
 import { GeminiKeyPanel } from './GeminiKeyPanel';
+import { Modal } from '../../primitives';
 
 interface ComparatorReportModalProps {
   open: boolean;
@@ -28,8 +28,6 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   colorA,
   colorB,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const [tab, setTab] = useState<'report' | 'gemini'>('report');
   const [copied, setCopied] = useState(false);
@@ -77,17 +75,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-5 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="comparator-report-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-800 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="comparator-report-title" size="5xl" tall>
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
@@ -407,7 +395,6 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
             />
           )}
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };

@@ -1,8 +1,8 @@
 import { CheckCircle2, ScrollText, X, Zap } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DECREE_CATALOG } from '../../../engine/decrees';
 import type { DecreeId, GlobalEventType, ScheduledEvent } from '../../../engine/types';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import { Modal } from '../../primitives';
 
 interface LiveDecreesModalProps {
   open: boolean;
@@ -35,8 +35,6 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
   onApplyDecree,
   onInjectEvent,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const horizonReached = maxYear >= durationYears;
   const minEventYear = Math.min(durationYears, maxYear + 1);
@@ -54,17 +52,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
   const clampedEventYear = Math.max(minEventYear, Math.min(durationYears, Math.round(eventYear)));
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="live-decrees-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="live-decrees-title" size="2xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <ScrollText className="h-4 w-4 text-emerald-500" />
@@ -195,7 +183,6 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };

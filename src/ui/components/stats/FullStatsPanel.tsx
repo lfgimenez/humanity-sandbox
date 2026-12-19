@@ -1,5 +1,5 @@
 import { Maximize2, X } from 'lucide-react';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -19,7 +19,6 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
 import { formatNum, formatUsd } from '../../utils/format';
 import {
   extractChartMilestones,
@@ -30,6 +29,7 @@ import { AgePyramidChart } from './AgePyramidChart';
 import { CausalXRayCard } from './CausalXRayCard';
 import { GroupComparisonPanel } from './GroupComparisonPanel';
 import { PoliticalCompassCard } from './PoliticalCompassCard';
+import { Modal } from '../../primitives';
 
 interface FullStatsPanelProps {
   metrics: YearMetrics[];
@@ -65,9 +65,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   const [subTab, setSubTab] = useState<StatsSubTab>('demography');
   const [milestoneMode, setMilestoneMode] = useState<MilestoneFilterMode>('major');
   const [expanded, setExpanded] = useState(false);
-  const expandedModalRef = useRef<HTMLDivElement>(null);
   const closeExpanded = useCallback(() => setExpanded(false), []);
-  useAccessibleModal(expanded, expandedModalRef, closeExpanded);
 
   const milestones = useMemo(
     () => extractChartMilestones(events, milestoneMode),
@@ -755,17 +753,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
       </div>
 
       {expanded && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="expanded-stats-title"
-        >
-          <div
-            ref={expandedModalRef}
-            tabIndex={-1}
-            className="flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-800 dark:bg-slate-900"
-          >
+        <Modal open={true} onClose={closeExpanded} labelledBy="expanded-stats-title" size="7xl" tall>
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <h2
@@ -789,8 +777,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             </div>
             {renderSubTabs(false)}
             {renderDashboardContent(true)}
-          </div>
-        </div>
+          </Modal>
       )}
     </>
   );

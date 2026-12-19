@@ -1,5 +1,5 @@
 import { GitFork, X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ECONOMY_PRESETS,
   GOVERNMENT_PRESETS,
@@ -17,7 +17,7 @@ import type {
   ReligiousPolicyPresetId,
   ScenarioConfig,
 } from '../../../engine/types';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import { Modal } from '../../primitives';
 
 interface ForkModalProps {
   open: boolean;
@@ -40,8 +40,6 @@ export const ForkModal: React.FC<ForkModalProps> = ({
   onForkInPlace,
   onForkAndCompare,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const [govId, setGovId] = useState<GovernmentPresetId>(currentGovernment.id);
   const [econId, setEconId] = useState<EconomicPresetId>(currentEconomy.id);
@@ -65,17 +63,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="fork-modal-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="fork-modal-title" size="lg">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <GitFork className="h-4 w-4 text-sky-500" />
@@ -180,7 +168,6 @@ export const ForkModal: React.FC<ForkModalProps> = ({
             Bifurcar e Comparar lado a lado
           </button>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };

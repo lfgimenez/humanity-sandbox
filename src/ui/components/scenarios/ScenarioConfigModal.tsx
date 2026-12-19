@@ -1,5 +1,5 @@
 import { Download, Plus, Sliders, Trash2, Upload, X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CITY_ENVIRONMENTS } from '../../../engine/environments';
 import {
   ECONOMY_PRESETS,
@@ -23,9 +23,9 @@ import type {
 } from '../../../engine/types';
 import { SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
 import { DISTRICT_LABELS } from '../../utils/format';
 import { MAX_IMPORT_JSON_BYTES, parseImportedScenarioJson } from '../../utils/scenarioIO';
+import { Modal } from '../../primitives';
 
 interface ScenarioConfigModalProps {
   open: boolean;
@@ -72,8 +72,6 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
   onExportJson,
   onExportCsv,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const [tab, setTab] = useState<ConfigTab>('government');
   const [draft, setDraft] = useState<ScenarioConfig>(scenario);
@@ -195,17 +193,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="scenario-config-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="scenario-config-title" size="3xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
@@ -763,8 +751,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
             Aplicar e Reiniciar Cenário
           </button>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };
 

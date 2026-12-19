@@ -1,13 +1,13 @@
 import { AlertTriangle, X } from 'lucide-react';
-import React, { useRef } from 'react';
+import React from 'react';
 import { MODEL_ASSUMPTIONS } from '../../engine/assumptions';
 import type {
   EconomicSystemModule,
   GovernmentModule,
   ReligiousPolicyModule,
 } from '../../engine/types';
-import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import { formatPct } from '../utils/format';
+import { Modal } from '../primitives';
 
 interface AssumptionsModalProps {
   open: boolean;
@@ -24,23 +24,11 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
   economy,
   religiousPolicy,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="assumptions-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="assumptions-title" size="2xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-500" />
@@ -130,7 +118,6 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
             </ul>
           </div>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };

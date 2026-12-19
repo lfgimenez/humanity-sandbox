@@ -1,5 +1,5 @@
 import { Flame, Plus, Shield, Trash2, Users, X } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CHALLENGE_CATALOG,
   CHALLENGE_ORDER,
@@ -12,7 +12,7 @@ import type {
   ScheduledChallenge,
   SocietyChallengeType,
 } from '../../../engine/types';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import { Modal } from '../../primitives';
 
 interface ChallengesModalProps {
   open: boolean;
@@ -43,8 +43,6 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
   onAddChallenge,
   onRemoveChallenge,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const [selectedType, setSelectedType] = useState<SocietyChallengeType>('meteor_impact');
   const [announceYear, setAnnounceYear] = useState(50);
@@ -105,17 +103,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="challenges-modal-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="challenges-modal-title" size="4xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-amber-500" />
@@ -437,7 +425,6 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };
