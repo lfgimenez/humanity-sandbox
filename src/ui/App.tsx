@@ -321,6 +321,8 @@ export const App: React.FC = () => {
                     opinionLeaders={sim.currentMetrics?.opinionLeaders}
                     governmentNamePt={sim.activeGovernment.namePt}
                     onOpenSummary={openNarrativeSummary}
+                    loadLedgers={sim.loadLedgers}
+                    ledgerKey={`${sim.scenario.id}:${sim.scenario.seed}:${sim.stateRevision}`}
                   />
                 </ErrorBoundary>
               </section>

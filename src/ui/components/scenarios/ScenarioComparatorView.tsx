@@ -765,9 +765,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           idBase="comparator-stage"
           ariaLabel="Visão dos dois palcos"
           variant="pill"
-          value={stageView === 'charts' ? 'city' : stageView}
+          value={stageView === 'charts' || stageView === 'ledger' ? 'city' : stageView}
           onChange={setStageView}
-          items={VIEW_TABS.filter((t) => t.id !== 'charts').map((t) => ({ id: t.id, label: t.label }))}
+          items={VIEW_TABS.filter((t) => t.id !== 'charts' && t.id !== 'ledger').map((t) => ({ id: t.id, label: t.label }))}
         />
         {stageView === 'city' && (
           <div role="group" aria-label="Vista da cidade" className="flex rounded-control border border-border p-0.5">

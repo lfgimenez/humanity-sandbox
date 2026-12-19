@@ -1,3 +1,4 @@
+import type { YearLedger } from '../../engine/ledger';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exportMetricsCSV, exportSimulationJSON } from '../../engine/simulation';
 import type {
@@ -398,6 +399,14 @@ export function useSimulation() {
     []
   );
 
+  /** F-03: os livros-razão anuais vêm do estado completo do motor. Chame só com a simulação pausada. */
+  const loadLedgers = useCallback(async (): Promise<YearLedger[]> => {
+    const client = clientRef.current;
+    if (!client) return [];
+    const fullState = await client.getState();
+    return fullState.ledgers;
+  }, []);
+
   const exportCurrentJson = useCallback(async () => {
     const client = clientRef.current;
     if (!client) return;
@@ -497,6 +506,7 @@ export function useSimulation() {
   }, [metrics, viewYear]);
 
   return {
+    loadLedgers,
     ready,
     error,
     scenario,

@@ -1,5 +1,6 @@
 import { HelpCircle, X } from 'lucide-react';
 import React, { useId, useMemo, useState } from 'react';
+import type { YearLedger } from '../../../engine/ledger';
 import type {
   ActiveChallengeState,
   CityState,
@@ -11,6 +12,7 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useLedgers } from '../../hooks/useLedgers';
 import { useThrottledValue } from '../../hooks/useThrottledValue';
 import { panelId, Tabs, tabId } from '../../primitives/Tabs';
 import { DistrictMap } from '../../stage/DistrictMap';
@@ -23,12 +25,13 @@ import {
 } from '../../utils/colors';
 import { CityMapCanvas } from '../CityMapCanvas';
 import { FullStatsPanel } from '../stats/FullStatsPanel';
+import { LedgerPanel } from '../stats/LedgerPanel';
 import { CivilizationRiverView } from './CivilizationRiverView';
 import { IsometricDioramaView } from './IsometricDioramaView';
 import { LivingHubsView } from './LivingHubsView';
 import { computeIncomeColorContext } from './viewDataHelpers';
 
-export type StageViewMode = 'city' | 'hubs' | 'river' | 'charts';
+export type StageViewMode = 'city' | 'hubs' | 'river' | 'charts' | 'ledger';
 export type CityViewMode = 'districts' | 'diorama' | 'map';
 
 interface CivilizationStageProps {
@@ -66,6 +69,10 @@ interface CivilizationStageProps {
   cityMode?: CityViewMode;
   onChangeCityMode?: (mode: CityViewMode) => void;
   onOpenSummary?: () => void;
+  /** F-03: lê os livros-razão anuais do motor. Sem isso a aba Economia não aparece. */
+  loadLedgers?: () => Promise<YearLedger[]>;
+  /** Muda quando a simulação recomeça, para a aba Economia buscar de novo. */
+  ledgerKey?: string;
 }
 
 export const VIEW_TABS: Array<{ id: StageViewMode; label: string; hint: string }> = [
@@ -73,6 +80,7 @@ export const VIEW_TABS: Array<{ id: StageViewMode; label: string; hint: string }
   { id: 'hubs', label: 'Fluxos', hint: 'Quem migra para onde' },
   { id: 'river', label: 'Séculos', hint: 'Como a sociedade mudou' },
   { id: 'charts', label: 'Gráficos', hint: 'Os números ano a ano' },
+  { id: 'ledger', label: 'Economia', hint: 'Para onde vai o dinheiro, ano a ano' },
 ];
 
 export const CITY_MODES: Array<{ id: CityViewMode; label: string; hint: string }> = [
@@ -86,6 +94,7 @@ const FOOTER_HINTS: Record<StageViewMode, string> = {
   hubs: 'Quem migra para onde. Clique em um núcleo ou personagem.',
   river: 'Como a sociedade mudou. Clique em um ano para voltar a ele.',
   charts: 'Os números ano a ano. Clique em um gráfico para ir ao ano.',
+  ledger: 'Para onde vai o dinheiro, ano a ano.',
 };
 
 const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
@@ -121,6 +130,8 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
   cityMode: cityModeProp,
   onChangeCityMode,
   onOpenSummary,
+  loadLedgers,
+  ledgerKey = '',
 }) => {
   const base = useId();
   const [legendOpen, setLegendOpen] = useState(false);
@@ -136,10 +147,14 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
   const incomeContext = useMemo(() => computeIncomeColorContext(snapshots, city), [snapshots, city]);
   const legendItems = useMemo(() => legendItemsFor(colorMode, incomeContext), [colorMode, incomeContext]);
 
-  const tabs = compact ? VIEW_TABS.filter((t) => t.id !== 'charts') : VIEW_TABS;
-  const view: StageViewMode = compact && activeView === 'charts' ? 'city' : activeView;
+  const tabs = VIEW_TABS.filter((t) => (!compact || (t.id !== 'charts' && t.id !== 'ledger')) && (t.id !== 'ledger' || loadLedgers));
+  const view: StageViewMode =
+    (compact && (activeView === 'charts' || activeView === 'ledger')) || (activeView === 'ledger' && !loadLedgers)
+      ? 'city'
+      : activeView;
+  const ledgerState = useLedgers(loadLedgers, view === 'ledger', !isPlaying, maxYear, ledgerKey);
   const showLens = !compact && (view === 'city' || view === 'hubs');
-  const showFooter = view !== 'charts' && view !== 'river' && !compact;
+  const showFooter = view !== 'charts' && view !== 'river' && view !== 'ledger' && !compact;
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface">
@@ -155,6 +170,7 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
           value={view}
           onChange={onChangeView}
           items={tabs.map((t) => ({ id: t.id, label: t.label }))}
+          className="max-sm:max-w-full max-sm:overflow-x-auto"
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full max-sm:flex-nowrap max-sm:justify-between">
           {view === 'city' && (
@@ -311,6 +327,16 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
               onSeekYear={onSeekYear}
             />
           </div>
+        )}
+
+        {view === 'ledger' && (
+          <LedgerPanel
+            ledgers={ledgerState.ledgers}
+            loading={ledgerState.loading}
+            error={ledgerState.error}
+            viewYear={viewYear}
+            isPlaying={isPlaying}
+          />
         )}
 
         {legendOpen && <LegendPopover legendItems={legendItems} onClose={() => setLegendOpen(false)} />}
