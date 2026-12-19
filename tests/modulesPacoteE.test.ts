@@ -303,3 +303,18 @@ describe('Pacote E — M-29: população e PIB de referência guardados no estad
     expect(src).not.toMatch(/gdp \/ \(100 \* 11000\)|livingCount \/ 100\b|initialCapital \/ 100\b/);
   });
 });
+
+describe('Pacote E — M-33: código morto removido', () => {
+  it('funções e campos sem uso não existem mais no motor', () => {
+    const dir = join(process.cwd(), 'src', 'engine');
+    const all = readdirSync(dir)
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => readFileSync(join(dir, f), 'utf8'))
+      .join('\n');
+    for (const name of ['function computeLegitimacy(', 'isAutocraticLineageRegime', 'polarizationBoost', 'lastYearBirthsByAgeGroup']) {
+      expect(all.includes(name), name).toBe(false);
+    }
+    const loader = readFileSync(join(process.cwd(), 'src', 'data', 'loader.ts'), 'utf8');
+    expect(loader.includes("includes('médic')")).toBe(false);
+  });
+});

@@ -784,17 +784,6 @@ export function computePoliticalSpectrum(
   };
 }
 
-export function computeLegitimacy(
-  livingPersons: Person[],
-  incomeGini: number,
-  security: number,
-  gov: GovernmentModule,
-  relPolicy: ReligiousPolicyModule
-): number {
-  return computeLegitimacyWithBreakdown(livingPersons, incomeGini, security, gov, relPolicy)
-    .legitimacy;
-}
-
 function classifyIdeologyPt(v: ValuesAxes): string {
   if (v.authority < -0.35 && v.collectivism < -0.2) return 'Libertário';
   if (v.tradition > 0.35 && v.authority > 0.15) return 'Conservador tradicionalista';
@@ -862,17 +851,6 @@ function isStatelessRegime(govId: GovernmentPresetId): boolean {
 
 function isMonarchyRegime(govId: GovernmentPresetId): boolean {
   return govId === 'absolute_monarchy' || govId === 'constitutional_monarchy';
-}
-
-function isAutocraticLineageRegime(govId: GovernmentPresetId): boolean {
-  return (
-    govId === 'military_dictatorship' ||
-    govId === 'totalitarian_dictatorship' ||
-    govId === 'autocracy' ||
-    govId === 'theocracy' ||
-    govId === 'oligarchy' ||
-    govId === 'central_planning'
-  );
 }
 
 function rulerTitleFor(govId: GovernmentPresetId, sex: 'M' | 'F'): string {
@@ -1023,16 +1001,15 @@ export function maintainActiveRuler(
   ruler: ActiveRuler | null;
   event?: SimulationEvent;
   legitimacyBonus: number;
-  polarizationBoost: number;
   contestedSuccession?: boolean;
 } {
   if (isStatelessRegime(gov.id)) {
-    return { ruler: null, legitimacyBonus: 0, polarizationBoost: 0 };
+    return { ruler: null, legitimacyBonus: 0 };
   }
 
   if (!currentRuler) {
     const fresh = initializeActiveRuler(year, livingPersons, leaders, gov, econ);
-    return { ruler: fresh, legitimacyBonus: 0, polarizationBoost: 0 };
+    return { ruler: fresh, legitimacyBonus: 0 };
   }
 
   let active = { ...currentRuler, termYears: Math.max(0, year - currentRuler.tookOfficeYear) };
@@ -1088,12 +1065,11 @@ export function maintainActiveRuler(
         },
       };
     } else {
-      return { ruler: null, legitimacyBonus: 0, polarizationBoost: 0 };
+      return { ruler: null, legitimacyBonus: 0 };
     }
   }
 
   let legitimacyBonus = 0;
-  let polarizationBoost = 0;
 
   if (active.style === 'populist_left' || active.style === 'populist_right') {
     // M-04: the honeymoon uses years of populism in power, which reelection does not reset.
@@ -1102,12 +1078,10 @@ export function maintainActiveRuler(
     gov.stateCapacity = Number(clamp(gov.stateCapacity - 0.005, 0.35, 1).toFixed(3));
     gov.corruption = Number(clamp(gov.corruption + 0.004, 0, 0.72).toFixed(3));
     gov.civilLiberty = Number(clamp(gov.civilLiberty - 0.004, 0.2, 1).toFixed(3));
-    polarizationBoost = 0.012;
   } else if (gov.id === 'military_dictatorship' || gov.id === 'totalitarian_dictatorship') {
-    polarizationBoost = 0.005;
   }
 
-  return { ruler: active, event, legitimacyBonus, polarizationBoost, contestedSuccession };
+  return { ruler: active, event, legitimacyBonus, contestedSuccession };
 }
 
 /**
@@ -1870,4 +1844,4 @@ export function alignReligionForGovernment(
   return currentRel;
 }
 
-export { isAutocraticLineageRegime, isMonarchyRegime };
+export { isMonarchyRegime };

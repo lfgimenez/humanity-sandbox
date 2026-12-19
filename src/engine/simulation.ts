@@ -397,7 +397,6 @@ export function createSimulation(
     events: [],
     metrics: [initialMetrics],
     prngState: prng.getState(),
-    lastYearBirthsByAgeGroup: {},
     ledgers: [],
     lastLedger: null,
   };
@@ -627,7 +626,6 @@ export function stepYear(
     infantDeaths: neonatalDeaths,
     maternalDeaths,
     maternalDeceased,
-    birthsByAgeBracket,
   } = runReproductionStep(
     nextYear,
     state.persons,
@@ -641,7 +639,6 @@ export function stepYear(
     healthBudgetPerCapita
   );
   state.nextPersonId = nextIdRef.value;
-  state.lastYearBirthsByAgeGroup = birthsByAgeBracket;
 
   // 11. Inheritance
   const inheritanceRes = runInheritanceStep(

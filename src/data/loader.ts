@@ -229,7 +229,7 @@ function generateTraits(raw: RawPerson, prng: SeededPRNG): {
   let riskPropensity = prng.range(0.15, 0.75);
   let healthFragility = prng.range(0.1, 0.65);
 
-  if (bio.includes('estud') || bio.includes('engenheir') || bio.includes('professor') || bio.includes('médic') || bio.includes('medic') || bio.includes('contador')) {
+  if (bio.includes('estud') || bio.includes('engenheir') || bio.includes('professor') || bio.includes('medic') || bio.includes('contador')) {
     conscientiousness += 0.12;
   }
   if (bio.includes('empreendedor') || bio.includes('startup') || bio.includes('migr') || bio.includes('motoboy')) {

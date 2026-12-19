@@ -972,7 +972,6 @@ export function runReproductionStep(
   infantDeaths: number;
   maternalDeaths: number;
   maternalDeceased: DeceasedRecord[];
-  birthsByAgeBracket: Record<string, number>;
 } {
   const fCfg = SIMULATION_CONFIG.fertility;
   const living = persons.filter((p) => p.alive);
@@ -1005,7 +1004,6 @@ export function runReproductionStep(
   let infantDeaths = 0;
   let maternalDeaths = 0;
   const maternalDeceased: DeceasedRecord[] = [];
-  const birthsByAgeBracket: Record<string, number> = {};
 
   const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
   const effectiveUnpartneredMult = fCfg.unpartneredMultiplier;
@@ -1045,7 +1043,6 @@ export function runReproductionStep(
 
     const father = woman.partnerId !== null ? byId.get(woman.partnerId) ?? null : null;
     const numBabies = prng.chance(fCfg.twinsProbability) ? 2 : 1;
-    const ageBracketKey = `${Math.floor(age / 5) * 5}`;
 
     for (let b = 0; b < numBabies; b++) {
       const sex = prng.chance(0.5) ? 'M' : 'F';
@@ -1244,7 +1241,6 @@ export function runReproductionStep(
 
       persons.push(newborn);
       births += 1;
-      birthsByAgeBracket[ageBracketKey] = (birthsByAgeBracket[ageBracketKey] ?? 0) + 1;
 
       logs.push({
         year,
@@ -1294,7 +1290,7 @@ export function runReproductionStep(
     }
   }
 
-  return { births, infantDeaths, maternalDeaths, maternalDeceased, birthsByAgeBracket };
+  return { births, infantDeaths, maternalDeaths, maternalDeceased };
 }
 
 export interface InheritanceStepResult {
