@@ -14,11 +14,9 @@ import type {
 import {
   computeIncomeColorContext,
   heatmapRgba,
-  legendItemsFor,
   personColor,
   HEATMAP_MODE_LABELS,
   type HeatmapMode,
-  MAP_COLOR_MODE_LABELS,
   type MapColorMode,
 } from '../utils/colors';
 import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsd, roundTo } from '../utils/format';
@@ -34,7 +32,6 @@ interface CityMapCanvasProps {
   isPlaying: boolean;
   darkTheme: boolean;
   colorMode: MapColorMode;
-  onChangeColorMode: (mode: MapColorMode) => void;
   heatmapMode: HeatmapMode;
   onChangeHeatmapMode: (mode: HeatmapMode) => void;
   onSelectPerson: (personId: number) => void;
@@ -176,7 +173,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   isPlaying,
   darkTheme,
   colorMode,
-  onChangeColorMode,
   heatmapMode,
   onChangeHeatmapMode,
   onSelectPerson,
@@ -1301,11 +1297,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     setZoom((z) => Math.max(0.75, Math.min(3.5, roundTo((z * factor), 2))));
   };
 
-  const legendItems = useMemo(
-    () => legendItemsFor(colorMode, incomeContext),
-    [colorMode, incomeContext]
-  );
-
   return (
     <div
       className={
@@ -1314,25 +1305,11 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface'
       }
     >
-      {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 text-[13px]">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 font-medium text-muted">
-            <PaletteIcon />
-            <span>Cores:</span>
-            <select
-              value={colorMode}
-              onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-ink"
-            >
-              {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MAP_COLOR_MODE_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-
+      {/* Canvas Viewport */}
+      <div ref={containerRef} className="relative flex-1 overflow-hidden">
+      {/* Controles flutuantes do mapa (D-05) */}
+      <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-start justify-between gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-control border border-border bg-surface/90 p-1 backdrop-blur-xs">
           <label className="flex items-center gap-1.5 font-medium text-muted">
             <Layers className="h-3.5 w-3.5" />
             <select
@@ -1370,7 +1347,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 rounded-control border border-border bg-surface/90 p-1 backdrop-blur-xs">
           {followPersonId !== null && (
             <span className="mr-1 inline-flex items-center gap-1 rounded bg-accent/15 px-2 py-0.5 text-[13px] font-medium text-accent">
               <LocateFixed className="h-3 w-3" />
@@ -1408,8 +1385,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         </div>
       </div>
 
-      {/* Canvas Viewport */}
-      <div ref={containerRef} className="relative flex-1 overflow-hidden">
         <canvas
           ref={canvasRef}
           tabIndex={0}
@@ -1535,32 +1510,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         )}
       </div>
 
-      {/* Compact Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-raised px-3 py-1.5 text-[13px] text-muted">
-        <div className="flex flex-wrap items-center gap-3">
-          {legendItems.map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span>{item.label}</span>
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-3 text-muted">
-          <span>Menor: criança</span>
-          <span>Coroa: governante</span>
-          <span>Anel: 65+ / acomp.</span>
-          <span>Linha rosa: casal</span>
-        </div>
-      </div>
     </div>
   );
 };
 
-function PaletteIcon() {
-  return (
-    <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-gradient-to-tr from-accent via-good to-warn" />
-  );
-}

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import { computeSnapshotScore } from '../../engine/scoring';
-import type { YearMetrics } from '../../engine/types';
+import type { ScenarioScoreResult, YearMetrics } from '../../engine/types';
 import { formatNum, formatSigned, formatUsdShort } from '../utils/format';
 import { ScoreBadge } from './ScoreBadge';
 import { Stat, type StatProps, type StatTone } from './Stat';
@@ -9,6 +8,7 @@ interface IndicatorStripProps {
   metrics: YearMetrics[];
   currentMetrics: YearMetrics | null;
   viewYear: number;
+  score: ScenarioScoreResult | null;
   onOpenScore?: () => void;
 }
 
@@ -102,9 +102,9 @@ export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
   metrics,
   currentMetrics,
   viewYear,
+  score,
   onOpenScore,
 }) => {
-  const score = useMemo(() => (currentMetrics ? computeSnapshotScore(currentMetrics) : null), [currentMetrics]);
 
   const stats = useMemo(() => {
     if (!currentMetrics) return [];

@@ -112,3 +112,17 @@ export function formatSigned(value: number, digits = 0): string {
   if (rounded === 0) return formatNum(0, digits);
   return `${value < 0 ? '−' : '+'}${formatNum(rounded, digits)}`;
 }
+
+export const RELIGION_LABEL_PT: Record<string, string> = {
+  cristianismo: 'Cristianismo',
+  islamismo: 'Islamismo',
+  hinduísmo: 'Hinduísmo',
+  budismo: 'Budismo',
+  'sem religião': 'Sem religião',
+  outras: 'Outras',
+};
+
+/** "US$ 7,9 mil" ou "US$ 842". */
+export function formatUsdText(value: number): string {
+  return `US$ ${formatUsdShort(value)}`;
+}

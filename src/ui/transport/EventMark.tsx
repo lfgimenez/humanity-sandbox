@@ -1,7 +1,7 @@
 import React from 'react';
 import type { MarkShape, MarkTone, TimelineMark } from '../utils/eventMarks';
 
-const TONE_CLASS: Record<MarkTone, string> = {
+export const TONE_CLASS: Record<MarkTone, string> = {
   warn: 'text-warn',
   bad: 'text-bad',
   muted: 'text-muted',
@@ -9,7 +9,7 @@ const TONE_CLASS: Record<MarkTone, string> = {
   accent: 'text-accent',
 };
 
-const Shape: React.FC<{ shape: MarkShape }> = ({ shape }) => {
+export const Shape: React.FC<{ shape: MarkShape }> = ({ shape }) => {
   switch (shape) {
     case 'triangle':
       return <polygon points="6,1.5 11,10.5 1,10.5" />;
@@ -49,4 +49,15 @@ export const EventMark: React.FC<{
       </span>
     )}
   </button>
+);
+
+/** Forma e cor de um tipo de evento, em tamanho de texto. Para listas. */
+export const MarkGlyph: React.FC<{ shape: MarkShape; tone: MarkTone; className?: string }> = ({
+  shape,
+  tone,
+  className = '',
+}) => (
+  <svg viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 fill-current ${TONE_CLASS[tone]} ${className}`} aria-hidden="true">
+    <Shape shape={shape} />
+  </svg>
 );

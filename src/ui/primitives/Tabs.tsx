@@ -17,7 +17,7 @@ export interface TabsProps<T extends string = string> {
   idBase?: string;
   size?: 'md' | 'touch';
   /** 'line' sublinha a aba ativa; 'segmented' desenha botões lado a lado. */
-  variant?: 'line' | 'segmented';
+  variant?: 'line' | 'segmented' | 'pill';
   className?: string;
 }
 
@@ -60,7 +60,11 @@ export function Tabs<T extends string = string>({
       aria-label={ariaLabel}
       className={cx(
         'flex',
-        variant === 'line' ? 'border-b border-border' : 'gap-1 rounded-control border border-border p-0.5',
+        variant === 'line'
+          ? 'border-b border-border'
+          : variant === 'pill'
+            ? 'gap-0.5'
+            : 'gap-1 rounded-control border border-border p-0.5',
         className
       )}
     >
@@ -78,7 +82,8 @@ export function Tabs<T extends string = string>({
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cx(
-              'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition',
+              'flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition',
+              variant === 'pill' ? 'flex-none' : 'flex-1',
               size === 'touch' ? 'min-h-11' : 'min-h-9',
               variant === 'line'
                 ? cx(
@@ -87,10 +92,15 @@ export function Tabs<T extends string = string>({
                       ? 'border-accent text-ink'
                       : 'border-transparent text-muted hover:text-ink'
                   )
-                : cx(
-                    'rounded-control',
-                    active ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
-                  )
+                : variant === 'pill'
+                  ? cx(
+                      'rounded-control',
+                      active ? 'bg-raised font-semibold text-ink' : 'text-muted hover:text-ink'
+                    )
+                  : cx(
+                      'rounded-control',
+                      active ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
+                    )
             )}
           >
             {item.icon}

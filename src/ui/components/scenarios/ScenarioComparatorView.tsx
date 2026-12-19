@@ -104,7 +104,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
     String(currentScenario.durationYears || 100)
   );
   const [colorMode, setColorMode] = useState<MapColorMode>('income');
-  const [stageView, setStageView] = useState<StageViewMode>('diorama');
+  const [stageView, setStageView] = useState<StageViewMode>('city');
 
   const [sideA, setSideA] = useState<SideState>(EMPTY_SIDE);
   const [sideB, setSideB] = useState<SideState>(EMPTY_SIDE);

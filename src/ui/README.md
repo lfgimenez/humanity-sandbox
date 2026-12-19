@@ -19,7 +19,7 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
 - `components/`:
   - Palco Visual (`views/`): `CivilizationStage.tsx` (alternância entre **Diorama Vivo** em `IsometricDioramaView.tsx`, **Núcleos & Fluxos** em `LivingHubsView.tsx`, **Rio do Tempo** em `CivilizationRiverView.tsx` e **Mapa 2D** em `CityMapCanvas.tsx`), apoiado por `viewDataHelpers.ts`.
   - Controles principais: `TopBar.tsx`, `CityMapCanvas.tsx` (offscreen static layer + rAF + Pointer Events/pinça), `TimeControlBar.tsx`, `AssumptionsModal.tsx`.
-  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `EventsHighlightsPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
+  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
   - Estatísticas (`stats/`): `FullStatsPanel.tsx` (4 sub-abas, filtro de marcos, modo Expandir), `AgePyramidChart.tsx`, `CausalXRayCard.tsx`, `GroupComparisonPanel.tsx`, `PoliticalCompassCard.tsx`.
   - Experimentação (`scenarios/`): `ScenarioConfigModal.tsx`, `LiveDecreesModal.tsx`, `ChallengesModal.tsx`, `ForkModal.tsx`, `ScenarioComparatorView.tsx`, `ComparatorReportModal.tsx`, `MonteCarloView.tsx` (barra de progresso por semente, tempo decorrido/estimado, cancelamento imediato e aviso de lotes grandes), `MonteCarloReportModal.tsx` e `GeminiKeyPanel.tsx`.
 - `utils/`: `colors.ts` (paleta padrão e Okabe-Ito daltônica), `format.ts`, `statsHelpers.ts`, `scenarioIO.ts` e `lruCache.ts`.
