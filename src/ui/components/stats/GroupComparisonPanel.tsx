@@ -117,9 +117,9 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
   return (
     <div className="space-y-3 text-xs">
       {/* Dimension selector */}
-      <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">
+      <div className="rounded-lg border border-border bg-surface p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink">
             Felicidade Média por Grupo (0–100 pts)
           </span>
           <div className="flex flex-wrap gap-1">
@@ -131,8 +131,8 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                 onClick={() => setDimension(dim)}
                 className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                   dimension === dim
-                    ? 'bg-sky-600 text-white'
-                    : 'border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'bg-accent text-on-accent'
+                    : 'border border-border text-on-accent hover:bg-raised'
                 }`}
               >
                 {GROUP_DIMENSION_LABELS[dim]}
@@ -155,13 +155,13 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                 onClick={() => toggleKey(g.key)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition ${
                   active
-                    ? 'border-slate-400 bg-slate-100 font-semibold text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
-                    : 'border-slate-200 text-slate-500 opacity-60 dark:border-slate-800'
+                    ? 'border-border bg-raised font-semibold text-ink'
+                    : 'border-border text-muted opacity-60'
                 }`}
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
                 <span>{g.label}</span>
-                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                <span className="text-[10px] font-normal text-muted">
                   ({n})
                 </span>
               </button>
@@ -233,13 +233,13 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
 
       {/* Summary table Year 0 vs View Year with sample size (n) */}
       {firstMetrics && currentMetrics && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">
-          <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        <div className="rounded-lg border border-border bg-surface p-3">
+          <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
             Comparativo Ano 0 → Ano {currentMetrics.year}
           </h4>
           <table className="w-full text-left tabular-nums text-[11px]">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+              <tr className="border-b border-border text-muted">
                 <th className="py-1 font-medium">Grupo</th>
                 <th className="py-1 text-right font-medium">n</th>
                 <th className="py-1 text-right font-medium">Ano 0</th>
@@ -256,27 +256,27 @@ export const GroupComparisonPanel: React.FC<GroupComparisonPanelProps> = ({
                 return (
                   <tr
                     key={g.key}
-                    className={`border-b border-slate-100 last:border-0 dark:border-slate-900 ${
+                    className={`border-b border-border last:border-0 ${
                       n === 0 ? 'opacity-55' : ''
                     }`}
                   >
-                    <td className="py-1 font-medium text-slate-800 dark:text-slate-200">
+                    <td className="py-1 font-medium text-ink">
                       {g.label}
                     </td>
-                    <td className="py-1 text-right text-slate-500 dark:text-slate-400">{n}</td>
-                    <td className="py-1 text-right text-slate-600 dark:text-slate-400">
+                    <td className="py-1 text-right text-muted">{n}</td>
+                    <td className="py-1 text-right text-muted">
                       {v0 !== null ? formatNum(v0, 1) : '—'}
                     </td>
-                    <td className="py-1 text-right font-semibold text-slate-900 dark:text-white">
+                    <td className="py-1 text-right font-semibold text-ink">
                       {vc !== null ? formatNum(vc, 1) : '—'}
                     </td>
                     <td
                       className={`py-1 text-right font-semibold ${
                         diff === null
-                          ? 'text-slate-400'
+                          ? 'text-muted'
                           : diff >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-good'
+                            : 'text-bad'
                       }`}
                     >
                       {diff === null
