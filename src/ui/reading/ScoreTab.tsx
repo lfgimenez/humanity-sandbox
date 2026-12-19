@@ -1,0 +1,93 @@
+import React from 'react';
+import type { ScenarioScoreResult } from '../../engine/types';
+import { Button } from '../primitives/Button';
+import { formatNum, roundTo } from '../utils/format';
+
+interface ScoreTabProps {
+  score: ScenarioScoreResult | null;
+  viewYear: number;
+  onOpenCompare: () => void;
+}
+
+const COMPARE_SEEDS = 20;
+
+/** Nota explicada (D-04): definição, estado final, trajetória, descontos e seis pilares com peso. */
+export const ScoreTab: React.FC<ScoreTabProps> = ({ score, viewYear, onOpenCompare }) => {
+  if (!score) {
+    return <p className="p-[18px] text-muted">Aperte Reproduzir para gerar a primeira nota.</p>;
+  }
+  const weighted = score.pillars.reduce((s, p) => s + p.score * p.weight, 0);
+  const discounts = Math.max(0, roundTo(weighted - score.overall, 2));
+  const bad = score.overall < 4.5;
+
+  return (
+    <div className="flex flex-col gap-4 p-[18px]">
+      <div className="flex flex-wrap items-baseline gap-x-2.5">
+        <span className={`num text-[40px] font-medium leading-none ${bad ? 'text-bad' : 'text-accent'}`}>
+          {formatNum(score.overall, 1)}
+        </span>
+        <span className="text-[15px] font-semibold text-ink">{score.gradeLabelPt}</span>
+        <span className="text-[12px] text-muted">de 0 a 10</span>
+      </div>
+      <p className="m-0 text-muted">
+        Resume {viewYear} {viewYear === 1 ? 'ano' : 'anos'} em um número. Mede seis pilares, cada um com um peso fixo.
+      </p>
+
+      <div className="grid grid-cols-3 gap-2">
+        <ScoreBox label="Estado final" value={score.finalSnapshotScore} note="peso 60%" />
+        <ScoreBox label="Trajetória" value={score.trajectoryAverageScore} note="peso 40%" />
+        <ScoreBox
+          label="Descontos"
+          value={discounts}
+          note="regime, contração, repressão, crise"
+          title="Descontos: trocas de regime, perda de população, pouca liberdade e crise humanitária"
+        />
+      </div>
+
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {score.pillars.map((p) => (
+          <li
+            key={p.key}
+            title={p.descriptionPt}
+            className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_36px] items-center gap-2.5"
+          >
+            <span>
+              {p.labelPt} <span className="text-muted">{Math.round(p.weight * 100)}%</span>
+            </span>
+            <span aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-raised">
+              <span
+                className="block h-full rounded-pill bg-accent"
+                style={{ width: `${Math.min(100, Math.max(0, p.score * 10))}%` }}
+              />
+            </span>
+            <span className="num text-right text-ink">{formatNum(p.score, 1)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="rounded-card border border-border bg-raised p-3.5">
+        <p className="m-0 mb-2 text-ink">Esta nota vem de uma semente. Outra semente conta outra história.</p>
+        <Button variant="primary" onClick={onOpenCompare}>
+          Ver a faixa em {COMPARE_SEEDS} sementes
+        </Button>
+      </div>
+
+      <p className="m-0 text-[12px] text-muted">
+        Modelo de brinquedo: serve para comparar hipóteses, não para prever países.
+      </p>
+    </div>
+  );
+};
+
+const ScoreBox: React.FC<{ label: string; value: number; note: string; title?: string }> = ({
+  label,
+  value,
+  note,
+  title,
+}) => (
+  <div title={title} className="min-w-0 rounded-control border border-border p-2.5">
+    <div className="label truncate">{label}</div>
+    <div className="num text-[18px] text-ink">{formatNum(value, 2)}</div>
+    <div className="text-[12px] text-muted">{note}</div>
+  </div>
+);

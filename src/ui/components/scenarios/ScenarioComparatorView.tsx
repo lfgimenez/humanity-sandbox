@@ -1,16 +1,5 @@
 import { AlertTriangle, FastForward, FileText, Pause, Play, RotateCcw } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { computeScenarioScore, computeSnapshotScore } from '../../../engine/scoring';
 import type {
   CityState,
@@ -22,14 +11,25 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { SimulationWorkerClient } from '../../../engine/workerClient';
-import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
-import { formatNum, formatPct, formatUsd } from '../../utils/format';
+import { formatNum, formatPct, formatUsd, roundTo } from '../../utils/format';
 import { LruCache } from '../../utils/lruCache';
-import { CivilizationStage, type StageViewMode } from '../views/CivilizationStage';
+import {
+  CITY_MODES,
+  CivilizationStage,
+  VIEW_TABS,
+  type CityViewMode,
+  type StageViewMode,
+} from '../views/CivilizationStage';
+import { Tabs } from '../../primitives/Tabs';
 import { ComparatorReportModal } from './ComparatorReportModal';
+import { DiffRow } from './ComparatorDiffRow';
+import { OverlayChart } from './ComparatorOverlayChart';
+import { CHART } from '../../theme/chartColors';
 
 export const COMPARATOR_SNAPSHOT_CACHE_CAPACITY = 60;
 
@@ -44,9 +44,7 @@ interface ScenarioComparatorViewProps {
   currentScenario: ScenarioConfig;
   initialForkSpec: ForkComparatorSpec | null;
   darkTheme: boolean;
-  colorblind: boolean;
   narrative: NarrativeController;
-  onToggleColorblind: () => void;
   isActive?: boolean;
 }
 
@@ -82,9 +80,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   currentScenario,
   initialForkSpec,
   darkTheme,
-  colorblind,
   narrative,
-  onToggleColorblind,
   isActive = true,
 }) => {
   const clientARef = useRef<SimulationWorkerClient | null>(null);
@@ -106,7 +102,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
     String(currentScenario.durationYears || 100)
   );
   const [colorMode, setColorMode] = useState<MapColorMode>('income');
-  const [stageView, setStageView] = useState<StageViewMode>('diorama');
+  const [stageView, setStageView] = useState<StageViewMode>('city');
+  const [cityMode, setCityMode] = useState<CityViewMode>('districts');
 
   const [sideA, setSideA] = useState<SideState>(EMPTY_SIDE);
   const [sideB, setSideB] = useState<SideState>(EMPTY_SIDE);
@@ -297,7 +294,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       clientARef.current = null;
       clientBRef.current = null;
     };
-  }, [initialForkSpec]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialForkSpec]); // dependências parciais de propósito
 
   const sideAYear = Math.max(0, sideA.metrics.length - 1);
   const sideBYear = Math.max(0, sideB.metrics.length - 1);
@@ -516,16 +513,16 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         popB: b?.population ?? null,
         gdpA: a ? Math.round(a.gdpPerCapita) : null,
         gdpB: b ? Math.round(b.gdpPerCapita) : null,
-        giniA: a ? Number(a.incomeGini.toFixed(3)) : null,
-        giniB: b ? Number(b.incomeGini.toFixed(3)) : null,
-        hapA: a ? Number(a.avgHappiness.toFixed(1)) : null,
-        hapB: b ? Number(b.avgHappiness.toFixed(1)) : null,
-        tfrA: a ? Number(a.totalFertilityRate.toFixed(2)) : null,
-        tfrB: b ? Number(b.totalFertilityRate.toFixed(2)) : null,
-        legA: a ? Number((a.legitimacy * 100).toFixed(1)) : null,
-        legB: b ? Number((b.legitimacy * 100).toFixed(1)) : null,
-        envA: a ? Number(a.environmentHealth.toFixed(1)) : null,
-        envB: b ? Number(b.environmentHealth.toFixed(1)) : null,
+        giniA: a ? roundTo(a.incomeGini, 3) : null,
+        giniB: b ? roundTo(b.incomeGini, 3) : null,
+        hapA: a ? roundTo(a.avgHappiness, 1) : null,
+        hapB: b ? roundTo(b.avgHappiness, 1) : null,
+        tfrA: a ? roundTo(a.totalFertilityRate, 2) : null,
+        tfrB: b ? roundTo(b.totalFertilityRate, 2) : null,
+        legA: a ? roundTo((a.legitimacy * 100), 1) : null,
+        legB: b ? roundTo((b.legitimacy * 100), 1) : null,
+        envA: a ? roundTo(a.environmentHealth, 1) : null,
+        envB: b ? roundTo(b.environmentHealth, 1) : null,
       });
     }
     return rows;
@@ -565,17 +562,17 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   const snapsA = sideA.currentSnapshot;
   const snapsB = sideB.currentSnapshot;
 
-  const colorA = colorblind ? '#0072B2' : '#38bdf8';
-  const colorB = colorblind ? '#E69F00' : '#f59e0b';
+  const colorA = CHART.blue;
+  const colorB = CHART.orange;
   const maxHorizon = Math.max(durationA, durationB);
   const canAdvanceOrReplay = syncYear < maxYear || !bothReachedHorizon;
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-xs">
+    <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-[13px] text-bad"
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -584,81 +581,53 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           <button
             type="button"
             onClick={() => void initBoth(initialForkSpec)}
-            className="rounded border border-rose-500/40 px-2 py-0.5 text-[11px] font-semibold hover:bg-rose-500/20"
+            className="rounded border border-bad/40 px-2 py-0.5 text-[13px] font-semibold hover:bg-bad/20"
           >
             Tentar novamente
           </button>
         </div>
       )}
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorA }} />
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
+          <label className="flex min-w-0 items-center gap-1.5 max-sm:w-full">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorA }} />
             <span className="font-semibold">A:</span>
             <select
               value={presetAId}
               onChange={(e) => setPresetAId(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           </label>
 
-          <label className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorB }} />
+          <label className="flex min-w-0 items-center gap-1.5 max-sm:w-full">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorB }} />
             <span className="font-semibold">B:</span>
             <select
               value={presetBId}
               onChange={(e) => setPresetBId(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
             >
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           </label>
 
           <label className="flex items-center gap-1">
-            <span className="text-slate-500">Semente:</span>
+            <span className="text-muted">Semente:</span>
             <input
               type="number"
               min={1}
               value={sharedSeed}
               onChange={(e) => setSharedSeed(Math.max(1, Number(e.target.value) || 1))}
-              className="w-16 rounded border border-slate-300 bg-slate-50 px-1.5 py-1 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
           <label className="flex items-center gap-1">
-            <span className="text-slate-500">Horizonte (anos):</span>
+            <span className="text-muted">Horizonte (anos):</span>
             <input
               type="number"
               min={Math.max(1, sideAYear, sideBYear)}
@@ -676,7 +645,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
                 }
               }}
               title="Alterar duração (1 a 2000 anos; Enter aplica sem reiniciar)"
-              className="w-16 rounded border border-slate-300 bg-slate-50 px-1.5 py-1 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
@@ -684,7 +653,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void initBoth(null)}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-100 px-2.5 py-1 font-semibold text-slate-800 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded border border-border bg-raised px-2.5 py-1 font-semibold text-ink transition hover:bg-border"
           >
             <RotateCcw className="h-3 w-3" />
             Aplicar
@@ -696,7 +665,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             type="button"
             disabled={!canAdvanceOrReplay}
             onClick={() => setIsPlaying((p) => !p)}
-            className="inline-flex items-center gap-1 rounded bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-semibold text-on-accent hover:bg-accent disabled:opacity-40"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {isPlaying ? 'Pausar' : 'Play'}
@@ -709,7 +678,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               if (syncYear < maxYear) void seekBoth(syncYear + 1);
               else void stepBoth(1);
             }}
-            className="rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             +1a
           </button>
@@ -720,7 +689,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               void stepBoth(10);
             }}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             <FastForward className="h-3 w-3" />
             +10a
@@ -732,7 +701,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               void stepBoth(60);
             }}
-            className="rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             +60a
           </button>
@@ -743,19 +712,20 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               setReportOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 font-semibold text-indigo-700 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-40 dark:text-indigo-200"
+            className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-2.5 py-1 font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <FileText className="h-3 w-3" />
-            Relatório &amp; IA
+            Relatório
           </button>
         </div>
       </div>
 
       {/* Synced timeline slider */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-1.5">
         <span className="font-bold tabular-nums">Ano sincronizado: {syncYear}</span>
         <input
           type="range"
+          aria-label="Ano sincronizado dos dois cenários"
           min={0}
           max={Math.max(0, maxYear)}
           value={syncYear}
@@ -763,23 +733,53 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             setIsPlaying(false);
             void seekBoth(Number(e.target.value));
           }}
-          className="h-1.5 flex-1 cursor-pointer accent-sky-500"
+          className="h-1.5 flex-1 cursor-pointer accent-accent"
         />
         {fullScoreA && fullScoreB && (
-          <div className="flex items-center gap-2 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] tabular-nums">
-            <span className="font-semibold text-indigo-500 dark:text-indigo-300">Score Geral:</span>
+          <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[13px] tabular-nums">
+            <span className="font-semibold text-accent">Score Geral:</span>
             <span className="font-bold" style={{ color: colorA }}>
               A {formatNum(fullScoreA.overall, 2)}
             </span>
-            <span className="text-slate-400">vs</span>
+            <span className="text-muted">vs</span>
             <span className="font-bold" style={{ color: colorB }}>
               B {formatNum(fullScoreB.overall, 2)}
             </span>
           </div>
         )}
-        <span className="tabular-nums text-slate-500">
+        <span className="tabular-nums text-muted">
           Simulado: {maxYear}/{maxHorizon}
         </span>
+      </div>
+
+      {/* Um seletor de visão só, acima dos dois palcos (D-09) */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Tabs<StageViewMode>
+          idBase="comparator-stage"
+          ariaLabel="Visão dos dois palcos"
+          variant="pill"
+          value={stageView === 'charts' ? 'city' : stageView}
+          onChange={setStageView}
+          items={VIEW_TABS.filter((t) => t.id !== 'charts').map((t) => ({ id: t.id, label: t.label }))}
+        />
+        {stageView === 'city' && (
+          <div role="group" aria-label="Vista da cidade" className="flex rounded-control border border-border p-0.5">
+            {CITY_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={cityMode === m.id}
+                title={m.hint}
+                onClick={() => setCityMode(m.id)}
+                className={`min-h-8 rounded-[4px] px-2.5 text-[12px] transition ${
+                  cityMode === m.id ? 'bg-raised font-semibold text-ink' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Side-by-side Stages */}
@@ -789,13 +789,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorA }}>
               Cenário A: {sideA.label || MAP_COLOR_MODE_LABELS[colorMode]}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted">
               Ano {sideAYear}/{durationA}
               {mA ? ` · ${mA.population} hab.` : ''}
               {sideA.civilizationEnded && (
                 <span
                   title={sideA.endCause ?? undefined}
-                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[13px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideA.endYear ?? sideA.metrics[sideA.metrics.length - 1]?.year ?? sideAYear}
                 </span>
@@ -820,8 +820,6 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChangeColorMode={setColorMode}
               heatmapMode="none"
               onChangeHeatmapMode={() => {}}
-              colorblind={colorblind}
-              onToggleColorblind={onToggleColorblind}
               onSelectPerson={() => {}}
               onSeekYear={(y) => {
                 setIsPlaying(false);
@@ -836,6 +834,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               activeEventTypes={mA?.activeEventTypes}
               opinionLeaders={mA?.opinionLeaders}
               compact
+              hideBar
+              cityMode={cityMode}
+              onChangeCityMode={setCityMode}
             />
           </div>
         </div>
@@ -845,13 +846,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorB }}>
               Cenário B: {sideB.label}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted">
               Ano {sideBYear}/{durationB}
               {mB ? ` · ${mB.population} hab.` : ''}
               {sideB.civilizationEnded && (
                 <span
                   title={sideB.endCause ?? undefined}
-                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[13px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideB.endYear ?? sideB.metrics[sideB.metrics.length - 1]?.year ?? sideBYear}
                 </span>
@@ -876,8 +877,6 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChangeColorMode={setColorMode}
               heatmapMode="none"
               onChangeHeatmapMode={() => {}}
-              colorblind={colorblind}
-              onToggleColorblind={onToggleColorblind}
               onSelectPerson={() => {}}
               onSeekYear={(y) => {
                 setIsPlaying(false);
@@ -892,6 +891,9 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               activeEventTypes={mB?.activeEventTypes}
               opinionLeaders={mB?.opinionLeaders}
               compact
+              hideBar
+              cityMode={cityMode}
+              onChangeCityMode={setCityMode}
             />
           </div>
         </div>
@@ -899,51 +901,52 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
 
       {/* Overlaid Comparison Charts (4x2 symmetrical grid — zero orphan cards) */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <OverlayChart title="Score Geral (0–10)" data={combinedSeries} keyA="scoreA" keyB="scoreB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 10]} />
-        <OverlayChart title="População (A vs B)" data={combinedSeries} keyA="popA" keyB="popB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
-        <OverlayChart title="PIB per capita (US$)" data={combinedSeries} keyA="gdpA" keyB="gdpB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
-        <OverlayChart title="Gini de Renda" data={combinedSeries} keyA="giniA" keyB="giniB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 1]} />
-        <OverlayChart title="Felicidade Média" data={combinedSeries} keyA="hapA" keyB="hapB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 100]} />
-        <OverlayChart title="Fertilidade Total (TFR)" data={combinedSeries} keyA="tfrA" keyB="tfrB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
+        <OverlayChart title="Nota (0 a 10)" data={combinedSeries} keyA="scoreA" keyB="scoreB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 10]} />
+        <OverlayChart title="População (habitantes)" data={combinedSeries} keyA="popA" keyB="popB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
+        <OverlayChart title="Renda por pessoa (US$/ano)" data={combinedSeries} keyA="gdpA" keyB="gdpB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
+        <OverlayChart title="Desigualdade de renda (Gini, 0 a 1)" data={combinedSeries} keyA="giniA" keyB="giniB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 1]} />
+        <OverlayChart title="Felicidade (0 a 100)" data={combinedSeries} keyA="hapA" keyB="hapB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 100]} />
+        <OverlayChart title="Filhos por mulher (TFR)" data={combinedSeries} keyA="tfrA" keyB="tfrB" colorA={colorA} colorB={colorB} syncYear={syncYear} />
         <OverlayChart title="Legitimidade (%)" data={combinedSeries} keyA="legA" keyB="legB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 100]} />
-        <OverlayChart title="Saúde Ambiental (%)" data={combinedSeries} keyA="envA" keyB="envB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 100]} />
+        <OverlayChart title="Saúde ambiental (%)" data={combinedSeries} keyA="envA" keyB="envB" colorA={colorA} colorB={colorB} syncYear={syncYear} domain={[0, 100]} />
       </div>
 
       {/* Final Differences Table */}
       {mA && mB && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-            Tabela de Diferenças no Ano {syncYear}
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+            Diferenças no ano {syncYear}
           </h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-left tabular-nums text-xs">
+            <table className="w-full text-left tabular-nums text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-                  <th className="py-1.5 font-medium">Indicador</th>
-                  <th className="py-1.5 text-right font-medium" style={{ color: colorA }}>Cenário A</th>
-                  <th className="py-1.5 text-right font-medium" style={{ color: colorB }}>Cenário B</th>
-                  <th className="py-1.5 text-right font-medium">Diferença (B − A)</th>
+                <tr className="border-b border-border text-muted">
+                  <th scope="col" className="py-1.5 font-medium">Indicador</th>
+                  <th scope="col" className="py-1.5 text-right font-medium" style={{ color: colorA }}>Cenário A</th>
+                  <th scope="col" className="py-1.5 text-right font-medium" style={{ color: colorB }}>Cenário B</th>
+                  <th scope="col" className="py-1.5 text-right font-medium">Diferença (B − A)</th>
                 </tr>
               </thead>
               <tbody>
                 {snapScoreA && snapScoreB && (
-                  <DiffRow label="Score Geral no Ano (0–10)" a={snapScoreA.overall} b={snapScoreB.overall} fmt={(v) => formatNum(v, 2)} />
+                  <DiffRow label="Nota no ano (0 a 10)" a={snapScoreA.overall} b={snapScoreB.overall} fmt={(v) => formatNum(v, 2)} digits={2} />
                 )}
                 <DiffRow label="População" a={mA.population} b={mB.population} fmt={(v) => `${Math.round(v)}`} />
-                <DiffRow label="PIB per capita" a={mA.gdpPerCapita} b={mB.gdpPerCapita} fmt={formatUsd} />
-                <DiffRow label="Gini de Renda" a={mA.incomeGini} b={mB.incomeGini} fmt={(v) => formatNum(v, 3)} invertGood />
-                <DiffRow label="Gini de Patrimônio" a={mA.wealthGini} b={mB.wealthGini} fmt={(v) => formatNum(v, 3)} invertGood />
-                <DiffRow label="Felicidade Média" a={mA.avgHappiness} b={mB.avgHappiness} fmt={(v) => formatNum(v, 1)} />
-                <DiffRow label="Expectativa de Vida (e0)" a={mA.lifeExpectancy} b={mB.lifeExpectancy} fmt={(v) => `${formatNum(v, 1)}a`} />
+                <DiffRow label="Renda por pessoa" a={mA.gdpPerCapita} b={mB.gdpPerCapita} fmt={formatUsd} kind="relative" />
+                <DiffRow label="Desigualdade de renda (Gini)" a={mA.incomeGini} b={mB.incomeGini} fmt={(v) => formatNum(v, 3)} invertGood digits={3} />
+                <DiffRow label="Desigualdade de patrimônio (Gini)" a={mA.wealthGini} b={mB.wealthGini} fmt={(v) => formatNum(v, 3)} invertGood digits={3} />
+                <DiffRow label="Felicidade" a={mA.avgHappiness} b={mB.avgHappiness} fmt={(v) => formatNum(v, 1)} digits={1} />
+                <DiffRow label="Expectativa de vida" a={mA.lifeExpectancy} b={mB.lifeExpectancy} fmt={(v) => `${formatNum(v, 1)} anos`} digits={1} />
                 <DiffRow
-                  label="Idade Média ao Morrer (10a)"
+                  label="Idade média ao morrer (10 anos)"
                   a={mA.meanAgeAtDeath ?? 0}
                   b={mB.meanAgeAtDeath ?? 0}
-                  fmt={(v) => (v > 0 ? `${formatNum(v, 1)}a` : '—')}
+                  fmt={(v) => (v > 0 ? `${formatNum(v, 1)} anos` : '—')}
+                  digits={1}
                 />
-                <DiffRow label="Fertilidade (TFR)" a={mA.totalFertilityRate} b={mB.totalFertilityRate} fmt={(v) => formatNum(v, 2)} />
-                <DiffRow label="Legitimidade" a={mA.legitimacy} b={mB.legitimacy} fmt={(v) => formatPct(v, 1)} />
-                <DiffRow label="Saúde Ambiental" a={mA.environmentHealth} b={mB.environmentHealth} fmt={(v) => `${formatNum(v, 1)}%`} />
+                <DiffRow label="Filhos por mulher (TFR)" a={mA.totalFertilityRate} b={mB.totalFertilityRate} fmt={(v) => formatNum(v, 2)} digits={2} />
+                <DiffRow label="Legitimidade" a={mA.legitimacy} b={mB.legitimacy} fmt={(v) => formatPct(v, 1)} kind="pp" ppScale={100} />
+                <DiffRow label="Saúde ambiental" a={mA.environmentHealth} b={mB.environmentHealth} fmt={(v) => `${formatNum(v, 1)}%`} kind="pp" />
               </tbody>
             </table>
           </div>
@@ -958,73 +961,5 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         colorB={colorB}
       />
     </main>
-  );
-};
-
-const OverlayChart: React.FC<{
-  title: string;
-  data: Array<Record<string, number | null>>;
-  keyA: string;
-  keyB: string;
-  colorA: string;
-  colorB: string;
-  syncYear: number;
-  domain?: [number, number];
-}> = ({ title, data, keyA, keyB, colorA, colorB, syncYear, domain }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-    <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-      {title}
-    </h4>
-    <div className="h-36 w-full tabular-nums">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 4, right: 10, left: -12, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-          <XAxis dataKey="year" tick={{ fontSize: 10 }} />
-          <YAxis domain={domain} tick={{ fontSize: 10 }} />
-          <Tooltip
-            contentStyle={{
-              fontSize: '11px',
-              backgroundColor: '#0f172a',
-              borderColor: '#334155',
-              color: '#f8fafc',
-              borderRadius: '8px',
-            }}
-          />
-          <Legend wrapperStyle={{ fontSize: '10px' }} />
-          <ReferenceLine x={syncYear} stroke="#ef4444" strokeDasharray="2 2" />
-          <Line type="monotone" dataKey={keyA} name="Cenário A" stroke={colorA} dot={false} strokeWidth={2} />
-          <Line type="monotone" dataKey={keyB} name="Cenário B" stroke={colorB} dot={false} strokeWidth={2} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  </div>
-);
-
-const DiffRow: React.FC<{
-  label: string;
-  a: number;
-  b: number;
-  fmt: (v: number) => string;
-  invertGood?: boolean;
-}> = ({ label, a, b, fmt, invertGood }) => {
-  const diff = b - a;
-  const positiveGood = invertGood ? diff <= 0 : diff >= 0;
-  return (
-    <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800/70">
-      <td className="py-1.5 font-medium text-slate-800 dark:text-slate-200">{label}</td>
-      <td className="py-1.5 text-right">{fmt(a)}</td>
-      <td className="py-1.5 text-right">{fmt(b)}</td>
-      <td
-        className={`py-1.5 text-right font-semibold ${
-          Math.abs(diff) < 0.001
-            ? 'text-slate-400'
-            : positiveGood
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-rose-600 dark:text-rose-400'
-        }`}
-      >
-        {diff >= 0 ? `+${fmt(diff)}` : fmt(diff)}
-      </td>
-    </tr>
   );
 };

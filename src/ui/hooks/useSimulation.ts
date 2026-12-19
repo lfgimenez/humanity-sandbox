@@ -77,8 +77,8 @@ export function useSimulation() {
   );
   const [currentSnapshots, setCurrentSnapshots] = useState<PersonYearSnapshot[]>([]);
 
-  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(1);
-  const [pinnedIds, setPinnedIds] = useState<number[]>([1, 2, 9]);
+  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
+  const [pinnedIds, setPinnedIds] = useState<number[]>([]);
   const [followPersonId, setFollowPersonId] = useState<number | null>(null);
   const [selectedDetails, setSelectedDetails] = useState<SelectedPersonDetails | null>(null);
   const [lineageReport, setLineageReport] = useState<LineageReport | null>(null);

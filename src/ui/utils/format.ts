@@ -85,3 +85,44 @@ export function formatNum(value: number, digits = 1): string {
   if (!Number.isFinite(value)) return '0';
   return value.toFixed(digits).replace('.', ',');
 }
+
+/** Arredonda para `decimals` casas e devolve número (para dados de gráfico). */
+export function roundTo(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
+}
+
+/** Texto numérico com ponto decimal, para chaves de cache, caminhos SVG e cores CSS. Não é para exibir. */
+export function fixedKey(value: number, decimals: number): string {
+  return value.toFixed(decimals);
+}
+
+/** Renda em dólares por ano no formato curto: "117 mil" ou "842". A unidade "US$" vai à parte. */
+export function formatUsdShort(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+  if (abs >= 1000) return `${sign}${formatNum(abs / 1000, abs >= 100000 ? 0 : 1).replace(/,0$/, '')} mil`;
+  return `${sign}${Math.round(abs).toLocaleString('pt-BR')}`;
+}
+
+/** Variação com sinal e sinal de menos tipográfico: "+7", "−0,02". */
+export function formatSigned(value: number, digits = 0): string {
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Number(Math.abs(value).toFixed(digits));
+  if (rounded === 0) return formatNum(0, digits);
+  return `${value < 0 ? '−' : '+'}${formatNum(rounded, digits)}`;
+}
+
+export const RELIGION_LABEL_PT: Record<string, string> = {
+  cristianismo: 'Cristianismo',
+  islamismo: 'Islamismo',
+  hinduísmo: 'Hinduísmo',
+  budismo: 'Budismo',
+  'sem religião': 'Sem religião',
+  outras: 'Outras',
+};
+
+/** "US$ 7,9 mil" ou "US$ 842". */
+export function formatUsdText(value: number): string {
+  return `US$ ${formatUsdShort(value)}`;
+}

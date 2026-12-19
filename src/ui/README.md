@@ -4,7 +4,7 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
 
 ## Estrutura
 
-- `App.tsx`: workspace principal estilo SimCity, atalhos globais de teclado (`Espaço`, `←`, `→`, `Shift+→`, `Esc`), ARIA `tablist`/`tabpanel`, layout responsivo e carregamento sob demanda (`React.lazy`) para `ScenarioComparatorView` e `MonteCarloView`.
+- `App.tsx`: workspace principal estilo SimCity, atalhos globais de teclado (`Espaço`, `←`, `→`, `Shift+→`, `Esc`), ARIA `tablist`/`tabpanel`, layout responsivo e carregamento sob demanda (`React.lazy`) para `CompareScreen` (ranking por sementes e comparador lado a lado).
 - `styles.css`: configuração Tailwind v4, `tabular-nums`, contorno de foco `:focus-visible` e suporte a `prefers-reduced-motion`.
 - `hooks/`:
   - `useSimulation.ts`: ciclo de vida do Web Worker, deltas (`STEP_DELTA`), controle de duração ao vivo (`SET_DURATION`), orquestração de pool Monte Carlo (`runMonteCarlo` com `AbortController` e progresso em tempo real) e cache LRU limitado (`LruCache(60)`) de snapshots de replay.
@@ -19,9 +19,9 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
 - `components/`:
   - Palco Visual (`views/`): `CivilizationStage.tsx` (alternância entre **Diorama Vivo** em `IsometricDioramaView.tsx`, **Núcleos & Fluxos** em `LivingHubsView.tsx`, **Rio do Tempo** em `CivilizationRiverView.tsx` e **Mapa 2D** em `CityMapCanvas.tsx`), apoiado por `viewDataHelpers.ts`.
   - Controles principais: `TopBar.tsx`, `CityMapCanvas.tsx` (offscreen static layer + rAF + Pointer Events/pinça), `TimeControlBar.tsx`, `AssumptionsModal.tsx`.
-  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `EventsHighlightsPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
+  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
   - Estatísticas (`stats/`): `FullStatsPanel.tsx` (4 sub-abas, filtro de marcos, modo Expandir), `AgePyramidChart.tsx`, `CausalXRayCard.tsx`, `GroupComparisonPanel.tsx`, `PoliticalCompassCard.tsx`.
-  - Experimentação (`scenarios/`): `ScenarioConfigModal.tsx`, `LiveDecreesModal.tsx`, `ChallengesModal.tsx`, `ForkModal.tsx`, `ScenarioComparatorView.tsx`, `ComparatorReportModal.tsx`, `MonteCarloView.tsx` (barra de progresso por semente, tempo decorrido/estimado, cancelamento imediato e aviso de lotes grandes), `MonteCarloReportModal.tsx` e `GeminiKeyPanel.tsx`.
+  - Experimentação (`scenarios/`): `LiveDecreesModal.tsx`, `ChallengesModal.tsx`, `ForkModal.tsx`, `ScenarioComparatorView.tsx`, `ComparatorReportModal.tsx`, `MonteCarloResultPanel.tsx` (faixas p10–p90 de um cenário, aberto a partir do ranking em `screens/compare/`), `MonteCarloReportModal.tsx` e `GeminiKeyPanel.tsx`.
 - `utils/`: `colors.ts` (paleta padrão e Okabe-Ito daltônica), `format.ts`, `statsHelpers.ts`, `scenarioIO.ts` e `lruCache.ts`.
 
 ## Regras Arquiteturais

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { SimulationEvent, YearMetrics } from '../../../engine/types';
-import { RELIGION_COLORS_CB, RELIGION_COLORS_STANDARD } from '../../utils/colors';
-import { formatNum, formatUsd } from '../../utils/format';
+import { RELIGION_COLORS_UI } from '../../utils/colors';
+import { fixedKey, formatNum, formatUsd } from '../../utils/format';
+import { CHART } from '../../theme/chartColors';
 
 interface CivilizationRiverViewProps {
   metrics: YearMetrics[];
@@ -9,7 +10,6 @@ interface CivilizationRiverViewProps {
   viewYear: number;
   maxYear: number;
   darkTheme: boolean;
-  colorblind: boolean;
   compact?: boolean;
   onSeekYear: (year: number) => void;
 }
@@ -34,7 +34,6 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   viewYear,
   maxYear,
   darkTheme,
-  colorblind,
   compact = false,
   onSeekYear,
 }) => {
@@ -43,22 +42,15 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
 
   const seriesMeta: RiverSeriesMeta[] = useMemo(() => {
     if (dimension === 'income') {
-      return colorblind
-        ? [
-            { key: 'high', label: 'Renda Alta', color: '#009E73' },
-            { key: 'middle', label: 'Renda Média', color: '#56B4E9' },
-            { key: 'moderate', label: 'Pob. Moderada', color: '#E69F00' },
-            { key: 'extreme', label: 'Pob. Extrema', color: '#D55E00' },
-          ]
-        : [
-            { key: 'high', label: 'Renda Alta', color: '#10b981' },
-            { key: 'middle', label: 'Renda Média', color: '#38bdf8' },
-            { key: 'moderate', label: 'Pob. Moderada', color: '#f59e0b' },
-            { key: 'extreme', label: 'Pob. Extrema', color: '#ef4444' },
+      return [
+            { key: 'high', label: 'Renda Alta', color: CHART.green },
+            { key: 'middle', label: 'Renda Média', color: CHART.sky },
+            { key: 'moderate', label: 'Pob. Moderada', color: CHART.orange },
+            { key: 'extreme', label: 'Pob. Extrema', color: CHART.vermilion },
           ];
     }
     if (dimension === 'religion') {
-      const pal = colorblind ? RELIGION_COLORS_CB : RELIGION_COLORS_STANDARD;
+      const pal = RELIGION_COLORS_UI;
       return [
         { key: 'cristianismo', label: 'Cristianismo', color: pal.cristianismo },
         { key: 'islamismo', label: 'Islamismo', color: pal.islamismo },
@@ -69,13 +61,13 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       ];
     }
     return [
-      { key: 'left', label: 'Esquerda', color: '#f43f5e' },
-      { key: 'cleft', label: 'Centro-Esq.', color: '#fb923c' },
-      { key: 'center', label: 'Centro', color: '#94a3b8' },
-      { key: 'cright', label: 'Centro-Dir.', color: '#38bdf8' },
-      { key: 'right', label: 'Direita', color: '#6366f1' },
+      { key: 'left', label: 'Esquerda', color: CHART.vermilion },
+      { key: 'cleft', label: 'Centro-Esq.', color: CHART.orange },
+      { key: 'center', label: 'Centro', color: CHART.muted },
+      { key: 'cright', label: 'Centro-Dir.', color: CHART.blue },
+      { key: 'right', label: 'Direita', color: CHART.blue },
     ];
-  }, [dimension, colorblind]);
+  }, [dimension]);
 
   // Sample down cleanly to <= 180 points for smooth 1000y SVG rendering
   const sampledPoints = useMemo(() => {
@@ -166,7 +158,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
               : ev.type === 'civilization_end'
                 ? `Ano ${ev.year} · Colapso`
                 : `Ano ${ev.year} · Evento`,
-          color: ev.type === 'regime_change' ? '#f43f5e' : '#a855f7',
+          color: ev.type === 'regime_change' ? CHART.vermilion : CHART.pink,
         });
       }
     }
@@ -206,34 +198,34 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       {
         key: 'high',
         label: 'Renda Alta',
-        color: colorblind ? '#009E73' : '#10b981',
+        color: CHART.green,
         fromPct: Math.round((prev.povertyCounts.high / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.high / sumCur) * 100),
       },
       {
         key: 'middle',
         label: 'Renda Média',
-        color: colorblind ? '#56B4E9' : '#38bdf8',
+        color: CHART.sky,
         fromPct: Math.round((prev.povertyCounts.middle / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.middle / sumCur) * 100),
       },
       {
         key: 'moderate',
         label: 'Pob. Moderada',
-        color: colorblind ? '#E69F00' : '#f59e0b',
+        color: CHART.orange,
         fromPct: Math.round((prev.povertyCounts.moderate / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.moderate / sumCur) * 100),
       },
       {
         key: 'extreme',
         label: 'Pob. Extrema',
-        color: colorblind ? '#D55E00' : '#ef4444',
+        color: CHART.vermilion,
         fromPct: Math.round((prev.povertyCounts.extreme / sumPrev) * 100),
         toPct: Math.round((cur.povertyCounts.extreme / sumCur) * 100),
       },
     ];
     return { fromYear: prev.year, toYear: cur.year, bands };
-  }, [metrics, viewYear, colorblind]);
+  }, [metrics, viewYear]);
 
   // Decade Summaries up to viewYear
   const decadeCards = useMemo(() => {
@@ -317,11 +309,11 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       }
 
       const dTop = topCoords
-        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${fixedKey(x, 1)} ${fixedKey(y, 1)}`)
         .join(' ');
       const dBot = [...botCoords]
         .reverse()
-        .map(([x, y]) => `L ${x.toFixed(1)} ${y.toFixed(1)}`)
+        .map(([x, y]) => `L ${fixedKey(x, 1)} ${fixedKey(y, 1)}`)
         .join(' ');
       paths.push({ meta: seriesMeta[s]!, d: `${dTop} ${dBot} Z` });
     }
@@ -342,12 +334,12 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-slate-100/70 p-2.5 text-xs dark:bg-slate-950/75">
+    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-raised/70 p-2.5 text-[13px]">
       {/* Top: Civilization River Streamgraph */}
-      <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-border bg-surface p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
               Rio da Civilização — Linha do Tempo Histórica (0 → {maxYear}a)
             </h3>
           </div>
@@ -363,10 +355,10 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 key={k}
                 type="button"
                 onClick={() => setDimension(k)}
-                className={`rounded px-2 py-0.5 text-[10px] font-semibold transition ${
+                className={`rounded px-2 py-0.5 text-[13px] font-semibold transition ${
                   dimension === k
-                    ? 'bg-sky-600 text-white'
-                    : 'border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'bg-accent text-on-accent'
+                    : 'border border-border text-muted hover:bg-raised'
                 }`}
               >
                 {lbl}
@@ -376,15 +368,15 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
         </div>
 
         {/* Legend pills */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-3 text-[10px]">
+        <div className="mb-1.5 flex flex-wrap items-center gap-3 text-[13px]">
           {seriesMeta.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+            <span key={s.key} className="inline-flex items-center gap-1 text-muted">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
               {s.label}
             </span>
           ))}
           {inspectedMetric && (
-            <span className="ml-auto tabular-nums font-semibold text-sky-600 dark:text-sky-300">
+            <span className="ml-auto tabular-nums font-semibold text-accent">
               Ano {inspectedMetric.year}: {inspectedMetric.population} hab · {formatUsd(inspectedMetric.gdpPerCapita)}/hab
             </span>
           )}
@@ -417,7 +409,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                   y={y + 3}
                   textAnchor="end"
                   fontSize="9"
-                  fill={darkTheme ? '#64748b' : '#64748b'}
+                  fill={darkTheme ? CHART.muted : CHART.muted}
                 >
                   {pct}%
                 </text>
@@ -431,7 +423,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
               y={svgH / 2}
               textAnchor="middle"
               fontSize="11"
-              fill={darkTheme ? '#94a3b8' : '#64748b'}
+              fill={darkTheme ? CHART.muted : CHART.muted}
             >
               Avance alguns anos para formar o Rio do Tempo histórico.
             </text>
@@ -476,19 +468,19 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
             y1={padT - 4}
             x2={cursorX}
             y2={padT + plotH + 2}
-            stroke="#22d3ee"
+            stroke={CHART.blue}
             strokeWidth="2"
           />
-          <circle cx={cursorX} cy={padT + 2} r="3.5" fill="#22d3ee" />
+          <circle cx={cursorX} cy={padT + 2} r="3.5" fill={CHART.blue} />
 
           {/* X-axis labels */}
-          <text x={padL} y={svgH - 5} fontSize="9" fill="#64748b">
+          <text x={padL} y={svgH - 5} fontSize="9" fill={CHART.muted}>
             Ano 0
           </text>
-          <text x={padL + plotW / 2} y={svgH - 5} textAnchor="middle" fontSize="9" fill="#64748b">
+          <text x={padL + plotW / 2} y={svgH - 5} textAnchor="middle" fontSize="9" fill={CHART.muted}>
             Ano {Math.round(maxAxisYear / 2)}
           </text>
-          <text x={svgW - padR} y={svgH - 5} textAnchor="end" fontSize="9" fill="#64748b">
+          <text x={svgW - padR} y={svgH - 5} textAnchor="end" fontSize="9" fill={CHART.muted}>
             Ano {maxAxisYear}
           </text>
         </svg>
@@ -498,13 +490,13 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       {!compact && (
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-2">
           {/* Left: Sankey Structural Shift */}
-          <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-border bg-surface p-2.5">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                 Estrutura & Mobilidade de Renda
               </h4>
               {sankeyData && (
-                <span className="tabular-nums text-[10px] text-slate-500">
+                <span className="tabular-nums text-[13px] text-muted">
                   Ano {sankeyData.fromYear} → Ano {sankeyData.toYear}
                 </span>
               )}
@@ -514,29 +506,29 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 {sankeyData.bands.map((b) => {
                   const delta = b.toPct - b.fromPct;
                   return (
-                    <div key={b.key} className="space-y-0.5 text-[11px]">
+                    <div key={b.key} className="space-y-0.5 text-[13px]">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                           <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: b.color }} />
                           {b.label}
                         </span>
                         <span>
-                          <span className="text-slate-500">{b.fromPct}% →</span>{' '}
-                          <strong className="text-slate-900 dark:text-white">{b.toPct}%</strong>{' '}
+                          <span className="text-muted">{b.fromPct}% →</span>{' '}
+                          <strong className="text-ink">{b.toPct}%</strong>{' '}
                           <span
-                            className={`text-[10px] font-semibold ${
+                            className={`text-[13px] font-semibold ${
                               delta === 0
-                                ? 'text-slate-400'
+                                ? 'text-muted'
                                 : (b.key === 'high' || b.key === 'middle') === (delta > 0)
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-good'
+                                  : 'text-bad'
                             }`}
                           >
                             ({delta > 0 ? `+${delta}` : delta} pp)
                           </span>
                         </span>
                       </div>
-                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-border">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{ width: `${b.toPct}%`, backgroundColor: b.color }}
@@ -550,12 +542,12 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
           </div>
 
           {/* Right: Decade Pulse Cards */}
-          <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-            <h4 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <div className="flex flex-col rounded-xl border border-border bg-surface p-2.5">
+            <h4 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink">
               Resumo por Décadas (até Ano {viewYear})
             </h4>
             {decadeCards.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center text-center text-[11px] text-slate-500">
+              <div className="flex flex-1 items-center justify-center text-center text-[13px] text-muted">
                 Os cartões de década aparecem a partir do Ano 10.
               </div>
             ) : (
@@ -565,27 +557,27 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                     key={d.endYear}
                     type="button"
                     onClick={() => onSeekYear(d.endYear)}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left transition hover:border-sky-500/50 dark:border-slate-800 dark:bg-slate-950/50"
+                    className="w-full rounded-lg border border-border bg-raised px-2.5 py-1.5 text-left transition hover:border-accent/50"
                   >
                     <div className="flex items-center justify-between gap-2 tabular-nums">
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="font-bold text-ink">
                         Anos {d.startYear}–{d.endYear}
                       </span>
-                      <span className="text-[10px]">
-                        <span className={d.deltaPop >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                      <span className="text-[13px]">
+                        <span className={d.deltaPop >= 0 ? 'text-good' : 'text-bad'}>
                           {d.deltaPop >= 0 ? `+${d.deltaPop}` : d.deltaPop} hab
                         </span>
                         {' · '}
-                        <span className={d.deltaGdpPct >= 0 ? 'text-sky-500' : 'text-amber-500'}>
+                        <span className={d.deltaGdpPct >= 0 ? 'text-accent' : 'text-warn'}>
                           {d.deltaGdpPct >= 0 ? `+${formatNum(d.deltaGdpPct, 0)}%` : `${formatNum(d.deltaGdpPct, 0)}%`} PIB
                         </span>
                         {' · '}
-                        <span className={d.deltaLegPp >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                        <span className={d.deltaLegPp >= 0 ? 'text-good' : 'text-bad'}>
                           {d.deltaLegPp >= 0 ? `+${formatNum(d.deltaLegPp, 0)}` : formatNum(d.deltaLegPp, 0)}pp Legit
                         </span>
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-600 dark:text-slate-400">
+                    <p className="mt-0.5 truncate text-[13px] text-muted">
                       {d.headlinePt}
                     </p>
                   </button>

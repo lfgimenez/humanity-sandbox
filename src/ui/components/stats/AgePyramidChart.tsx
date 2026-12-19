@@ -12,19 +12,18 @@ import {
 import type { PersonStaticMeta, PersonYearSnapshot } from '../../../engine/types';
 import { formatNum } from '../../utils/format';
 import { buildAgePyramidData } from '../../utils/statsHelpers';
+import { CHART } from '../../theme/chartColors';
 
 interface AgePyramidChartProps {
   snapshots: PersonYearSnapshot[];
   metaMap: Map<number, PersonStaticMeta>;
   viewYear: number;
-  colorblind: boolean;
 }
 
 export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
   snapshots,
   metaMap,
   viewYear,
-  colorblind,
 }) => {
   const pyramid = useMemo(
     () => buildAgePyramidData(snapshots, metaMap),
@@ -47,16 +46,16 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
     return [-maxSide, -half, 0, half, maxSide];
   }, [maxSide]);
 
-  const maleColor = colorblind ? '#0072B2' : '#38bdf8';
-  const femaleColor = colorblind ? '#D55E00' : '#f472b6';
+  const maleColor = CHART.blue;
+  const femaleColor = CHART.vermilion;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">
+    <div className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink">
           Pirâmide Etária — Ano {viewYear} ({pyramid.livingCount} vivos)
         </h3>
-        <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
+        <div className="flex items-center gap-3 text-[13px] text-muted">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: maleColor }} />
             Homens
@@ -68,28 +67,28 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
         </div>
       </div>
 
-      <div className="mb-2.5 grid grid-cols-4 gap-1.5 text-center tabular-nums text-[10px]">
-        <div className="rounded border border-slate-200 bg-slate-50 py-1 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-slate-600 dark:text-slate-400">0–14 anos</div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100">
+      <div className="mb-2.5 grid grid-cols-4 gap-1.5 text-center tabular-nums text-[13px]">
+        <div className="rounded border border-border bg-raised py-1">
+          <div className="text-muted">0–14 anos</div>
+          <div className="font-semibold text-ink">
             {formatNum(pyramid.childrenPct, 1)}%
           </div>
         </div>
-        <div className="rounded border border-slate-200 bg-slate-50 py-1 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-slate-600 dark:text-slate-400">15–64 anos</div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100">
+        <div className="rounded border border-border bg-raised py-1">
+          <div className="text-muted">15–64 anos</div>
+          <div className="font-semibold text-ink">
             {formatNum(pyramid.workingPct, 1)}%
           </div>
         </div>
-        <div className="rounded border border-slate-200 bg-slate-50 py-1 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-slate-600 dark:text-slate-400">65+ anos</div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100">
+        <div className="rounded border border-border bg-raised py-1">
+          <div className="text-muted">65+ anos</div>
+          <div className="font-semibold text-ink">
             {formatNum(pyramid.elderlyPct, 1)}%
           </div>
         </div>
-        <div className="rounded border border-slate-200 bg-slate-50 py-1 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-slate-600 dark:text-slate-400">Razão dep.</div>
-          <div className="font-semibold text-slate-900 dark:text-slate-100">
+        <div className="rounded border border-border bg-raised py-1">
+          <div className="text-muted">Razão dep.</div>
+          <div className="font-semibold text-ink">
             {formatNum(pyramid.dependencyRatio, 2)}
           </div>
         </div>
@@ -118,13 +117,13 @@ export const AgePyramidChart: React.FC<AgePyramidChartProps> = ({
               interval={0}
               tick={{ fontSize: 9 }}
             />
-            <ReferenceLine x={0} stroke="#64748b" />
+            <ReferenceLine x={0} stroke={CHART.muted} />
             <Tooltip
               contentStyle={{
                 fontSize: '11px',
-                backgroundColor: '#0f172a',
-                borderColor: '#334155',
-                color: '#f8fafc',
+                backgroundColor: CHART.surface,
+                borderColor: CHART.border,
+                color: CHART.ink,
                 borderRadius: '8px',
               }}
               formatter={(value: number, name: string) => [

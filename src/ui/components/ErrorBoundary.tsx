@@ -56,31 +56,31 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     const region = this.props.regionLabel ?? 'esta visão';
     const wrapperClass = this.props.fullScreen
-      ? 'flex min-h-screen w-full items-center justify-center bg-slate-100 p-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100'
-      : 'flex h-full min-h-[180px] w-full items-center justify-center p-4 text-slate-900 dark:text-slate-100';
+      ? 'flex min-h-screen w-full items-center justify-center bg-raised p-6 text-ink'
+      : 'flex h-full min-h-[180px] w-full items-center justify-center p-4 text-ink';
 
     return (
       <div role="alert" className={wrapperClass}>
-        <div className="max-w-md rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-center shadow-sm">
-          <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-300">
+        <div className="max-w-md rounded-xl border border-bad/40 bg-bad/10 p-4 text-center shadow-sm">
+          <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-bad/20 text-bad">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="text-sm font-semibold text-rose-800 dark:text-rose-200">
+          <h2 className="text-sm font-semibold text-bad">
             Falha ao exibir {region}
           </h2>
-          <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+          <p className="mt-1 text-[13px] text-ink">
             Ocorreu um erro de renderização nesta região. Você pode recarregar sem perder a
             simulação em andamento.
           </p>
           {this.state.errorMessage && (
-            <p className="mt-2 break-words rounded border border-rose-500/30 bg-white/70 px-2 py-1 font-mono text-xs text-rose-700 dark:bg-slate-900/70 dark:text-rose-300">
+            <p className="mt-2 break-words rounded border border-bad/30 bg-surface/70 px-2 py-1 font-mono text-[13px] text-bad">
               {this.state.errorMessage}
             </p>
           )}
           <button
             type="button"
             onClick={this.handleReset}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition hover:bg-accent"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Recarregar visão

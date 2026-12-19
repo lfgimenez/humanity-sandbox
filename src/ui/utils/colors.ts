@@ -267,3 +267,33 @@ export function getLegendItems(
     }
   }
 }
+
+/*
+ * Paleta única e acessível (Okabe-Ito). O botão "Daltônico" deixou de existir: a interface
+ * usa sempre a variante segura. As funções acima mantêm o parâmetro `colorblind` por
+ * compatibilidade com tests/uiColors.test.ts; a interface chama estas versões.
+ */
+export const UI_PALETTE_SAFE = true;
+
+export function personColor(
+  snapshot: PersonYearSnapshot,
+  mode: MapColorMode,
+  meta?: PersonStaticMeta,
+  incomeContext?: IncomeColorContext
+): string {
+  return getPersonColor(snapshot, mode, UI_PALETTE_SAFE, meta, incomeContext);
+}
+
+export function legendItemsFor(mode: MapColorMode, incomeContext?: IncomeColorContext): LegendItem[] {
+  return getLegendItems(mode, UI_PALETTE_SAFE, incomeContext);
+}
+
+export function heatmapRgba(value01: number): string {
+  return getHeatmapRgba(value01, UI_PALETTE_SAFE);
+}
+
+export function incomeBracketColors(): Record<IncomeBracket, string> {
+  return getIncomeBracketColors(UI_PALETTE_SAFE);
+}
+
+export const RELIGION_COLORS_UI = RELIGION_COLORS_CB;
