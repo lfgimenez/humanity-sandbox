@@ -1,8 +1,10 @@
 import { CheckCircle2, ScrollText, X, Zap } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { DECREE_CATALOG } from '../../../engine/decrees';
-import type { DecreeId, GlobalEventType, ScheduledEvent } from '../../../engine/types';
+import type { DecreeId, GlobalEventType, ScheduledEvent, SimulationEvent } from '../../../engine/types';
 import { Modal } from '../../primitives';
+import { DECREE_COST_SHARE_OF_GDP, DECREE_MIN_INTERVAL_YEARS, decreeStatus, lastDecreeRefusal } from '../../utils/decreeStatus';
+import { formatNum, formatUsd } from '../../utils/format';
 
 interface LiveDecreesModalProps {
   open: boolean;
@@ -11,6 +13,10 @@ interface LiveDecreesModalProps {
   durationYears: number;
   appliedDecrees: Array<{ year: number; decreeId: DecreeId }>;
   scheduledEvents: ScheduledEvent[];
+  /** PIB do último ano simulado e tesouro da cidade: base do custo de cada decreto (M-20). */
+  lastGdp: number;
+  treasury: number;
+  events: SimulationEvent[];
   onApplyDecree: (decreeId: DecreeId) => void;
   onInjectEvent: (event: ScheduledEvent) => void;
 }
@@ -32,6 +38,9 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
   durationYears,
   appliedDecrees,
   scheduledEvents,
+  lastGdp,
+  treasury,
+  events,
   onApplyDecree,
   onInjectEvent,
 }) => {
@@ -49,6 +58,8 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
 
   if (!open) return null;
 
+  const lastRefusal = lastDecreeRefusal(events);
+  const refusal = lastRefusal && lastRefusal.year === maxYear ? lastRefusal : null;
   const clampedEventYear = Math.max(minEventYear, Math.min(durationYears, Math.round(eventYear)));
 
   return (
@@ -76,9 +87,21 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
             <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               Aprovar Decretos Imediatos
             </h3>
+            <p className="mb-2 text-[13px] text-muted">
+              Cada decreto custa {formatNum(DECREE_COST_SHARE_OF_GDP * 100, 0)}% do PIB do último ano (
+              {formatUsd(DECREE_COST_SHARE_OF_GDP * Math.max(0, lastGdp))}), pago pelo tesouro, e só pode
+              ser repetido depois de {DECREE_MIN_INTERVAL_YEARS} anos.
+            </p>
+            {refusal && (
+              <p role="alert" className="mb-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
+                {refusal.descriptionPt}
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {Object.values(DECREE_CATALOG).map((d) => {
                 const count = appliedDecrees.filter((a) => a.decreeId === d.id).length;
+                const status = decreeStatus(appliedDecrees, maxYear, d.id, lastGdp, treasury);
+                const blocked = status.availableFromYear !== null;
                 return (
                   <div
                     key={d.id}
@@ -98,10 +121,20 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                         {d.descriptionPt}
                       </p>
                     </div>
+                    {blocked ? (
+                      <p className="mt-2.5 text-[13px] font-semibold text-warn">
+                        Disponível a partir do Ano {status.availableFromYear}
+                      </p>
+                    ) : status.funded < 1 ? (
+                      <p className="mt-2.5 text-[13px] text-warn">
+                        O tesouro cobre {formatNum(status.funded * 100, 0)}% do custo: o efeito sai proporcional.
+                      </p>
+                    ) : null}
                     <button
                       type="button"
+                      disabled={blocked}
                       onClick={() => onApplyDecree(d.id)}
-                      className="mt-2.5 rounded-md bg-good px-2.5 py-1 text-[13px] font-semibold text-on-accent transition hover:bg-good"
+                      className="mt-2.5 rounded-md bg-good px-2.5 py-1 text-[13px] font-semibold text-on-accent transition hover:bg-good disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Aprovar no Ano {maxYear}
                     </button>

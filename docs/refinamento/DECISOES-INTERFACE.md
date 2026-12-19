@@ -181,3 +181,10 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - **Colar outro link na mesma aba** (evento `hashchange`) aplica o novo cenário, com o diálogo "Trocar de cenário?" quando já há anos simulados.
 - **"Copiar link do cenário"** fica em Preferências (desktop) e no menu do celular. Mostra "Link copiado" por 2 segundos.
 - Testes: `tests/uiShareLink.test.ts` (ida e volta do link, estado vazio, valores inválidos, cenário editado, troca de rota). **Não conferido no navegador:** a abertura real do link, a cópia para a área de transferência e o diálogo de troca. Não há teste de renderização (sem jsdom no projeto).
+
+### M-20. Painel de decretos com custo, ano de liberação e recusa
+- Foi mudança pequena, então entrou. O painel escreve a regra (4% do PIB do último ano, pago pelo tesouro, intervalo de 10 anos). Cada decreto dentro do intervalo mostra "Disponível a partir do Ano X" e o botão fica desligado. Com tesouro menor que o custo, o cartão avisa que o efeito sai proporcional. O alerta de recusa mostra a descrição do evento `decree` com `metadata.refused` quando a recusa é do ano atual.
+- `decreeStatus` (`src/ui/utils/decreeStatus.ts`) chama `decreeAvailableFromYear` do motor com um estado parcial (só `year` e `appliedDecrees`, que é o que a função lê), por isso o cast. Se o motor passar a ler outro campo, o teste `tests/uiDecreeStatus.test.ts` deve quebrar.
+- **Correção de defeito:** `useSimulation.applyDecree` registrava como aplicado todo decreto, inclusive o recusado. Agora o decreto recusado (`metadata.refused`) não entra em `appliedDecrees`.
+- **Não conferido no navegador:** layout do aviso e dos botões desligados.
+- **Não feito:** a lista de decretos recusados na Crônica.

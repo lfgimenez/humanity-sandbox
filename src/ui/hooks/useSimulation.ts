@@ -331,7 +331,10 @@ export function useSimulation() {
       setActiveReligionPolicy(res.activeReligionPolicy);
       setCity(res.city);
       setEvents((prev) => [...prev, res.event]);
-      setAppliedDecrees((prev) => [...prev, { year: res.event.year, decreeId }]);
+      // M-20: decreto recusado (dentro do intervalo mínimo) não conta como aplicado.
+      if (res.event.metadata?.refused !== true) {
+        setAppliedDecrees((prev) => [...prev, { year: res.event.year, decreeId }]);
+      }
       setStateRevision((r) => r + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

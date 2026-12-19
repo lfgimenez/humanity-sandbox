@@ -484,6 +484,9 @@ export const App: React.FC = () => {
           durationYears={sim.scenario.durationYears}
           appliedDecrees={sim.appliedDecrees}
           scheduledEvents={sim.scheduledEvents}
+          lastGdp={sim.metrics[sim.metrics.length - 1]?.gdp ?? 0}
+          treasury={sim.city?.treasury ?? 0}
+          events={sim.events}
           onApplyDecree={(id) => void sim.applyDecree(id)}
           onInjectEvent={(ev) => void sim.injectEvent(ev)}
         />
