@@ -201,3 +201,71 @@ describe('Pacote F — S-09: pesos ajustáveis', () => {
     expect(computeScenarioScore(st.metrics, st.events, { weights: doubled }).overall).toBe(base.overall);
   });
 });
+
+describe('Pacote F — S-07: nota com incerteza', () => {
+  const scenario = createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 30 });
+
+  it('scoreAcrossSeeds devolve mediana, p10 e p90 e repete com as mesmas sementes', async () => {
+    const { scoreAcrossSeeds } = await import('../src/engine/seedScores');
+    const a = scoreAcrossSeeds(scenario, [1, 2, 3, 4, 5], 30);
+    const b = scoreAcrossSeeds(scenario, [1, 2, 3, 4, 5], 30);
+    expect(a).toEqual(b);
+    expect(a.n).toBe(5);
+    expect(a.p10).toBeLessThanOrEqual(a.median);
+    expect(a.median).toBeLessThanOrEqual(a.p90);
+    const single = computeScenarioScore(
+      runSimulation(cohortData, { ...scenario, seed: 3, durationYears: 30 }, 30, { lightMode: true }).metrics,
+      runSimulation(cohortData, { ...scenario, seed: 3, durationYears: 30 }, 30, { lightMode: true }).events
+    ).overall;
+    expect(a.scores.find((s) => s.seed === 3)!.overall).toBe(single);
+  }, 120_000);
+
+  it('pode ser cancelada entre sementes', async () => {
+    const { scoreAcrossSeeds } = await import('../src/engine/seedScores');
+    let calls = 0;
+    expect(() => scoreAcrossSeeds(scenario, [1, 2, 3], 30, { shouldCancel: () => ++calls > 1 })).toThrow(/cancelado/);
+  }, 120_000);
+
+  it('roda no pool de workers com o mesmo resultado e cancela terminando os workers', async () => {
+    const { scoreAcrossSeeds } = await import('../src/engine/seedScores');
+    const { runScoreAcrossSeedsPool } = await import('../src/engine/workerClient');
+    const { createWorkerHandler } = await import('../src/engine/simulation.worker');
+    const made: Array<{ terminated: boolean }> = [];
+    const factory = () => {
+      const handler = createWorkerHandler(cohortData);
+      const rec = { terminated: false };
+      made.push(rec);
+      const mock = {
+        onmessage: null as ((ev: MessageEvent) => void) | null,
+        onerror: null,
+        postMessage(req: any) {
+          setTimeout(() => {
+            if (rec.terminated) return;
+            mock.onmessage?.({ data: handler(req) } as MessageEvent);
+          }, 0);
+        },
+        terminate() {
+          rec.terminated = true;
+        },
+      };
+      return mock as unknown as Worker;
+    };
+    const pooled = await runScoreAcrossSeedsPool(scenario, [1, 2, 3, 4], 30, { workerFactory: factory });
+    expect(pooled).toEqual(scoreAcrossSeeds(scenario, [1, 2, 3, 4], 30));
+    expect(made.every((w) => w.terminated)).toBe(true);
+
+    const ctrl = new AbortController();
+    made.length = 0;
+    const pending = runScoreAcrossSeedsPool(scenario, [1, 2, 3, 4, 5, 6], 30, { workerFactory: factory, signal: ctrl.signal });
+    ctrl.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(made.every((w) => w.terminated)).toBe(true);
+  }, 120_000);
+
+  it('empate técnico quando a diferença das medianas é menor que o desvio entre sementes', async () => {
+    const { isTechnicalTie, summarizeSeedScores } = await import('../src/engine/seedScores');
+    const mk = (xs: number[]) => summarizeSeedScores(xs.map((overall, i) => ({ seed: i, overall, extinct: false })));
+    expect(isTechnicalTie(mk([5, 6, 7, 5.5, 6.5]), mk([5.4, 6.4, 7.4, 5.9, 6.9]))).toBe(true);
+    expect(isTechnicalTie(mk([5, 5.1, 4.9, 5.05, 4.95]), mk([7, 7.1, 6.9, 7.05, 6.95]))).toBe(false);
+  });
+});

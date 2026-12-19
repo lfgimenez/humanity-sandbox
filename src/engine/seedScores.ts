@@ -1,0 +1,115 @@
+import rawCohortData from '../../humanidade_100.json';
+import type { RawHumanityData } from '../data/rawTypes';
+import { computeScenarioScore, type ScoreOptions } from './scoring';
+import { runSimulation } from './simulation';
+import type { ScenarioConfig } from './types';
+
+/** S-07: score of one seed of a scenario. */
+export interface SeedScore {
+  seed: number;
+  overall: number;
+  extinct: boolean;
+}
+
+/** S-07: scenario score across seeds, as median and p10–p90 band. */
+export interface SeedScoreSummary {
+  seeds: number[];
+  scores: SeedScore[];
+  n: number;
+  median: number;
+  p10: number;
+  p90: number;
+  stdDev: number;
+  /** Share of seeds whose population went extinct. */
+  extinctShare: number;
+}
+
+/** S-07: comparisons need at least this many seeds to support a ranking. */
+export const MIN_SEEDS_FOR_RANKING = 20;
+
+function quantileSorted(sorted: readonly number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo]! * (1 - (pos - lo)) + sorted[hi]! * (pos - lo);
+}
+
+const round2 = (v: number) => Number(v.toFixed(2));
+
+/** S-07: median, p10, p90 and standard deviation of per-seed scores. */
+export function summarizeSeedScores(scores: readonly SeedScore[]): SeedScoreSummary {
+  const values = scores.map((s) => s.overall).sort((a, b) => a - b);
+  const n = values.length;
+  const mean = n > 0 ? values.reduce((s, v) => s + v, 0) / n : 0;
+  const variance = n > 0 ? values.reduce((s, v) => s + (v - mean) ** 2, 0) / n : 0;
+  return {
+    seeds: scores.map((s) => s.seed),
+    scores: [...scores],
+    n,
+    median: round2(quantileSorted(values, 0.5)),
+    p10: round2(quantileSorted(values, 0.1)),
+    p90: round2(quantileSorted(values, 0.9)),
+    stdDev: round2(Math.sqrt(variance)),
+    extinctShare: n > 0 ? round2(scores.filter((s) => s.extinct).length / n) : 0,
+  };
+}
+
+/**
+ * S-07: "empate técnico" when the gap between two medians is smaller than the seed-to-seed
+ * standard deviation (root mean square of the two).
+ */
+export function isTechnicalTie(a: SeedScoreSummary, b: SeedScoreSummary): boolean {
+  const pooled = Math.sqrt((a.stdDev ** 2 + b.stdDev ** 2) / 2);
+  return Math.abs(a.median - b.median) < pooled;
+}
+
+/** S-07: runs one seed of a scenario and scores it. */
+export function scoreSeed(
+  scenario: ScenarioConfig,
+  seed: number,
+  years: number,
+  options: { rawData?: RawHumanityData; scoreOptions?: ScoreOptions } = {}
+): SeedScore {
+  const rawData = options.rawData ?? (rawCohortData as RawHumanityData);
+  const st = runSimulation(rawData, { ...scenario, seed, durationYears: years }, years, { lightMode: true });
+  const last = st.metrics[st.metrics.length - 1];
+  return {
+    seed,
+    overall: computeScenarioScore(st.metrics, st.events, options.scoreOptions).overall,
+    extinct: !last || last.population <= 0,
+  };
+}
+
+export class ScoreAcrossSeedsCancelled extends Error {
+  constructor() {
+    super('Cálculo da nota entre sementes cancelado.');
+    this.name = 'AbortError';
+  }
+}
+
+/**
+ * S-07: scenario score across seeds (median, p10, p90). Synchronous: call it inside a worker, or use
+ * `runScoreAcrossSeedsPool` from `workerClient.ts`, which spreads the seeds over a worker pool and
+ * cancels by terminating the workers. `shouldCancel` is checked between seeds.
+ */
+export function scoreAcrossSeeds(
+  scenario: ScenarioConfig,
+  seeds: readonly number[],
+  years: number,
+  options: {
+    rawData?: RawHumanityData;
+    scoreOptions?: ScoreOptions;
+    shouldCancel?: () => boolean;
+    onSeed?: (score: SeedScore, done: number, total: number) => void;
+  } = {}
+): SeedScoreSummary {
+  const scores: SeedScore[] = [];
+  for (const seed of seeds) {
+    if (options.shouldCancel?.()) throw new ScoreAcrossSeedsCancelled();
+    const score = scoreSeed(scenario, seed, years, options);
+    scores.push(score);
+    options.onSeed?.(score, scores.length, seeds.length);
+  }
+  return summarizeSeedScores(scores);
+}

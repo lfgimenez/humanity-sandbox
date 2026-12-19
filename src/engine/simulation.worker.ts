@@ -2,6 +2,7 @@ import rawCohortData from '../../humanidade_100.json';
 import type { RawHumanityData } from '../data/rawTypes';
 import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
 import { toPersonStaticMeta } from './metrics';
+import { scoreSeed } from './seedScores';
 import {
   addScheduledChallenge,
   buildWorkerInitPayload,
@@ -262,6 +263,20 @@ export function createWorkerHandler(
             id: req.id,
             ok: true,
             type: 'MONTE_CARLO_SEED_COMPLETED',
+            result,
+          };
+        }
+
+        case 'RUN_SCORE_SEED': {
+          const result = scoreSeed(req.scenario, req.seed, req.years, {
+            rawData,
+            scoreOptions: req.weights ? { weights: req.weights } : undefined,
+          });
+          return {
+            id: req.id,
+            ok: true,
+            type: 'SCORE_SEED_COMPLETED',
+            seedIndex: req.seedIndex,
             result,
           };
         }
