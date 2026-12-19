@@ -155,3 +155,16 @@ describe('Pacote F — S-06: penalidade de regime por século', () => {
     expect(long.regimePenalty).toBeCloseTo(0.15, 2);
   }, 120_000);
 });
+
+describe('Pacote F — S-08: dois nomes para a nota', () => {
+  it('o motor expõe "Nota do ano" e "Nota do cenário" e não usa "Score" nos textos', async () => {
+    const scoring = await import('../src/engine/scoring');
+    const { MODEL_ASSUMPTIONS } = await import('../src/engine/assumptions');
+    expect(scoring.SCORE_NAMES_PT).toEqual({ year: 'Nota do ano', scenario: 'Nota do cenário' });
+    const texts = [
+      ...MODEL_ASSUMPTIONS.flatMap((a) => [a.topicPt, a.assumptionPt]),
+      ...Object.values(scoring.SCORE_PILLAR_META).flatMap((p) => [p.labelPt, p.descriptionPt]),
+    ];
+    expect(texts.filter((t) => /\bScore\b/.test(t))).toEqual([]);
+  });
+});

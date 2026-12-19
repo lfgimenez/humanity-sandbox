@@ -21,22 +21,22 @@ export const SCORE_PILLAR_META: Record<
   wellbeing: {
     labelPt: 'Bem-Estar & Saúde',
     weight: 0.25,
-    descriptionPt: 'Felicidade média, saúde individual, expectativa de vida (e0), ausência de fome e estresse.',
+    descriptionPt: 'Felicidade média, saúde individual, ausência de fome e estresse; na Nota do cenário, também as mortes prematuras acumuladas.',
   },
   prosperity: {
     labelPt: 'Prosperidade Econômica',
     weight: 0.2,
-    descriptionPt: 'PIB per capita (escala log), emprego formal, escassez estável e escolaridade média.',
+    descriptionPt: 'Crescimento real do PIB per capita desde o Ano 0, emprego formal, escassez estável e escolaridade média.',
   },
   equity: {
     labelPt: 'Equidade & Inclusão',
     weight: 0.18,
-    descriptionPt: 'Baixa desigualdade de renda/patrimônio (Gini), erradicação da pobreza extrema e moradia.',
+    descriptionPt: 'Baixa desigualdade de renda/patrimônio (Gini), erradicação da pobreza extrema e moradia, multiplicadas pela suficiência da renda mediana.',
   },
   institutions: {
     labelPt: 'Instituições & Liberdade',
     weight: 0.15,
-    descriptionPt: 'Legitimidade cívica do regime, liberdade percebida e moderação da polarização política.',
+    descriptionPt: 'Legitimidade cívica do regime (sem a parcela da liberdade), liberdade percebida e moderação da polarização política.',
   },
   environment: {
     labelPt: 'Sustentabilidade Ambiental',
@@ -46,9 +46,20 @@ export const SCORE_PILLAR_META: Record<
   demography: {
     labelPt: 'Vitalidade Demográfica',
     weight: 0.1,
-    descriptionPt: 'Sustentabilidade populacional, convergência à reposição (TFR ≈ 2,1) e baixa mortalidade infantil.',
+    descriptionPt: 'Expectativa de vida (e0), convergência à reposição (TFR ≈ 2,1), baixa mortalidade infantil, estabilidade da população e razão de dependência.',
   },
 };
+
+/** S-08: the two names of the score, used everywhere in the app. */
+export const SCORE_NAMES_PT = {
+  /** Snapshot of one year. */
+  year: 'Nota do ano',
+  /** Whole trajectory of a scenario. */
+  scenario: 'Nota do cenário',
+} as const;
+
+/** S-07: label shown next to a score computed from a single seed. */
+export const SINGLE_SEED_NOTE_PT = 'uma história possível';
 
 export function gradeLabelForScore(score: number): string {
   if (score >= 8.5) return 'Excelente (A+)';
