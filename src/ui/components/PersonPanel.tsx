@@ -37,6 +37,7 @@ import type { SelectedPersonDetails } from '../hooks/useSimulation';
 import { extractBiographyFacts, extractDiaryFacts } from '../narrative/factExtractor';
 import { generateTemplateBiography, generateTemplateDiary } from '../narrative/templateNarrator';
 import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, TIE_CATEGORY_LABELS, formatNum, formatUsd } from '../utils/format';
+import { Button } from '../primitives/Button';
 import { CHART } from '../theme/chartColors';
 
 interface PersonPanelProps {
@@ -49,6 +50,9 @@ interface PersonPanelProps {
   viewYear: number;
   metrics: YearMetrics[];
   allEvents: SimulationEvent[];
+  /** Último ano simulado. A fé privada só existe para esse ano. */
+  latestYear: number;
+  loadPrivateFaith?: (personId: number) => Promise<string | null>;
   activeGovernmentNamePt: string;
   activeEconomyNamePt: string;
   isPlaying: boolean;
@@ -70,6 +74,8 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
   viewYear,
   metrics,
   allEvents,
+  latestYear,
+  loadPrivateFaith,
   activeGovernmentNamePt,
   activeEconomyNamePt,
   isPlaying,
@@ -81,6 +87,9 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
   onSeekYear,
 }) => {
   const [query, setQuery] = useState('');
+  // M-19: fé privada lida do motor sob demanda. Vale para a pessoa e o ano em que foi lida.
+  const [faith, setFaith] = useState<{ personId: number; year: number; value: string | null } | null>(null);
+  const [faithLoading, setFaithLoading] = useState(false);
 
   const livingList = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -390,6 +399,37 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                   {currentSnap.religion} ({Math.round(currentSnap.religiosity * 100)}%)
                 </span>
               </div>
+              {currentSnap.alive && loadPrivateFaith && selectedPersonId !== null && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {faith && faith.personId === selectedPersonId && faith.year === latestYear ? (
+                    <span className="text-muted">
+                      {faith.value && faith.value !== currentSnap.religion
+                        ? `Fé privada: ${faith.value}. Em público: ${currentSnap.religion}.`
+                        : 'Sem fé privada diferente da pública.'}
+                    </span>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      className="px-1! text-[12px]"
+                      disabled={isPlaying || faithLoading || viewYear !== latestYear}
+                      title={
+                        isPlaying || viewYear !== latestYear
+                          ? 'Pause no último ano simulado para ler a fé privada.'
+                          : 'Lê no motor a fé que a pessoa guarda em privado.'
+                      }
+                      onClick={() => {
+                        const id = selectedPersonId;
+                        setFaithLoading(true);
+                        void loadPrivateFaith(id)
+                          .then((value) => setFaith({ personId: id, year: latestYear, value }))
+                          .finally(() => setFaithLoading(false));
+                      }}
+                    >
+                      {faithLoading ? 'Lendo…' : 'Ver fé privada'}
+                    </Button>
+                  )}
+                </div>
+              )}
               <div className="flex items-center gap-1">
                 <Heart className="h-3 w-3 text-muted" />
                 <span>{MARITAL_LABELS[currentSnap.maritalStatus]}</span>

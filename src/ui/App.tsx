@@ -357,6 +357,8 @@ export const App: React.FC = () => {
                             viewYear={sim.viewYear}
                             metrics={sim.metrics}
                             allEvents={sim.events}
+                            latestYear={sim.maxYear}
+                            loadPrivateFaith={sim.loadPrivateFaith}
                             activeGovernmentNamePt={sim.activeGovernment.namePt}
                             activeEconomyNamePt={sim.activeEconomy.namePt}
                             isPlaying={sim.isPlaying}
