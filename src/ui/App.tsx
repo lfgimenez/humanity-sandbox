@@ -185,7 +185,7 @@ export const App: React.FC = () => {
         />
 
         {sim.error && (
-          <div className="bg-rose-600 px-4 py-1.5 text-xs font-medium text-white">
+          <div className="bg-bad px-4 py-1.5 text-xs font-medium text-on-accent">
             Erro no motor: {sim.error}
           </div>
         )}
@@ -231,12 +231,12 @@ export const App: React.FC = () => {
                 </ErrorBoundary>
               </section>
 
-              <aside className="flex min-h-[540px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 lg:min-h-0 xl:col-span-4">
+              <aside className="flex min-h-[540px] flex-col overflow-hidden rounded-xl border border-border bg-surface lg:col-span-5 lg:min-h-0 xl:col-span-4">
                 <ErrorBoundary regionLabel="painel">
                   <nav
                     role="tablist"
                     aria-label="Painéis de inspeção"
-                    className="grid grid-cols-4 border-b border-slate-200 text-[11px] font-semibold dark:border-slate-800"
+                    className="grid grid-cols-4 border-b border-border text-[11px] font-semibold"
                   >
                     <TabButton
                       active={rightTab === 'person'}
@@ -507,8 +507,8 @@ const TabButton: React.FC<{
     onClick={onClick}
     className={`flex items-center justify-center gap-1 border-b-2 py-2.5 transition ${
       active
-        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+        ? 'border-accent text-accent'
+        : 'border-transparent text-muted hover:text-ink'
     }`}
   >
     {icon}
@@ -517,7 +517,7 @@ const TabButton: React.FC<{
 );
 
 const LazyViewFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div className="flex flex-1 items-center justify-center p-8 text-xs font-medium text-slate-600 dark:text-slate-300">
+  <div className="flex flex-1 items-center justify-center p-8 text-xs font-medium text-muted">
     {label}
   </div>
 );
