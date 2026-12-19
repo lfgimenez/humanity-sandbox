@@ -333,12 +333,12 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-slate-100/70 p-2.5 text-xs dark:bg-slate-950/75">
+    <div className="flex h-full min-h-[260px] flex-col gap-2.5 overflow-y-auto bg-raised/70 p-2.5 text-xs">
       {/* Top: Civilization River Streamgraph */}
-      <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-border bg-surface p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
               Rio da Civilização — Linha do Tempo Histórica (0 → {maxYear}a)
             </h3>
           </div>
@@ -356,8 +356,8 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                 onClick={() => setDimension(k)}
                 className={`rounded px-2 py-0.5 text-[10px] font-semibold transition ${
                   dimension === k
-                    ? 'bg-sky-600 text-white'
-                    : 'border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'bg-accent text-on-accent'
+                    : 'border border-border text-on-accent hover:bg-raised'
                 }`}
               >
                 {lbl}
@@ -369,13 +369,13 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
         {/* Legend pills */}
         <div className="mb-1.5 flex flex-wrap items-center gap-3 text-[10px]">
           {seriesMeta.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+            <span key={s.key} className="inline-flex items-center gap-1 text-muted">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
               {s.label}
             </span>
           ))}
           {inspectedMetric && (
-            <span className="ml-auto tabular-nums font-semibold text-sky-600 dark:text-sky-300">
+            <span className="ml-auto tabular-nums font-semibold text-accent">
               Ano {inspectedMetric.year}: {inspectedMetric.population} hab · {formatUsd(inspectedMetric.gdpPerCapita)}/hab
             </span>
           )}
@@ -489,13 +489,13 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       {!compact && (
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-2">
           {/* Left: Sankey Structural Shift */}
-          <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-border bg-surface p-2.5">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                 Estrutura & Mobilidade de Renda
               </h4>
               {sankeyData && (
-                <span className="tabular-nums text-[10px] text-slate-500">
+                <span className="tabular-nums text-[10px] text-muted">
                   Ano {sankeyData.fromYear} → Ano {sankeyData.toYear}
                 </span>
               )}
@@ -507,27 +507,27 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                   return (
                     <div key={b.key} className="space-y-0.5 text-[11px]">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                           <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: b.color }} />
                           {b.label}
                         </span>
                         <span>
-                          <span className="text-slate-500">{b.fromPct}% →</span>{' '}
-                          <strong className="text-slate-900 dark:text-white">{b.toPct}%</strong>{' '}
+                          <span className="text-muted">{b.fromPct}% →</span>{' '}
+                          <strong className="text-ink">{b.toPct}%</strong>{' '}
                           <span
                             className={`text-[10px] font-semibold ${
                               delta === 0
-                                ? 'text-slate-400'
+                                ? 'text-muted'
                                 : (b.key === 'high' || b.key === 'middle') === (delta > 0)
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-good'
+                                  : 'text-bad'
                             }`}
                           >
                             ({delta > 0 ? `+${delta}` : delta} pp)
                           </span>
                         </span>
                       </div>
-                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-border">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{ width: `${b.toPct}%`, backgroundColor: b.color }}
@@ -541,12 +541,12 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
           </div>
 
           {/* Right: Decade Pulse Cards */}
-          <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-            <h4 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <div className="flex flex-col rounded-xl border border-border bg-surface p-2.5">
+            <h4 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink">
               Resumo por Décadas (até Ano {viewYear})
             </h4>
             {decadeCards.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center text-center text-[11px] text-slate-500">
+              <div className="flex flex-1 items-center justify-center text-center text-[11px] text-muted">
                 Os cartões de década aparecem a partir do Ano 10.
               </div>
             ) : (
@@ -556,27 +556,27 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                     key={d.endYear}
                     type="button"
                     onClick={() => onSeekYear(d.endYear)}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left transition hover:border-sky-500/50 dark:border-slate-800 dark:bg-slate-950/50"
+                    className="w-full rounded-lg border border-border bg-raised px-2.5 py-1.5 text-left transition hover:border-accent/50"
                   >
                     <div className="flex items-center justify-between gap-2 tabular-nums">
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="font-bold text-ink">
                         Anos {d.startYear}–{d.endYear}
                       </span>
                       <span className="text-[10px]">
-                        <span className={d.deltaPop >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                        <span className={d.deltaPop >= 0 ? 'text-good' : 'text-bad'}>
                           {d.deltaPop >= 0 ? `+${d.deltaPop}` : d.deltaPop} hab
                         </span>
                         {' · '}
-                        <span className={d.deltaGdpPct >= 0 ? 'text-sky-500' : 'text-amber-500'}>
+                        <span className={d.deltaGdpPct >= 0 ? 'text-accent' : 'text-warn'}>
                           {d.deltaGdpPct >= 0 ? `+${formatNum(d.deltaGdpPct, 0)}%` : `${formatNum(d.deltaGdpPct, 0)}%`} PIB
                         </span>
                         {' · '}
-                        <span className={d.deltaLegPp >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                        <span className={d.deltaLegPp >= 0 ? 'text-good' : 'text-bad'}>
                           {d.deltaLegPp >= 0 ? `+${formatNum(d.deltaLegPp, 0)}` : formatNum(d.deltaLegPp, 0)}pp Legit
                         </span>
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-600 dark:text-slate-400">
+                    <p className="mt-0.5 truncate text-[10px] text-muted">
                       {d.headlinePt}
                     </p>
                   </button>
