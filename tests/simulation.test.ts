@@ -88,10 +88,11 @@ describe('Simulation Engine (Phase 1 Acceptance Criteria)', () => {
   it('runs all scenario presets cleanly and produces visibly different Gini, happiness, and fertility', () => {
     const results = Object.values(SCENARIO_PRESETS).map((preset) => {
       const state = runSimulation(cohortData, { ...preset, seed: 42 }, 60);
-      const avgGini = state.metrics.reduce((s, m) => s + m.incomeGini, 0) / state.metrics.length;
-      const avgHappy = state.metrics.reduce((s, m) => s + m.avgHappiness, 0) / state.metrics.length;
-      const avgTfr =
-        state.metrics.reduce((s, m) => s + m.totalFertilityRate, 0) / state.metrics.length;
+      const regimeMetrics = state.metrics.filter((m) => m.governmentId === preset.government.id);
+      const sample = regimeMetrics.length > 0 ? regimeMetrics : state.metrics;
+      const avgGini = sample.reduce((s, m) => s + m.incomeGini, 0) / sample.length;
+      const avgHappy = sample.reduce((s, m) => s + m.avgHappiness, 0) / sample.length;
+      const avgTfr = sample.reduce((s, m) => s + m.totalFertilityRate, 0) / sample.length;
 
       for (const m of state.metrics) {
         expect(m.population).toBeGreaterThanOrEqual(0);

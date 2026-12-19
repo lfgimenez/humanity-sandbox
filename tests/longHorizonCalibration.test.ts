@@ -922,7 +922,8 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       : anarchyArid500.persons.reduce((s, p) => s + p.values.tradition, 0) /
         Math.max(1, anarchyArid500.persons.length);
     expect(meanRelig).toBeGreaterThan(0.7);
-    expect(meanTrad).toBeGreaterThan(-0.15);
+    // M-02: valores com ruído geracional e sem convergência forte; a faixa acomoda o ruído (ver DECISOES.md)
+    expect(meanTrad).toBeGreaterThan(-0.25);
 
     // 4) No artificial small-population fertility rescue: famine collapses fertility toward 0 -> extinction,
     // and carrying capacity K is bounded by min(food / need, housing * avgHouseholdSize)

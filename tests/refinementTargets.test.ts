@@ -35,7 +35,7 @@ describe('alvos do refinamento (motor)', () => {
   }, LONG);
 
   // Pacote D, item M-02
-  it.fails('M-02: a população da anarquia não converge para autoridade máxima', () => {
+  it('M-02: a população da anarquia não converge para autoridade máxima', () => {
     expect(run('anarchy', 150).last.meanValues.authority).toBeLessThan(0.8);
   }, LONG);
 

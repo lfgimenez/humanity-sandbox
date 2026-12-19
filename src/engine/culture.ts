@@ -35,11 +35,46 @@ const ALL_RELIGIONS: readonly Religion[] = [
   'outras',
 ];
 
+function valuesDistance(a: ValuesAxes, b: ValuesAxes): number {
+  return (
+    Math.abs(a.authority - b.authority) +
+    Math.abs(a.tradition - b.tradition) +
+    Math.abs(a.collectivism - b.collectivism) +
+    Math.abs(a.nationalism - b.nationalism)
+  ) / 4;
+}
+
+function pickTieCandidateWithHomophily(
+  p: Person,
+  pool: Person[],
+  homophilyStrength: number,
+  prng: SeededPRNG
+): Person | null {
+  if (pool.length <= 1) return null;
+  if (homophilyStrength <= 0 || !prng.chance(homophilyStrength)) {
+    return prng.pick(pool);
+  }
+  const trials = Math.min(4, pool.length);
+  let best: Person | null = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < trials; i++) {
+    const c = prng.pick(pool);
+    if (c.id === p.id) continue;
+    const d = valuesDistance(p.values, c.values);
+    if (d < bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best ?? prng.pick(pool);
+}
+
 function evolveSocialTies(
   year: number,
   living: Person[],
   byId: Map<number, Person>,
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  homophilyStrength = 0.35
 ): void {
   if (year < 1 || living.length < 2) return;
   const sCfg = SIMULATION_CONFIG.socialNetwork;
@@ -98,7 +133,7 @@ function evolveSocialTies(
     if (p.sector !== 'none' && prng.chance(0.55)) {
       const pool = bySector.get(p.sector) ?? [];
       if (pool.length > 1) {
-        candidate = prng.pick(pool);
+        candidate = pickTieCandidateWithHomophily(p, pool, homophilyStrength, prng);
         category = 'work';
         relation = 'colega de trabalho';
       }
@@ -107,10 +142,10 @@ function evolveSocialTies(
     if (!candidate) {
       const pool = byDistrict.get(p.district) ?? [];
       if (pool.length > 1) {
-        candidate = prng.pick(pool);
+        candidate = pickTieCandidateWithHomophily(p, pool, homophilyStrength, prng);
         category = 'community';
         relation =
-          candidate.religion === p.religion && p.religion !== 'sem religião'
+          candidate && candidate.religion === p.religion && p.religion !== 'sem religião'
             ? 'comunidade/templo'
             : 'vizinho(a)';
       }
@@ -153,25 +188,23 @@ export function runCultureAndBeliefsStep(
     outras: 0,
   };
 
-  let sumAuth = 0;
-  let sumTrad = 0;
-  let sumColl = 0;
   let sumRelig = 0;
   for (const p of living) {
     byId.set(p.id, p);
     religionCounts[p.religion] += 1;
-    sumAuth += p.values.authority;
-    sumTrad += p.values.tradition;
-    sumColl += p.values.collectivism;
     sumRelig += p.religiosity;
   }
-  const meanAuth = sumAuth / living.length;
-  const meanTrad = sumTrad / living.length;
-  const meanColl = sumColl / living.length;
   const meanRelig = sumRelig / living.length;
 
-  // Evolve living social network organically
-  evolveSocialTies(year, living, byId, prng);
+  // M-02/M-22: the values stream is forked before the tie draws so it does not depend on them
+  const valuesPrng = prng.fork('valores');
+  // Evolve living social network organically with homophily stronger under polarization/repression
+  const homophilyStrength = clamp(
+    0.3 + (extraPolarization > 0 ? 0.55 : 0) + (gov.repression > 0.5 ? 0.2 : 0),
+    0.2,
+    0.95
+  );
+  evolveSocialTies(year, living, byId, prng, homophilyStrength);
 
   const faithReligions = ALL_RELIGIONS.filter((r) => r !== 'sem religião');
   let dominantFaithReligion: Religion = relPolicy.officialReligion ?? 'cristianismo';
@@ -201,22 +234,38 @@ export function runCultureAndBeliefsStep(
     let tieColl = 0;
     let tieNat = 0;
     let tieRelig = 0;
+    let repulseAuth = 0;
+    let repulseTrad = 0;
+    let repulseColl = 0;
+    let repulseNat = 0;
 
     for (const t of p.ties) {
       const other = byId.get(t.targetId);
       if (!other) continue;
-      weightSum += t.strength;
-      tieAuth += other.values.authority * t.strength;
-      tieTrad += other.values.tradition * t.strength;
-      tieColl += other.values.collectivism * t.strength;
-      tieNat += other.values.nationalism * t.strength;
-      tieRelig += other.religiosity * t.strength;
+      const dist = valuesDistance(p.values, other.values);
+      if (extraPolarization > 0 && dist > 0.32) {
+        // M-02: ideological contrast under polarization repels instead of converging
+        const repulse = t.strength * (dist - 0.3) * (extraPolarization / 0.012) * 0.14;
+        repulseAuth += Math.sign(p.values.authority - other.values.authority) * repulse;
+        repulseTrad += Math.sign(p.values.tradition - other.values.tradition) * repulse;
+        repulseColl += Math.sign(p.values.collectivism - other.values.collectivism) * repulse;
+        repulseNat += Math.sign(p.values.nationalism - other.values.nationalism) * repulse;
+        continue;
+      }
+      const homophilyWeight =
+        t.strength * (extraPolarization > 0 ? clamp(1.25 - dist, 0.2, 1.35) : 1);
+      weightSum += homophilyWeight;
+      tieAuth += other.values.authority * homophilyWeight;
+      tieTrad += other.values.tradition * homophilyWeight;
+      tieColl += other.values.collectivism * homophilyWeight;
+      tieNat += other.values.nationalism * homophilyWeight;
+      tieRelig += other.religiosity * homophilyWeight;
     }
 
-    let auth = p.values.authority;
-    let trad = p.values.tradition;
-    let coll = p.values.collectivism;
-    let nat = p.values.nationalism;
+    let auth = p.values.authority + repulseAuth;
+    let trad = p.values.tradition + repulseTrad;
+    let coll = p.values.collectivism + repulseColl;
+    let nat = p.values.nationalism + repulseNat;
     let relig = p.religiosity;
 
     if (weightSum > 0) {
@@ -224,13 +273,32 @@ export function runCultureAndBeliefsStep(
       trad = lerp(trad, tieTrad / weightSum, cCfg.tieDriftRate);
       coll = lerp(coll, tieColl / weightSum, cCfg.tieDriftRate);
       nat = lerp(nat, tieNat / weightSum, cCfg.tieDriftRate);
-      relig = lerp(relig, tieRelig / weightSum, cCfg.tieDriftRate * 0.8);
+      relig = lerp(relig, tieRelig / weightSum, cCfg.tieDriftRate * 0.75);
     }
 
     const instWeight = cCfg.institutionalDriftRate * (0.4 + 0.6 * gov.stateCapacity);
-    auth = lerp(auth, instAuthority * 0.65, instWeight);
-    trad = lerp(trad, instTradition, instWeight);
-    coll = lerp(coll, instCollectivism, instWeight);
+    const hasReactance =
+      gov.repression > cCfg.reactanceRepressionThreshold &&
+      p.happiness < cCfg.reactanceHappinessThreshold;
+    if (hasReactance) {
+      // M-02: unhappy citizens under repression react against the regime's target values
+      const reactance =
+        ((gov.repression - cCfg.reactanceRepressionThreshold) /
+          (1 - cCfg.reactanceRepressionThreshold)) *
+        ((cCfg.reactanceHappinessThreshold - p.happiness) / cCfg.reactanceHappinessThreshold);
+      const authTarget = instAuthority * 0.65;
+      const pushAwayFrom = (val: number, target: number, scale: number) => {
+        const dir = target >= 0 ? -1 : 1;
+        return val + dir * reactance * cCfg.reactanceRate * scale * (1 - Math.abs(val) * 0.55);
+      };
+      auth = pushAwayFrom(auth, authTarget, 1.0);
+      trad = pushAwayFrom(trad, instTradition, 0.6);
+      coll = pushAwayFrom(coll, instCollectivism, 0.5);
+    } else {
+      auth = lerp(auth, instAuthority * 0.65, instWeight);
+      trad = lerp(trad, instTradition, instWeight);
+      coll = lerp(coll, instCollectivism, instWeight);
+    }
 
     const baseInstReligTarget =
       relPolicy.id === 'state_atheism'
@@ -247,7 +315,7 @@ export function runCultureAndBeliefsStep(
 
     if (p.education >= 3) {
       const eduScale = (p.education - 2) / 3;
-      trad -= cCfg.educationTraditionDecay * eduScale;
+      trad -= cCfg.educationTraditionDecay * eduScale * 0.65;
       relig -= cCfg.educationReligiosityDecay * eduScale;
     }
 
@@ -257,41 +325,20 @@ export function runCultureAndBeliefsStep(
       (city.security < 0.46 && p.stress > 42) ||
       p.hunger > 0.25
     ) {
-      relig += cCfg.crisisReligiosityBoost;
-      auth += cCfg.crisisAuthoritarianBoost;
+      // M-02: crisis raises religiosity and order-seeking toward bounded caps instead of +1 saturation
+      if (relig < 0.88) relig = lerp(relig, 0.88, 0.024);
+      if (auth < 0.45) auth = lerp(auth, 0.45, 0.024);
     }
 
-    if (city.security < 0.42 || gov.repression > 0.5) {
-      const push = cCfg.polarizationRate;
-      auth += auth >= 0 ? push : -push;
-      trad += trad >= 0 ? push : -push;
-    }
-
-    if (extraPolarization > 0) {
-      const pushAway = (val: number, mean: number, fallbackSign: number) => {
-        const diff = val - mean;
-        const dir = Math.abs(diff) < 0.02 ? fallbackSign : diff > 0 ? 1 : -1;
-        const room = clamp(1 - Math.abs(val), 0.15, 1);
-        return val + dir * extraPolarization * (0.65 + 0.55 * room);
-      };
-      const tieSign = p.id % 2 === 0 ? 1 : -1;
-      auth = pushAway(auth, meanAuth, tieSign);
-      trad = pushAway(trad, meanTrad, -tieSign);
-      coll = pushAway(coll, meanColl, tieSign);
-    } else if (gov.politicalParticipation >= 0.6 && gov.civilLiberty >= 0.65) {
-      // Free pluralist democracies sustain healthy civic debate (~10–18% vs ~25–45% under populism)
-      const nudgePluralist = (val: number, mean: number, fallbackSign: number) => {
-        const diff = val - mean;
-        if (Math.abs(diff) >= 0.28) return val;
-        const dir = Math.abs(diff) < 0.015 ? fallbackSign : diff > 0 ? 1 : -1;
-        return val + dir * 0.0068;
-      };
-      const tieSign = p.id % 2 === 0 ? 1 : -1;
-      const altSign = Math.floor(p.id / 2) % 2 === 0 ? 1 : -1;
-      auth = nudgePluralist(auth, meanAuth, tieSign);
-      trad = nudgePluralist(trad, meanTrad, -tieSign);
-      coll = nudgePluralist(coll, meanColl, altSign);
-    }
+    // M-02: annual generational/experiential noise and soft elastic boundary to prevent ±1 pinning
+    const addNoiseAndSoftBound = (val: number, sigma: number) => {
+      const noisy = val + valuesPrng.normalApprox(0, sigma) * (1 - Math.abs(val) * 0.45);
+      return Math.abs(noisy) > 0.7 ? noisy * 0.99 : noisy;
+    };
+    auth = addNoiseAndSoftBound(auth, cCfg.annualValueNoiseStd);
+    trad = addNoiseAndSoftBound(trad, cCfg.annualValueNoiseStd);
+    coll = addNoiseAndSoftBound(coll, cCfg.annualValueNoiseStd);
+    nat = addNoiseAndSoftBound(nat, cCfg.annualValueNoiseStd);
 
     const nextReligiosity = clamp(relig, 0.02, 0.98);
     if (nextReligiosity > 0.7) {

@@ -684,7 +684,7 @@ export function runFamiliesStep(
 
     const divorceProb = clamp(
       fCfg.baseDivorceProbability *
-        (1 + 1.4 * avgStress + 0.8 * unempPenalty + 1.2 * valDiff) *
+        (1 + 1.4 * avgStress + 0.8 * unempPenalty + 1.2 * Math.max(0, valDiff - 0.25)) *
         clamp(1 - 0.5 * avgReligiosity - normRestraint, 0.2, 1.2),
       0.002,
       0.18
@@ -787,7 +787,7 @@ export function runFamiliesStep(
       const avgCoupleReligiosity = (woman.religiosity + man.religiosity) / 2;
       const relWeight = 0.12 + 0.18 * Math.max(avgCoupleReligiosity, gov.religiousInfluence * 0.6);
 
-      let compat = 0.23;
+      let compat = 0.32;
       if (sameDistrict) compat += 0.16;
       else if (!hasTie && !sameSector) compat -= 0.05; // inter-district encounters are rarer
       if (hasTie) compat += 0.16;
@@ -795,7 +795,7 @@ export function runFamiliesStep(
       if (man.religion === woman.religion) compat += relWeight;
       if (man.ethnicity === woman.ethnicity) compat += 0.12;
       compat += (1 - ageDiff / maxAgeDiff) * 0.2;
-      compat += (1 - valuesDistance(man.values, woman.values)) * 0.24;
+      compat += (1 - valuesDistance(man.values, woman.values)) * 0.19;
       compat += (1 - Math.abs(man.education - woman.education) / 5) * 0.14;
       compat += prng.range(-0.08, 0.08);
 
@@ -1080,7 +1080,11 @@ export function runReproductionStep(
         religion = father && prng.chance(0.45) ? father.religion : woman.religion;
       }
 
-      const avgVal = (a: number, bv: number) => clamp((a + bv) / 2 + prng.normalApprox(0, 0.12), -1, 1);
+      const cCfg = SIMULATION_CONFIG.culture;
+      const avgVal = (a: number, bv: number) =>
+        clamp(0.88 * ((a + bv) / 2) + prng.normalApprox(0, cCfg.inheritanceValueNoiseStd), -1, 1);
+      const singleVal = (a: number) =>
+        clamp(0.88 * a + prng.normalApprox(0, cCfg.inheritanceSingleParentNoiseStd), -1, 1);
       const childValues = father
         ? {
             authority: avgVal(woman.values.authority, father.values.authority),
@@ -1088,17 +1092,23 @@ export function runReproductionStep(
             collectivism: avgVal(woman.values.collectivism, father.values.collectivism),
             nationalism: avgVal(woman.values.nationalism, father.values.nationalism),
             pragmatism: clamp(
-              (woman.values.pragmatism + father.values.pragmatism) / 2 + prng.normalApprox(0, 0.1),
+              0.84 * ((woman.values.pragmatism + father.values.pragmatism) / 2) +
+                0.16 * 0.5 +
+                prng.normalApprox(0, 0.18),
               0,
               1
             ),
           }
         : {
-            authority: clamp(woman.values.authority + prng.normalApprox(0, 0.15), -1, 1),
-            tradition: clamp(woman.values.tradition + prng.normalApprox(0, 0.15), -1, 1),
-            collectivism: clamp(woman.values.collectivism + prng.normalApprox(0, 0.15), -1, 1),
-            nationalism: clamp(woman.values.nationalism + prng.normalApprox(0, 0.15), -1, 1),
-            pragmatism: clamp(woman.values.pragmatism + prng.normalApprox(0, 0.1), 0, 1),
+            authority: singleVal(woman.values.authority),
+            tradition: singleVal(woman.values.tradition),
+            collectivism: singleVal(woman.values.collectivism),
+            nationalism: singleVal(woman.values.nationalism),
+            pragmatism: clamp(
+              0.84 * woman.values.pragmatism + 0.16 * 0.5 + prng.normalApprox(0, 0.18),
+              0,
+              1
+            ),
           };
 
       const fragilityBase = father
