@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
+import type { ScoreWeights } from '../../../engine/scoring';
+import type { SeedScoreSummary } from '../../../engine/seedScores';
+import type { MonteCarloProgress, ScenarioConfig } from '../../../engine/types';
+import { runScoreAcrossSeedsPool } from '../../../engine/workerClient';
 import type { RankEntry } from './rankingModel';
 
-/**
- * TODO(motor): `scoreAcrossSeeds(scenarios, seeds, profile)` no motor. Hoje o ranking roda `runMonteCarloSim`
- * cenário a cenário e lê `summary.overallScore`.
- */
-export type RunMonteCarlo = (
+/** F-01: a nota de um cenário em várias sementes (mediana, p10, p90), calculada num pool de workers. */
+export type RunScoreAcrossSeeds = (
   scenario: ScenarioConfig,
-  runs: number,
+  seeds: readonly number[],
   years: number,
-  options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void }
-) => Promise<MonteCarloResult>;
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (progress: MonteCarloProgress) => void;
+    weights?: ScoreWeights;
+  }
+) => Promise<SeedScoreSummary>;
 
 export interface RankingJob {
   scenarios: Array<{ key: string; scenario: ScenarioConfig }>;
   runs: number;
   years: number;
+  /** Pesos dos pilares (perfil de `SCORE_WEIGHT_PROFILES` ou modo livre). Sem valor, vale o equilibrado. */
+  weights?: ScoreWeights;
+  /** Rótulo do perfil de pesos usado, para o rodapé da tabela. */
+  profileLabel?: string;
 }
 
 export interface RankingProgress {
@@ -33,19 +41,63 @@ export type RankingStatus = 'idle' | 'running' | 'done' | 'cancelled' | 'error';
 /** As mesmas sementes (1 a N) para todos os cenários: a comparação só vale assim. */
 export const RANKING_BASE_SEED = 1;
 
+/** Sementes 1 a N. */
+export function rankingSeeds(runs: number): number[] {
+  return Array.from({ length: runs }, (_, i) => RANKING_BASE_SEED + i);
+}
+
 export interface RankingController {
   entries: RankEntry[];
   status: RankingStatus;
   progress: RankingProgress | null;
   error: string | null;
   /** Parâmetros do último lote, para o rodapé da tabela. */
-  lastJob: { runs: number; years: number; scenarioCount: number } | null;
+  lastJob: { runs: number; years: number; scenarioCount: number; profileLabel: string } | null;
   run: (job: RankingJob) => Promise<void>;
   cancel: () => void;
 }
 
+/**
+ * Roda o lote cenário a cenário (as mesmas sementes para todos) e chama `onEntry` a cada cenário pronto.
+ * Rejeita com AbortError quando o sinal cancela.
+ */
+export async function runRankingJob(
+  job: RankingJob,
+  runScore: RunScoreAcrossSeeds,
+  signal: AbortSignal,
+  hooks: {
+    onProgress?: (p: RankingProgress) => void;
+    onEntry?: (entry: RankEntry) => void;
+  } = {}
+): Promise<RankEntry[]> {
+  const startedAt = performance.now();
+  const done: RankEntry[] = [];
+  for (let i = 0; i < job.scenarios.length; i += 1) {
+    const { key, scenario } = job.scenarios[i]!;
+    const progressAt = (completedRuns: number): RankingProgress => ({
+      scenarioIndex: i,
+      scenarioCount: job.scenarios.length,
+      scenarioName: scenario.namePt,
+      completedRuns,
+      totalRuns: job.runs,
+      elapsedMs: performance.now() - startedAt,
+    });
+    hooks.onProgress?.(progressAt(0));
+    const target: ScenarioConfig = { ...scenario, seed: RANKING_BASE_SEED, durationYears: job.years };
+    const summary = await runScore(target, rankingSeeds(job.runs), job.years, {
+      signal,
+      weights: job.weights,
+      onProgress: (p) => hooks.onProgress?.(progressAt(p.completedRuns)),
+    });
+    const entry: RankEntry = { key, namePt: scenario.namePt, scenario: target, summary };
+    done.push(entry);
+    hooks.onEntry?.(entry);
+  }
+  return done;
+}
+
 /** Roda um lote de sementes por cenário, um cenário de cada vez, e mostra os resultados à medida que chegam. */
-export function useRanking(runMonteCarlo: RunMonteCarlo): RankingController {
+export function useRanking(runScore: RunScoreAcrossSeeds = runScoreAcrossSeedsPool): RankingController {
   const [entries, setEntries] = useState<RankEntry[]>([]);
   const [status, setStatus] = useState<RankingStatus>('idle');
   const [progress, setProgress] = useState<RankingProgress | null>(null);
@@ -62,38 +114,21 @@ export function useRanking(runMonteCarlo: RunMonteCarlo): RankingController {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
-      const startedAt = performance.now();
 
       setEntries([]);
       setError(null);
       setStatus('running');
-      setLastJob({ runs: job.runs, years: job.years, scenarioCount: job.scenarios.length });
+      setLastJob({
+        runs: job.runs,
+        years: job.years,
+        scenarioCount: job.scenarios.length,
+        profileLabel: job.profileLabel ?? 'Equilibrado',
+      });
       try {
-        for (let i = 0; i < job.scenarios.length; i += 1) {
-          const { key, scenario } = job.scenarios[i]!;
-          setProgress({
-            scenarioIndex: i,
-            scenarioCount: job.scenarios.length,
-            scenarioName: scenario.namePt,
-            completedRuns: 0,
-            totalRuns: job.runs,
-            elapsedMs: performance.now() - startedAt,
-          });
-          const target: ScenarioConfig = { ...scenario, seed: RANKING_BASE_SEED, durationYears: job.years };
-          const result = await runMonteCarlo(target, job.runs, job.years, {
-            signal: controller.signal,
-            onProgress: (p) =>
-              setProgress({
-                scenarioIndex: i,
-                scenarioCount: job.scenarios.length,
-                scenarioName: scenario.namePt,
-                completedRuns: p.completedRuns,
-                totalRuns: p.totalRuns,
-                elapsedMs: performance.now() - startedAt,
-              }),
-          });
-          setEntries((prev) => [...prev, { key, namePt: scenario.namePt, scenario: target, result }]);
-        }
+        await runRankingJob(job, runScore, controller.signal, {
+          onProgress: setProgress,
+          onEntry: (entry) => setEntries((prev) => [...prev, entry]),
+        });
         setStatus('done');
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') setStatus('cancelled');
@@ -106,7 +141,7 @@ export function useRanking(runMonteCarlo: RunMonteCarlo): RankingController {
         setProgress(null);
       }
     },
-    [runMonteCarlo]
+    [runScore]
   );
 
   return { entries, status, progress, error, lastJob, run, cancel };

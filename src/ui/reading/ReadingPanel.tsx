@@ -68,7 +68,7 @@ const ReadingPanelImpl: React.FC<ReadingPanelProps> = ({
           />
         </TabPanel>
         <TabPanel idBase={base} id="score" active={tab === 'score'}>
-          <ScoreTab score={score} viewYear={viewYear} onOpenCompare={onOpenCompare} />
+          <ScoreTab scenario={scenario} score={score} viewYear={viewYear} onOpenCompare={onOpenCompare} />
         </TabPanel>
         <TabPanel idBase={base} id="chronicle" active={tab === 'chronicle'}>
           <ChronicleTab events={events} viewYear={viewYear} isPlaying={isPlaying} onSeekYear={onSeekYear} />

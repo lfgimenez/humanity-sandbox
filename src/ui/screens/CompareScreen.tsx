@@ -53,7 +53,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   onRunMonteCarlo,
 }) => {
   // O ranking vive aqui para guardar os resultados ao trocar de aba.
-  const ranking = useRanking(onRunMonteCarlo);
+  const ranking = useRanking();
   const handledRequestRef = React.useRef(0);
   const markHandled = React.useCallback((id: number) => {
     handledRequestRef.current = id;
@@ -105,6 +105,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
               {visited.ranking && (
                 <RankingScreen
                   ranking={ranking}
+                  runMonteCarlo={onRunMonteCarlo}
                   currentScenario={currentScenario}
                   runRequest={pendingRequest}
                   onRequestHandled={markHandled}

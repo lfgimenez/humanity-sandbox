@@ -1,72 +1,85 @@
 import { describe, expect, it } from 'vitest';
-import type { MonteCarloResult, ScenarioConfig } from '../src/engine/types';
+import { summarizeSeedScores, type SeedScore, type SeedScoreSummary } from '../src/engine/seedScores';
+import type { ScenarioConfig } from '../src/engine/types';
 import { SCENARIO_PRESETS } from '../src/scenarios/presets';
 import {
   SPREAD_THRESHOLD,
   buildRanking,
-  isTechnicalTie,
   rankingTotals,
   type RankEntry,
 } from '../src/ui/screens/compare/rankingModel';
 
-function entry(key: string, min: number, median: number, max: number, extra: { stable?: number; extinct?: number } = {}): RankEntry {
-  const scenario = { ...SCENARIO_PRESETS.baseline!, id: key, namePt: key } as ScenarioConfig;
-  const result = {
-    runs: 10,
-    summary: {
-      overallScore: { min, p10: min, p50: median, mean: median, p90: max, max, stdDev: 0 },
-      regimeStabilityRate: extra.stable ?? 1,
-      extinctRuns: extra.extinct ?? 0,
-    },
-  } as unknown as MonteCarloResult;
-  return { key, namePt: key, scenario, result };
+/** Resumo com a mediana e o desvio dados (F-01: o ranking usa o resumo do motor). */
+function summary(median: number, p10: number, p90: number, stdDev: number, extinctSeeds = 0, n = 10): SeedScoreSummary {
+  const scores: SeedScore[] = Array.from({ length: n }, (_, i) => ({
+    seed: i + 1,
+    overall: median,
+    extinct: i < extinctSeeds,
+  }));
+  return { ...summarizeSeedScores(scores), median, p10, p90, stdDev };
 }
 
-describe('Interface: ranking por sementes (H4)', () => {
+function entry(key: string, s: SeedScoreSummary): RankEntry {
+  const scenario = { ...SCENARIO_PRESETS.baseline!, id: key, namePt: key } as ScenarioConfig;
+  return { key, namePt: key, scenario, summary: s };
+}
+
+describe('Interface: ranking por sementes (F-01)', () => {
   it('ordena pela mediana, do maior para o menor', () => {
-    const rows = buildRanking([entry('b', 5, 6, 7), entry('a', 8, 9, 9.5), entry('c', 1, 2, 3)]);
+    const rows = buildRanking([
+      entry('b', summary(6, 5, 7, 0.1)),
+      entry('a', summary(9, 8, 9.5, 0.1)),
+      entry('c', summary(2, 1, 3, 0.1)),
+    ]);
     expect(rows.map((r) => r.key)).toEqual(['a', 'b', 'c']);
     expect(rows.map((r) => r.rank)).toEqual([1, 2, 3]);
   });
 
-  it('marca empate técnico quando a mediana de cada um cai na faixa do outro', () => {
-    const a = { median: 8.45, min: 8.38, max: 8.57 };
-    const b = { median: 8.38, min: 8.26, max: 8.49 };
-    const c = { median: 8.24, min: 8.09, max: 8.32 };
-    expect(isTechnicalTie(a, b)).toBe(true);
-    expect(isTechnicalTie(b, c)).toBe(false);
-  });
-
-  it('escreve o empate de dois e o de uma sequência', () => {
+  it('marca empate técnico pelo critério do motor: diferença menor que o desvio entre sementes', () => {
     const rows = buildRanking([
-      entry('a', 8.38, 8.45, 8.57),
-      entry('b', 8.26, 8.38, 8.49),
-      entry('c', 8.09, 8.24, 8.32),
-      entry('d', 7.8, 7.9, 7.98),
-      entry('e', 7.71, 7.87, 7.96),
-      entry('f', 7.7, 7.86, 7.96),
+      entry('a', summary(8.45, 8.3, 8.6, 0.2)),
+      entry('b', summary(8.38, 8.2, 8.5, 0.2)),
+      entry('c', summary(7.5, 7.4, 7.6, 0.2)),
     ]);
     expect(rows[0]!.tieNote).toBe('Empate técnico com o 2º');
     expect(rows[1]!.tieNote).toBe('Empate técnico com o 1º');
     expect(rows[2]!.tieNote).toBeNull();
-    expect(rows[3]!.tieNote).toBe('Empate técnico do 4º ao 6º');
-    expect(rows[5]!.tieNote).toBe('Empate técnico do 4º ao 6º');
   });
 
-  it('avisa que depende da semente quando a faixa é larga', () => {
-    const rows = buildRanking([entry('largo', 4.15, 6.68, 7.39), entry('curto', 6.43, 6.88, 7.2)]);
+  it('escreve o empate de uma sequência', () => {
+    const rows = buildRanking([
+      entry('a', summary(9, 8.9, 9.1, 0.05)),
+      entry('d', summary(7.9, 7.5, 8.3, 0.3)),
+      entry('e', summary(7.87, 7.5, 8.3, 0.3)),
+      entry('f', summary(7.86, 7.5, 8.3, 0.3)),
+    ]);
+    expect(rows[0]!.tieNote).toBeNull();
+    expect(rows[1]!.tieNote).toBe('Empate técnico do 2º ao 4º');
+    expect(rows[3]!.tieNote).toBe('Empate técnico do 2º ao 4º');
+  });
+
+  it('avisa que depende da semente quando a faixa p10–p90 é larga', () => {
+    const rows = buildRanking([
+      entry('largo', summary(6.68, 4.15, 7.39, 1.2)),
+      entry('curto', summary(6.88, 6.43, 7.2, 0.3)),
+    ]);
     const largo = rows.find((r) => r.key === 'largo')!;
-    expect(largo.max - largo.min).toBeGreaterThanOrEqual(SPREAD_THRESHOLD);
+    expect(largo.p90 - largo.p10).toBeGreaterThanOrEqual(SPREAD_THRESHOLD);
     expect(largo.dependsOnSeed).toBe(true);
     expect(rows.find((r) => r.key === 'curto')!.dependsOnSeed).toBe(false);
   });
 
-  it('conta troca de regime e extinções no total', () => {
+  it('conta as extinções no total', () => {
     const rows = buildRanking([
-      entry('x', 5, 6, 7, { stable: 0.7, extinct: 1 }),
-      entry('y', 5, 6.5, 7, { stable: 1, extinct: 0 }),
+      entry('x', summary(6, 5, 7, 0.5, 2)),
+      entry('y', summary(6.5, 5, 7, 0.5, 0)),
     ]);
-    expect(rows.find((r) => r.key === 'x')!.regimeChangeRuns).toBe(3);
-    expect(rankingTotals(rows)).toEqual({ executions: 20, extinctions: 1, regimeChanges: 3 });
+    expect(rows.find((r) => r.key === 'x')!.extinctRuns).toBe(2);
+    expect(rankingTotals(rows)).toEqual({ executions: 20, extinctions: 2 });
+  });
+
+  it('sem cenários, a tabela fica vazia (estado vazio)', () => {
+    expect(buildRanking([])).toEqual([]);
+    expect(rankingTotals([])).toEqual({ executions: 0, extinctions: 0 });
   });
 });

@@ -7,7 +7,7 @@ function pct(v: number): number {
   return Math.max(0, Math.min(100, (v / SCALE_MAX) * 100));
 }
 
-/** Faixa da pior à melhor semente, com a mediana em destaque. Escala fixa de 0 a 10. */
+/** Faixa do percentil 10 ao 90, com a mediana em destaque. Escala fixa de 0 a 10. */
 export const RangeBar: React.FC<{ min: number; median: number; max: number }> = ({ min, median, max }) => {
   const left = pct(min);
   const width = Math.max(1, pct(max) - pct(min));

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_PILLAR_META } from '../../../engine/scoring';
-import type { ScenarioConfig } from '../../../engine/types';
+import { MIN_SEEDS_FOR_RANKING } from '../../../engine/seedScores';
+import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { MonteCarloReportModal } from '../../components/scenarios/MonteCarloReportModal';
 import { MonteCarloResultPanel } from '../../components/scenarios/MonteCarloResultPanel';
@@ -44,6 +45,13 @@ function formatElapsed(ms: number): string {
 
 interface RankingScreenProps {
   ranking: RankingController;
+  /** Usado só no detalhe de um cenário: as faixas ao longo do tempo. */
+  runMonteCarlo: (
+    scenario: ScenarioConfig,
+    runs: number,
+    years: number,
+    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void }
+  ) => Promise<MonteCarloResult>;
   currentScenario: ScenarioConfig;
   narrative: NarrativeController;
   /** Pedido do Novo experimento: roda o ranking assim que a tela abre. */
@@ -54,6 +62,7 @@ interface RankingScreenProps {
 /** Ranking por sementes: qual cenário vai melhor, e com que certeza (H4). */
 export const RankingScreen: React.FC<RankingScreenProps> = ({
   ranking,
+  runMonteCarlo,
   currentScenario,
   narrative,
   runRequest,
@@ -70,6 +79,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [detailResult, setDetailResult] = useState<MonteCarloResult | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   const scenarioFor = (key: string): ScenarioConfig | null => {
     if (key === currentKey) return currentScenario;
@@ -117,9 +128,26 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const running = ranking.status === 'running';
   const detail = detailKey ? (ranking.entries.find((e) => e.key === detailKey) ?? null) : null;
   const report = useMemo(
-    () => (detail ? buildMonteCarloReport(detail.result, detail.scenario) : null),
-    [detail]
+    () => (detail && detailResult ? buildMonteCarloReport(detailResult, detail.scenario) : null),
+    [detail, detailResult]
   );
+
+  // As faixas ao longo do tempo rodam só quando alguém abre o detalhe do cenário.
+  useEffect(() => {
+    setDetailResult(null);
+    setDetailError(null);
+    if (!detail) return;
+    const controller = new AbortController();
+    runMonteCarlo(detail.scenario, Math.max(2, detail.summary.n), detail.scenario.durationYears, {
+      signal: controller.signal,
+    })
+      .then(setDetailResult)
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setDetailError(err instanceof Error ? err.message : String(err));
+      });
+    return () => controller.abort();
+  }, [detail, runMonteCarlo]);
   const batchSize = chosen.length * runs * years;
 
   const toggle = (key: string) =>
@@ -190,9 +218,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
               <RankingTable rows={rows} onOpenDetail={setDetailKey} />
               {headerJob && (
                 <p className="text-[12px] text-muted">
-                  Sementes 1 a {headerJob.runs}, as mesmas para todos os cenários. A coluna Troca de regime conta
-                  em quantas sementes o regime mudou. Clique no nome de um cenário para ver as faixas ao longo do
-                  tempo.
+                  Sementes 1 a {headerJob.runs}, as mesmas para todos os cenários. A faixa vai do percentil 10 ao 90.
+                  Clique no nome de um cenário para ver as faixas ao longo do tempo.
                 </p>
               )}
             </>
@@ -200,7 +227,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
             !running && (
               <Card className="border-dashed p-8 text-center text-[14px] text-muted">
                 Escolha os cenários e rode. Cada um roda com várias sementes, e a tabela mostra a nota mediana e a
-                faixa da pior à melhor semente.
+                faixa do percentil 10 ao 90.
               </Card>
             )
           )}
@@ -319,6 +346,11 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
             >
               {running ? 'Rodando…' : `Rodar ${chosen.length} cenários · ${runs} sementes`}
             </Button>
+            {runs < MIN_SEEDS_FOR_RANKING && !running && (
+              <p className="mt-2 text-[12px] text-warn">
+                Com menos de {MIN_SEEDS_FOR_RANKING} sementes a ordem do ranking é pouco confiável.
+              </p>
+            )}
             {batchSize >= 60000 && !running && (
               <p className="mt-2 text-[12px] text-warn">
                 Lote grande ({chosen.length} × {runs} × {years}). Pode levar alguns minutos.
@@ -328,9 +360,9 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
           <Card className="p-4 text-[13px] text-ink">
             <span className="label">Como ler</span>
-            <p className="mt-2">O ponto é a nota mediana. A barra vai da pior à melhor semente.</p>
+            <p className="mt-2">O ponto é a nota mediana. A barra vai do percentil 10 ao 90 entre as sementes.</p>
             <p className="mt-2">
-              Barras sobrepostas são empate técnico: a ordem entre elas muda com a semente.
+              Empate técnico: a diferença entre as medianas é menor que a variação entre sementes. A ordem entre eles muda com a semente.
             </p>
             <p className="mt-2">Barra longa quer dizer que o resultado depende da sorte, não só do regime.</p>
           </Card>
@@ -342,10 +374,6 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                 <div>
                   <div className="num text-[22px] font-semibold text-ink">{totals.extinctions}</div>
                   <div className="text-[12px] text-muted">extinções</div>
-                </div>
-                <div>
-                  <div className="num text-[22px] font-semibold text-ink">{totals.regimeChanges}</div>
-                  <div className="text-[12px] text-muted">com troca de regime</div>
                 </div>
               </div>
             </Card>
@@ -361,11 +389,21 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
         />
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           <div className="flex justify-end">
-            <Button variant="secondary" onClick={() => setReportOpen(true)}>
+            <Button variant="secondary" disabled={!detailResult} onClick={() => setReportOpen(true)}>
               Relatório e IA
             </Button>
           </div>
-          {detail && <MonteCarloResultPanel result={detail.result} />}
+          {detail && detailResult && <MonteCarloResultPanel result={detailResult} />}
+          {detail && !detailResult && !detailError && (
+            <p role="status" className="text-[13px] text-muted">
+              Rodando {Math.max(2, detail.summary.n)} sementes para desenhar as faixas ao longo do tempo…
+            </p>
+          )}
+          {detailError && (
+            <p role="alert" className="text-[13px] text-bad">
+              {detailError}
+            </p>
+          )}
         </div>
       </Modal>
       <MonteCarloReportModal open={reportOpen} onClose={() => setReportOpen(false)} report={report} narrative={narrative} />

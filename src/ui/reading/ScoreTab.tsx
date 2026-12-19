@@ -1,18 +1,20 @@
 import React from 'react';
-import type { ScenarioScoreResult } from '../../engine/types';
+import { SINGLE_SEED_NOTE_PT } from '../../engine/scoring';
+import type { ScenarioConfig, ScenarioScoreResult } from '../../engine/types';
+import { useSeedBand } from '../hooks/useSeedBand';
 import { Button } from '../primitives/Button';
 import { formatNum, roundTo } from '../utils/format';
 
 interface ScoreTabProps {
+  scenario: ScenarioConfig;
   score: ScenarioScoreResult | null;
   viewYear: number;
   onOpenCompare: () => void;
 }
 
-const COMPARE_SEEDS = 20;
-
 /** Nota explicada (D-04): definição, estado final, trajetória, descontos e seis pilares com peso. */
-export const ScoreTab: React.FC<ScoreTabProps> = ({ score, viewYear, onOpenCompare }) => {
+export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, onOpenCompare }) => {
+  const band = useSeedBand(scenario);
   if (!score) {
     return <p className="p-[18px] text-muted">Aperte Reproduzir para gerar a primeira nota.</p>;
   }
@@ -66,10 +68,45 @@ export const ScoreTab: React.FC<ScoreTabProps> = ({ score, viewYear, onOpenCompa
       </ul>
 
       <div className="rounded-card border border-border bg-raised p-3.5">
-        <p className="m-0 mb-2 text-ink">Esta nota vem de uma semente. Outra semente conta outra história.</p>
-        <Button variant="primary" onClick={onOpenCompare}>
-          Ver a faixa em {COMPARE_SEEDS} sementes
-        </Button>
+        {band.summary ? (
+          <div role="status" className="mb-2 text-ink">
+            <p className="m-0">
+              Em {band.summary.n} sementes, {band.years} anos: mediana{' '}
+              <strong className="num">{formatNum(band.summary.median, 1)}</strong>, faixa p10–p90 de{' '}
+              <strong className="num">{formatNum(band.summary.p10, 1)}</strong> a{' '}
+              <strong className="num">{formatNum(band.summary.p90, 1)}</strong>.
+            </p>
+            {band.summary.extinctShare > 0 && (
+              <p className="m-0 mt-1 text-muted">
+                A população se extinguiu em {formatNum(band.summary.extinctShare * 100, 0)}% das sementes.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="m-0 mb-2 text-ink">
+            Esta nota vem de uma semente: {SINGLE_SEED_NOTE_PT}. Outra semente conta outra história.
+          </p>
+        )}
+        {band.status === 'error' && (
+          <p role="alert" className="m-0 mb-2 text-bad">
+            {band.error}
+          </p>
+        )}
+        {band.status === 'cancelled' && <p className="m-0 mb-2 text-muted">Cálculo cancelado.</p>}
+        <div className="flex flex-wrap gap-2">
+          {band.status === 'running' ? (
+            <Button variant="secondary" onClick={band.cancel}>
+              Cancelar ({band.completed} de {band.total})
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={band.run}>
+              {band.summary ? 'Calcular de novo' : `Calcular a faixa em ${band.total} sementes`}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onOpenCompare}>
+            Comparar com outros cenários
+          </Button>
+        </div>
       </div>
 
       <p className="m-0 text-[12px] text-muted">

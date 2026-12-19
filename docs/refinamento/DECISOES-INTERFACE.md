@@ -128,3 +128,16 @@ Cada divisão é um commit, sem mudança de comportamento.
 - **`devicePixelRatio` limitado a 2** no mapa e no Diorama.
 - **Já feitos antes:** redução a 300 pontos (D-07) e `ErrorBoundary` por região (palco, painel, estatísticas).
 - **Não feito:** dois contextos (tempo e dados). Exige dividir `useSimulation`, que ficou fora de D-16 pelo mesmo motivo. A linha do tempo da pessoa já só é buscada ao pausar ou ao trocar de pessoa.
+
+## Pacote J. Funcionalidades (ligar a interface ao motor)
+
+Cada decisão traz o motivo e a alternativa descartada. A conferência na tela não foi feita (sem navegador nesta sessão).
+
+### F-01. Ranking com `runScoreAcrossSeedsPool` (resolve `TODO(motor)` 1 e 5 do pacote H)
+- **Fonte única.** O ranking (`useRanking`/`runRankingJob`) chama `runScoreAcrossSeedsPool` de `workerClient.ts`, um cenário por vez, com as sementes 1 a N iguais para todos, e cancela por `AbortSignal`. A tabela mostra mediana, faixa p10–p90 e parcela extinta (`SeedScoreSummary`).
+- **Empate técnico** vem de `isTechnicalTie` do motor (diferença das medianas menor que o desvio entre sementes). A regra da interface (mediana de cada um dentro da faixa mínimo–máximo do outro) saiu. O teste `tests/uiRankingModel.test.ts` foi reescrito para o resumo do motor.
+- **"Depende da semente"** passa a medir p90 menos p10 (limite `SPREAD_THRESHOLD` = 2,0 pontos, antes 2,5 sobre mínimo–máximo), porque a faixa p10–p90 é mais estreita que a mínimo–máximo.
+- **Coluna "Troca de regime" saiu.** O resumo de nota não traz regime. Entrou a coluna "Extinção" (n de N sementes). Alternativa descartada: rodar `runMonteCarloSim` também, o que dobraria o custo do lote.
+- **Detalhe do cenário** (faixas ao longo do tempo) roda `runMonteCarloSim` só quando alguém abre o cenário, com as mesmas N sementes do ranking e cancelamento ao fechar. Os botões "Relatório e IA" ficam desligados até o resultado chegar.
+- **Menos de 20 sementes** (`MIN_SEEDS_FOR_RANKING`): aviso "a ordem do ranking é pouco confiável". O campo continua aceitando de 5 a 50.
+- **Aba Nota:** botão "Calcular a faixa em 20 sementes" (hook `useSeedBand`, mesma fonte). Mostra mediana, p10–p90 e parcela extinta. O horizonte é o do cenário, entre 50 e 300 anos, para terminar em segundos. Sem a faixa, a aba escreve `SINGLE_SEED_NOTE_PT` ("uma história possível"). O botão para o Comparar continua, como "Comparar com outros cenários".

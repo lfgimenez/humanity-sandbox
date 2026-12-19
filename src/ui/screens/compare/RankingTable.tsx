@@ -14,7 +14,7 @@ export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: strin
   <div className="overflow-x-auto rounded-card border border-border bg-surface">
     <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
       <caption className="sr-only">
-        Ranking de cenários pela nota mediana entre sementes. A faixa vai da pior à melhor semente.
+        Ranking de cenários pela nota mediana entre sementes. A faixa vai do percentil 10 ao percentil 90.
       </caption>
       <thead>
         <tr className="border-b border-border text-muted">
@@ -35,10 +35,10 @@ export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: strin
             Mediana
           </th>
           <th scope="col" className="label px-3 py-2 text-right font-medium">
-            Mín.–máx.
+            Faixa p10–p90
           </th>
           <th scope="col" className="label px-3 py-2 text-right font-medium">
-            Troca de regime
+            Extinção
           </th>
         </tr>
       </thead>
@@ -68,14 +68,14 @@ export const RankingTable: React.FC<{ rows: RankRow[]; onOpenDetail: (key: strin
               </div>
             </td>
             <td className="px-3 py-2.5">
-              <RangeBar min={r.min} median={r.median} max={r.max} />
+              <RangeBar min={r.p10} median={r.median} max={r.p90} />
             </td>
             <td className="num px-3 py-2.5 text-right text-ink">{formatNum(r.median, 2)}</td>
             <td className="num whitespace-nowrap px-3 py-2.5 text-right text-ink">
-              {formatNum(r.min, 2)}–{formatNum(r.max, 2)}
+              {formatNum(r.p10, 2)}–{formatNum(r.p90, 2)}
             </td>
             <td className="num whitespace-nowrap px-3 py-2.5 text-right text-ink">
-              {r.regimeChangeRuns} de {r.runs}
+              {r.extinctRuns} de {r.runs}
             </td>
           </tr>
         ))}
