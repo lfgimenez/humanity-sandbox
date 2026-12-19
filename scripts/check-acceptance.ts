@@ -60,8 +60,12 @@ const jumpy = Object.entries(byId).filter(([, g]) => median(g.map((r) => num(r, 
 check('Expectativa de vida não salta mais de 10 anos de um ano para o outro', jumpy.length === 0,
   `${jumpy.length} cenários com salto mediano acima de 10 anos (${jumpy.map(([id]) => id).join(', ') || 'nenhum'})`);
 
-// 7. Gini de renda plausível.
-const flat = Object.entries(byId).filter(([, g]) => median(g.map((r) => num(r, 'giniEnd'))) < 0.15);
+// 7. Gini de renda plausível. Execuções extintas ficam de fora: sem população, o Gini vale 0 por
+// convenção e não diz nada sobre a distribuição (Pacote K, item 1).
+const flat = Object.entries(byId).filter(([, g]) => {
+  const alive = g.filter((r) => num(r, 'popEnd') > 0);
+  return alive.length > 0 && median(alive.map((r) => num(r, 'giniEnd'))) < 0.15;
+});
 check('Nenhum cenário termina com Gini de renda abaixo de 0,15', flat.length === 0,
   `${flat.map(([id]) => id).join(', ') || 'nenhum'}`);
 
