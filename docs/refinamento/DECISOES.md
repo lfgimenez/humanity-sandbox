@@ -52,3 +52,9 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Custo de vida da interface:** `computeLivingCostIndex` ainda aceita o `id` da economia, porque `src/ui/narrative/reportBuilder.ts` o chama assim. O `id` é resolvido por um registro que `institutions.ts` preenche a partir dos presets com `circularEconomy`, sem texto fixo no código.
 - **Prova de que o resultado não mudou:** impressão digital (SHA-1 das métricas e eventos) dos 30 cenários da bateria, sementes 1 e 42, 150 anos: idêntica antes e depois.
 - **Alternativa:** derivar os traços dos números existentes (por exemplo, `stateless` de `stateCapacity` baixa). Descartada para M-28 porque mudaria resultados; fica para os itens que pedem mudança de comportamento.
+
+### D-9. M-15: elasticidade do crescimento documentada, sem nova fórmula
+- **Decisão:** manter a fórmula atual do crescimento tecnológico e documentar a elasticidade no código. O motor já cumpre o aceite: na mediana das sementes 1, 2 e 42, inovação 0,90 gera 1,54 vez a tecnologia de inovação 0,25 no Ano 200 (aceite: 1,40). O teste de M-15 trava esse aceite.
+- **Motivo:** o problema descrito (diferença de 8% entre livre mercado e economia mista em 500 anos) é do commit `9ef27df`. Os Pacotes B e C mudaram educação, capital e poupança, e o piso de 0,5% ao ano já é multiplicado pela escolaridade (fator 0,12 sem escola), pela massa crítica, pela corrupção e pela repressão. Trocar para `0,2% + 1,8% · (...)` recalibraria todos os cenários sem ganho no aceite.
+- **Alternativa:** adotar a fórmula sugerida no documento. Fica registrada caso a bateria mostre convergência entre regimes.
+- **Sem teste que falha antes:** não houve mudança de motor; o teste novo protege o aceite.

@@ -50,3 +50,27 @@ describe('Pacote E — M-28: comportamento por parâmetro, não por id', () => {
     expect(explicitZero.envRecoveryBonus).toBe(0);
   });
 });
+
+describe('Pacote E — M-15: crescimento sensível ao regime', () => {
+  it('tecnologia no Ano 200 difere pelo menos 40% entre inovação 0,90 e 0,25, com o resto igual', () => {
+    const techAt200 = (innovationIncentive: number) => {
+      const values = [1, 2, 42].map((seed) => {
+        const st = runSimulation(
+          cohortData,
+          createScenario({
+            ...SCENARIO_PRESETS.baseline!,
+            seed,
+            durationYears: 200,
+            regimeLocked: true,
+            economy: { ...cloneEconomy(ECONOMY_PRESETS.mixed_economy), innovationIncentive },
+          }),
+          200,
+          { lightMode: true }
+        );
+        return st.city.technology;
+      });
+      return values.sort((a, b) => a - b)[1]!;
+    };
+    expect(techAt200(0.9) / techAt200(0.25)).toBeGreaterThanOrEqual(1.4);
+  }, 120_000);
+});

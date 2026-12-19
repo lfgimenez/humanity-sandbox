@@ -1396,7 +1396,11 @@ export function runCapitalAndInfrastructureStep(
     }
   }
 
-  // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling
+  // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling.
+  // M-15 (documented elasticity): the driver weighs schooling 45%, innovation incentive 35% and
+  // capital intensity 20%. With the rest equal, innovation 0.90 against 0.25 yields about 1.5x the
+  // technology at Year 200. The 0.5% floor is scaled by schooling (x0.12 without schools), by the
+  // population's critical mass, by corruption and by repression, so it is not a free floor.
   const avgEducation = fiscal.avgEducation;
   const capitalIntensityRatio = clamp((city.capital / Math.max(1, gdp)) / 4.2, 0.25, 1.0);
   const techDriver = clamp(
