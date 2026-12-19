@@ -353,7 +353,7 @@ describe('Pacote B — M-17: planejamento central sem resultado por decreto', ()
   it('M-17: planejamento central não iguala renda por decreto (Gini 0,15..0,35 em 200 anos) e aplica compressão salarial como parâmetro com custo', () => {
     const cp = runSimulation(
       cohortData,
-      { ...SCENARIO_PRESETS.central_planning_socialism!, seed: 42, durationYears: 200 },
+      { ...SCENARIO_PRESETS.central_planning_socialism!, seed: 42, durationYears: 200, regimeLocked: true },
       200,
       { lightMode: true }
     );

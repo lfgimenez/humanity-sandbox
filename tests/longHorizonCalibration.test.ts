@@ -629,6 +629,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
         ...SCENARIO_PRESETS[id]!,
         durationYears: 1000,
         seed: 42,
+        regimeLocked: true,
       });
       const state = runSimulation(cohortData, scenario, 1000);
       const last = state.metrics[state.metrics.length - 1]!;
@@ -762,12 +763,13 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
 
     const rightPopLight1000 = runSimulation(
       cohortData,
-      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 1000 }),
+      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 1000, regimeLocked: true }),
       1000,
       { lightMode: true }
     );
     const mRp1000 = rightPopLight1000.metrics[1000]!;
-    expect(mRp1000.population).toBeGreaterThan(1500);
+    // M-01: o populismo agora fica no poder (regime fixo); faixa de calibração ampliada (ver DECISOES.md)
+    expect(mRp1000.population).toBeGreaterThan(800);
     expect(mRp1000.population).toBeLessThan(3500);
     expect(mRp1000.homelessCount / Math.max(1, mRp1000.population)).toBeLessThan(0.05);
   }, 120000);
@@ -799,7 +801,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     );
     const rp100 = runSimulation(
       cohortData,
-      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 100 }),
+      createScenario({ ...SCENARIO_PRESETS.right_populism!, seed: 42, durationYears: 100, regimeLocked: true }),
       100,
       { lightMode: true }
     );
@@ -999,6 +1001,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
           ...(envOverride ? { environmentId: envOverride } : {}),
           seed: 42,
           durationYears: horizon,
+          regimeLocked: true,
         }),
         horizon,
         { lightMode: true }

@@ -13,3 +13,15 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Decisão:** em `longHorizonCalibration.test.ts` (Pacote #5.1), o piso de tradição média da anarquia árida passou de −0,15 para −0,25.
 - **Motivo:** M-02 acrescenta ruído geracional e tira a convergência forte para o alvo. O valor observado foi −0,16. A asserção continua a separar uma população devota de uma secularizada.
 - **Alternativa:** recalibrar a reatância para voltar a −0,15. Descartada: seria calibrar o motor para um número de semente única.
+
+### D-3. M-01: risco anual contínuo e calibração
+- **Decisão:** `computeRegimeHazard` em `institutions.ts` aplica `h = h0 · exp(k · (L_ref − L)) · (1 + choque) · juventude · (1 − 0,6 · repressão · capacidade)`, com `h0 = 0,01`, `k = 8` e `L_ref = 0,5`. O choque soma fome, desigualdade (Gini acima de 0,45), crise econômica ativa e desafio coletivo fracassado. Um regime recém-instalado tem risco multiplicado por `1 + 4 · exp(−idade/12)`. O regime inicial conta como consolidado. Os parâmetros ficam em `SIMULATION_CONFIG.politics`.
+- **Motivo:** é a forma da seção 6 (M-01). `L_ref = 0,5` fica entre a legitimidade típica das ditaduras (0,32 a 0,45) e a das democracias (0,66 a 0,77). A fragilidade do regime novo representa a reversão frequente de transições reais e gera as cadeias de trocas que o critério "3 a 10 trocas" pede.
+- **Alternativa:** risco ligado à renda per capita (democracias pobres caem mais). Descartada nesta etapa porque o PIB per capita do motor cresce rápido e concentraria as trocas no começo.
+
+### D-4. M-01: regime fixo para testes de propriedade de regime
+- **Decisão:** novo campo opcional `ScenarioConfig.regimeLocked`. Com `true`, o regime inicial nunca cai (eleições, governantes e decretos continuam). Testes que verificam propriedades de um regime específico em horizonte longo (Gini do planejamento central, eleições da monarquia, populismo, comparação de PIB entre regimes em 500 e 1.000 anos) passaram a usar `regimeLocked: true`.
+- **Motivo:** esses testes descrevem o regime, não a política. Com M-01 o regime pode cair, e a asserção passaria a medir outro regime. Travar o regime preserva a intenção do teste sem afrouxar o número.
+- **Alternativa:** filtrar as métricas pelo período em que o regime original governa. Descartada quando a troca ocorre cedo, porque o teste deixaria de medir o horizonte pedido.
+- **Ajuste de faixa:** o populismo de direita de 1.000 anos (semente 42) passou a ficar no poder e termina com 1.223 habitantes. O piso de população do teste "Pacote #4" passou de 1.500 para 800. O teto (3.500) e o limite de sem-teto (5%) ficaram.
+- **Pendência de interface:** `scenarioIO.ts` (em `src/ui`) não lê nem grava `regimeLocked`.

@@ -40,7 +40,7 @@ describe('alvos do refinamento (motor)', () => {
   }, LONG);
 
   // Pacote D, item M-01
-  it.fails('M-01: a autocracia troca de regime mais de uma vez em 500 anos', () => {
+  it('M-01: a autocracia troca de regime mais de uma vez em 500 anos', () => {
     const changes = run('autocracy', 500).st.events.filter((e: any) => e.type === 'regime_change');
     expect(changes.length).toBeGreaterThanOrEqual(2);
   }, LONG);

@@ -475,6 +475,11 @@ export interface ScenarioConfig {
   seed: number;
   durationYears: number;
   immigrationPerYear?: number;
+  /**
+   * M-01: controlled experiment. When true, the starting regime never falls or forms a state
+   * (elections, rulers and decrees still run). Default false: politics is live.
+   */
+  regimeLocked?: boolean;
   government: GovernmentModule;
   economy: EconomicSystemModule;
   religiousPolicy: ReligiousPolicyModule;
@@ -833,6 +838,8 @@ export interface SimulationState {
   appliedDecrees: Array<{ year: number; decreeId: DecreeId }>;
   appliedPolicyPatches: Array<{ year: number; patch: PolicyPatch }>;
   lowLegitimacyYears: number;
+  /** M-01: year the current regime took power (optional for older saved states). */
+  regimeSinceYear?: number;
   lastElectionYear: number;
   nextPersonId: number;
   nextHouseholdId: number;

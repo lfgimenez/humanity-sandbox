@@ -29,7 +29,7 @@ describe('Expanded Regimes (Ditaduras, Monarquias, Populismos, Comunismo Utópic
   });
 
   it('supports Monarchies (dynastic succession upon monarch death) and Constitutional Monarchy elections', () => {
-    const absMon = runSimulation(cohortData, SCENARIO_PRESETS.absolute_monarchy!, 90);
+    const absMon = runSimulation(cohortData, { ...SCENARIO_PRESETS.absolute_monarchy!, regimeLocked: true }, 90);
     const y0Ruler = absMon.metrics[0]!.activeRuler;
     expect(y0Ruler).not.toBeNull();
     expect(y0Ruler?.style).toBe('monarch');
@@ -43,7 +43,7 @@ describe('Expanded Regimes (Ditaduras, Monarquias, Populismos, Comunismo Utópic
     );
     expect(successions.length).toBeGreaterThanOrEqual(1);
 
-    const constMon = runSimulation(cohortData, SCENARIO_PRESETS.constitutional_monarchy!, 40);
+    const constMon = runSimulation(cohortData, { ...SCENARIO_PRESETS.constitutional_monarchy!, regimeLocked: true }, 40);
     expect(constMon.metrics[0]!.activeRuler?.style).toBe('monarch');
     expect(constMon.events.filter((e) => e.type === 'election').length).toBeGreaterThanOrEqual(4);
   });
@@ -88,8 +88,8 @@ describe('Expanded Regimes (Ditaduras, Monarquias, Populismos, Comunismo Utópic
 
   it('models Populist rulers with early legitimacy appeal, institutional erosion, and elevated polarization', () => {
     const base = runSimulation(cohortData, BASELINE_SCENARIO, 25);
-    const popLeft = runSimulation(cohortData, SCENARIO_PRESETS.left_populism!, 25);
-    const popRight = runSimulation(cohortData, SCENARIO_PRESETS.right_populism!, 25);
+    const popLeft = runSimulation(cohortData, { ...SCENARIO_PRESETS.left_populism!, regimeLocked: true }, 25);
+    const popRight = runSimulation(cohortData, { ...SCENARIO_PRESETS.right_populism!, regimeLocked: true }, 25);
 
     expect(popLeft.metrics[0]!.activeRuler?.style).toBe('populist_left');
     expect(popRight.metrics[0]!.activeRuler?.style).toBe('populist_right');

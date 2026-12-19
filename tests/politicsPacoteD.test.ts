@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import rawData from '../humanidade_100.json';
 import type { RawHumanityData } from '../src/data/rawTypes';
 import { runCultureAndBeliefsStep } from '../src/engine/culture';
-import { GOVERNMENT_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
+import { SIMULATION_CONFIG } from '../src/engine/config';
+import { computeRegimeHazard, GOVERNMENT_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
 import { SeededPRNG } from '../src/engine/prng';
 import { createSimulation, runSimulation } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
@@ -109,11 +110,68 @@ describe('Pacote D — M-02: valores, reatância e ruído geracional', () => {
   it('sustenta grupo dissidente mensurável (>= 10% com authority < -0,10) sob ditadura', () => {
     const sim = runSimulation(
       cohortData,
-      createScenario({ ...SCENARIO_PRESETS.totalitarian_dictatorship!, seed: 42, durationYears: 80 }),
+      createScenario({ ...SCENARIO_PRESETS.totalitarian_dictatorship!, seed: 42, durationYears: 80, regimeLocked: true }),
       80
     );
     const adults = sim.persons.filter((p) => p.alive && sim.year - p.birthYear >= 18);
     const dissidents = adults.filter((p) => p.values.authority < -0.1);
     expect(dissidents.length / Math.max(1, adults.length)).toBeGreaterThanOrEqual(0.1);
   }, 30_000);
+});
+
+describe('Pacote D — M-01: troca de regime por risco anual contínuo', () => {
+  const base = {
+    meanHunger: 0,
+    incomeGini: 0.35,
+    regimeAgeYears: 1000,
+    economicCrisis: false,
+    challengeLost: false,
+  };
+
+  it('remove o limiar fixo de legitimidade da configuração', () => {
+    expect((SIMULATION_CONFIG.politics as Record<string, unknown>).legitimacyThreshold).toBeUndefined();
+  });
+
+  it('o risco cai de forma contínua com a legitimidade e nunca é zero', () => {
+    const gov = GOVERNMENT_PRESETS.liberal_democracy;
+    const levels = [0.2, 0.3, 0.35, 0.36, 0.5, 0.7, 0.9].map(
+      (legitimacy) => computeRegimeHazard({ ...base, legitimacy, gov }).probability
+    );
+    for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeLessThan(levels[i - 1]!);
+    expect(levels[levels.length - 1]).toBeGreaterThan(0);
+    // sem degrau: 0,35 e 0,36 ficam próximos
+    expect(levels[2]! / levels[3]!).toBeLessThan(1.2);
+  });
+
+  it('repressão reduz o risco; fome, desigualdade e crise aumentam', () => {
+    const open = { ...GOVERNMENT_PRESETS.liberal_democracy, repression: 0.1, stateCapacity: 0.8 };
+    const harsh = { ...open, repression: 0.95 };
+    const ref = computeRegimeHazard({ ...base, legitimacy: 0.4, gov: open }).probability;
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: harsh }).probability).toBeLessThan(ref);
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: harsh }).probability).toBeGreaterThan(0);
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: open, meanHunger: 0.3 }).probability).toBeGreaterThan(ref);
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: open, incomeGini: 0.62 }).probability).toBeGreaterThan(ref);
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: open, economicCrisis: true }).probability).toBeGreaterThan(ref);
+    expect(computeRegimeHazard({ ...base, legitimacy: 0.4, gov: open, regimeAgeYears: 1 }).probability).toBeGreaterThan(ref);
+  });
+
+  it('regimes instáveis trocam mais de uma vez e há troca depois do Ano 50', () => {
+    const counts: number[] = [];
+    let late = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const st = runSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.autocracy!, seed, durationYears: 300 }),
+        300,
+        { lightMode: true }
+      );
+      const changes = st.events.filter((e) => e.type === 'regime_change');
+      counts.push(changes.length);
+      if (changes.some((e) => e.year > 50)) late++;
+      for (const e of changes) expect(e.descriptionPt).toMatch(/legitimidade \d+%/);
+    }
+    counts.sort((a, b) => a - b);
+    expect(counts[2]).toBeGreaterThanOrEqual(2);
+    expect(late).toBeGreaterThanOrEqual(2);
+  }, 60_000);
 });

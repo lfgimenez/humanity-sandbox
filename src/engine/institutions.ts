@@ -1282,9 +1282,70 @@ function scoreSuccessorByValues(
   return Math.max(0.2, score);
 }
 
+export interface RegimeHazardContext {
+  /** Years since the current regime took power (initial regimes count as consolidated). */
+  regimeAgeYears?: number;
+  /** An economic crisis event is active this year. */
+  economicCrisis?: boolean;
+  /** A collective challenge ended badly this year. */
+  challengeLost?: boolean;
+}
+
+export interface RegimeHazardInput {
+  legitimacy: number;
+  meanHunger: number;
+  incomeGini: number;
+  gov: GovernmentModule;
+  regimeAgeYears: number;
+  economicCrisis: boolean;
+  challengeLost: boolean;
+}
+
+/**
+ * M-01: annual probability of regime rupture.
+ * h = h0 · exp(k · (L_ref − L)) · (1 + shock) · youth · (1 − 0.6 · repression · capacity).
+ * Shocks come from famine, inequality, economic crisis and lost challenges. New regimes are fragile
+ * during their first years. Repression lowers the risk but never removes it.
+ */
+export function computeRegimeHazard(input: RegimeHazardInput): {
+  probability: number;
+  shock: number;
+  causesPt: string[];
+} {
+  const cfg = SIMULATION_CONFIG.politics;
+  const { legitimacy, meanHunger, incomeGini, gov } = input;
+  const famine = clamp((meanHunger - 0.05) / 0.25, 0, 1);
+  const inequality = clamp((incomeGini - 0.45) / 0.2, 0, 1);
+  const shock =
+    cfg.hazardFamineShock * famine +
+    cfg.hazardInequalityShock * inequality +
+    (input.economicCrisis ? cfg.hazardEconomicCrisisShock : 0) +
+    (input.challengeLost ? cfg.hazardChallengeShock : 0);
+  const youth = 1 + cfg.hazardYouthBoost * Math.exp(-Math.max(0, input.regimeAgeYears) / cfg.hazardYouthDecayYears);
+  const repressionShield = 1 - cfg.hazardRepressionShield * clamp(gov.repression, 0, 1) * clamp(gov.stateCapacity, 0, 1);
+  const raw =
+    cfg.hazardBase *
+    Math.exp(cfg.hazardLegitimacySlope * (cfg.referenceLegitimacy - legitimacy)) *
+    (1 + shock) *
+    youth *
+    repressionShield;
+  const probability = clamp(raw, 0, cfg.hazardMax);
+
+  const causesPt: string[] = [`legitimidade ${(legitimacy * 100).toFixed(0)}%`];
+  if (famine > 0.15) causesPt.push(`fome em ${(meanHunger * 100).toFixed(0)}% da população`);
+  if (inequality > 0.15) causesPt.push(`desigualdade alta (Gini ${incomeGini.toFixed(2)})`);
+  if (input.economicCrisis) causesPt.push('crise econômica');
+  if (input.challengeLost) causesPt.push('desafio coletivo fracassado');
+  if (youth > 1.5) causesPt.push('regime recém-instalado');
+  if (causesPt.length === 1 && legitimacy >= cfg.referenceLegitimacy) causesPt.push('choque político imprevisto');
+  return { probability, shock, causesPt };
+}
+
 export interface RegimeTransitionResult {
   changed: boolean;
   newLowLegitimacyYears: number;
+  /** M-01: annual rupture probability evaluated this year. */
+  hazard?: number;
   newGovernment: GovernmentModule;
   newEconomy: EconomicSystemModule;
   newReligiousPolicy: ReligiousPolicyModule;
@@ -1379,7 +1440,8 @@ export function evaluatePoliticalStability(
   livingPersons: Person[],
   incomeGini: number,
   leaders: OpinionLeaderSummary[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  context: RegimeHazardContext = {}
 ): RegimeTransitionResult {
   const cfg = SIMULATION_CONFIG.politics;
   const pop = Math.max(1, livingPersons.length);
@@ -1392,78 +1454,29 @@ export function evaluatePoliticalStability(
   };
   const meanReligiosity = livingPersons.reduce((s, p) => s + p.religiosity, 0) / pop;
 
-  // Chronic low-legitimacy attrition (after consolidation window, repression-weighted) or stateless authoritarian vacuum
   const meanHunger = livingPersons.reduce((s, p) => s + p.hunger, 0) / pop;
-  const statelessOrderVacuum =
-    currentGov.id === 'anarchy' &&
-    meanValues.authority > 0.78 &&
-    meanHunger > 0.16 &&
-    legitimacy < 0.49;
 
-  const famineActive = meanHunger >= 0.15;
-  const rawRepressionShield =
-    0.075 *
-    Math.max(0, currentGov.repression - 0.5) *
-    clamp(currentGov.stateCapacity / 0.55, 0, 1) *
-    clamp(1 - Math.max(0, currentGov.corruption - 0.5), 0.2, 1);
-  const repressionShield = famineActive ? 0 : Math.min(0.009, rawRepressionShield);
-  const effectiveCrisisThreshold = cfg.legitimacyThreshold - repressionShield;
-  const chronicThreshold = Math.max(
-    effectiveCrisisThreshold + 0.02,
-    0.45 - 0.08 * currentGov.repression
-  );
-  const crisisBoost = (meanHunger > 0.1 ? 0.04 : 0) + (incomeGini > 0.54 ? 0.025 : 0);
-  const chronicCap = chronicThreshold + crisisBoost;
-  const inChronicZone = !isStatelessRegime(currentGov.id) && legitimacy < chronicCap;
+  // M-01: continuous annual hazard instead of a fixed legitimacy threshold.
+  const hazard = computeRegimeHazard({
+    legitimacy,
+    meanHunger,
+    incomeGini,
+    gov: currentGov,
+    regimeAgeYears: context.regimeAgeYears ?? 1000,
+    economicCrisis: context.economicCrisis ?? false,
+    challengeLost: context.challengeLost ?? false,
+  });
+  const nextLowYears =
+    legitimacy < cfg.referenceLegitimacy ? lowLegitimacyYears + 1 : Math.max(0, lowLegitimacyYears - 1);
 
-  let annualStrain = 0;
-  if (legitimacy < effectiveCrisisThreshold) {
-    annualStrain = 1;
-  } else if (inChronicZone || statelessOrderVacuum) {
-    const legGap = inChronicZone ? (chronicCap - legitimacy) / 0.08 : 0;
-    const chronicRate = legGap * (0.24 + 0.32 * (1 - currentGov.repression));
-    const subThresholdFloor = legitimacy < cfg.legitimacyThreshold ? 0.85 : 0;
-    annualStrain = Math.max(chronicRate, subThresholdFloor, statelessOrderVacuum ? 0.14 : 0);
-  }
-
-  if (annualStrain <= 0) {
-    return {
-      changed: false,
-      newLowLegitimacyYears: Math.max(0, lowLegitimacyYears - 0.5),
-      newGovernment: currentGov,
-      newEconomy: currentEcon,
-      newReligiousPolicy: currentRelPolicy,
-    };
-  }
-
-  const nextLowYears = lowLegitimacyYears + annualStrain;
-  const enduranceYears =
-    cfg.baseYearsBeforeCrisis + Math.round(currentGov.repression * cfg.repressionYearsBonus);
-
-  if (nextLowYears < enduranceYears) {
+  if (isStatelessRegime(currentGov.id) || !prng.chance(hazard.probability)) {
     return {
       changed: false,
       newLowLegitimacyYears: nextLowYears,
       newGovernment: currentGov,
       newEconomy: currentEcon,
       newReligiousPolicy: currentRelPolicy,
-    };
-  }
-
-  const overdueYears = nextLowYears - enduranceYears;
-  const baseProb =
-    legitimacy < cfg.legitimacyThreshold
-      ? cfg.baseCrisisProbability + overdueYears * cfg.crisisProbabilityIncrementPerYear
-      : Math.min(0.22, 0.04 + overdueYears * 0.025);
-  const crisisProb = Math.min(0.85, baseProb);
-
-  if (!prng.chance(crisisProb)) {
-    return {
-      changed: false,
-      newLowLegitimacyYears: nextLowYears,
-      newGovernment: currentGov,
-      newEconomy: currentEcon,
-      newReligiousPolicy: currentRelPolicy,
+      hazard: hazard.probability,
     };
   }
 
@@ -1471,7 +1484,7 @@ export function evaluatePoliticalStability(
   const totalCollapse =
     (legitimacy < 0.14 &&
       (currentGov.corruption >= 0.65 || currentGov.stateCapacity <= 0.35 || meanHunger > 0.18)) ||
-    (legitimacy < cfg.legitimacyThreshold && meanHunger >= 0.22);
+    (legitimacy < cfg.referenceLegitimacy && meanHunger >= 0.22);
   const weights = candidates.map((c) => {
     const baseW = scoreSuccessorByValues(c.next, meanValues, meanReligiosity, incomeGini);
     if (!totalCollapse) return baseW;
@@ -1529,17 +1542,20 @@ export function evaluatePoliticalStability(
     year,
     type: 'regime_change',
     personId: leaders[0]?.personId ?? newRuler?.personId,
-    descriptionPt: `Crise política (legitimidade ${(legitimacy * 100).toFixed(0)}%): ${chosen.transitionType}${leaderSuffix} substituiu ${currentGov.namePt} por ${newGov.namePt}.`,
+    descriptionPt: `Crise política (${hazard.causesPt.join(', ')}): ${chosen.transitionType}${leaderSuffix} substituiu ${currentGov.namePt} por ${newGov.namePt}.`,
     metadata: {
       from: currentGov.id,
       to: newGov.id,
       transitionType: chosen.transitionType,
+      hazard: Number(hazard.probability.toFixed(4)),
+      causes: hazard.causesPt.join('; '),
     },
   };
 
   return {
     changed: true,
     newLowLegitimacyYears: 0,
+    hazard: hazard.probability,
     newGovernment: newGov,
     newEconomy: newEcon,
     newReligiousPolicy: newRel,

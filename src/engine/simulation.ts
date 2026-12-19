@@ -194,6 +194,9 @@ function inferExtinctionCausePt(
   return `Esgotamento demográfico da coorte remanescente no Ano ${endYear}`;
 }
 
+/** M-01: the scenario's starting regime is treated as consolidated (no new-regime fragility). */
+const INITIAL_REGIME_SINCE_YEAR = -100;
+
 export function createSimulation(
   rawData: RawHumanityData,
   scenario: ScenarioConfig,
@@ -366,6 +369,7 @@ export function createSimulation(
     appliedDecrees: [],
     appliedPolicyPatches: [],
     lowLegitimacyYears: 0,
+    regimeSinceYear: INITIAL_REGIME_SINCE_YEAR,
     lastElectionYear: 0,
     nextPersonId: loaded.nextPersonId,
     nextHouseholdId: loaded.nextHouseholdId,
@@ -749,10 +753,16 @@ export function stepYear(
     livingAfter,
     currentIncomeGini,
     opinionLeaders,
-    prngPolitics.fork('estabilidade')
+    prngPolitics.fork('estabilidade'),
+    {
+      regimeAgeYears: nextYear - (state.regimeSinceYear ?? INITIAL_REGIME_SINCE_YEAR),
+      economicCrisis: state.activeEvents.some((e) => e.type === 'economic_crisis'),
+      challengeLost: yearLogs.some((e) => e.metadata?.outcome === 'catastrophe'),
+    }
   );
   state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
-  if (stabilityResult.changed) {
+  if (stabilityResult.changed && !state.scenario.regimeLocked) {
+    state.regimeSinceYear = nextYear;
     state.activeGovernment = stabilityResult.newGovernment;
     state.activeEconomy = stabilityResult.newEconomy;
     state.activeReligionPolicy = stabilityResult.newReligiousPolicy;
@@ -945,6 +955,9 @@ export function forkSimulationAtYear(
   if (scenarioOverrides.religiousPolicy) {
     baseState.activeReligionPolicy = cloneReligiousPolicy(scenarioOverrides.religiousPolicy);
     baseState.scenario.religiousPolicy = cloneReligiousPolicy(scenarioOverrides.religiousPolicy);
+  }
+  if (scenarioOverrides.government) {
+    baseState.regimeSinceYear = clampedForkYear;
   }
   if (scenarioOverrides.government || scenarioOverrides.economy) {
     beginRegimeTransition(baseState.city, 10);
