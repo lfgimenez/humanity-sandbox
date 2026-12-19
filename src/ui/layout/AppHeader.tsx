@@ -7,7 +7,8 @@ import { Menu } from '../primitives/Menu';
 import { Popover } from '../primitives/Popover';
 import { ScenarioSelect } from '../primitives/ScenarioSelect';
 
-export type AppMode = 'simulation' | 'compare';
+/** `setup` é a tela Novo experimento: nenhum dos dois modos fica marcado. */
+export type AppMode = 'simulation' | 'compare' | 'setup';
 
 export interface AppHeaderProps {
   mode: AppMode;
@@ -38,7 +39,7 @@ const Logo: React.FC = () => (
   </svg>
 );
 
-const MODES: Array<{ id: AppMode; label: string }> = [
+const MODES: Array<{ id: Exclude<AppMode, 'setup'>; label: string }> = [
   { id: 'simulation', label: 'Simular' },
   { id: 'compare', label: 'Comparar' },
 ];
@@ -81,7 +82,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <button
               type="button"
               {...tp}
-              title="Trocar de cenário ou configurar"
+              title="Trocar de cenário ou montar um novo experimento"
               className="flex min-h-9 min-w-0 max-w-[260px] items-center gap-2 rounded-control border border-border bg-raised px-3 text-left transition hover:brightness-95"
             >
               <span className="truncate text-[13px] font-medium text-ink">{scenario.namePt}</span>
@@ -117,7 +118,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 }}
               >
                 <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                Configurar cenário
+                Novo experimento
               </Button>
             </div>
           )}

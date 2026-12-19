@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type Route = 'simular' | 'comparar';
+export type Route = 'simular' | 'comparar' | 'novo';
 
-const ROUTES: ReadonlyArray<Route> = ['simular', 'comparar'];
+const ROUTES: ReadonlyArray<Route> = ['simular', 'comparar', 'novo'];
 
 function parse(hash: string): Route {
   const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0] as Route;
   return ROUTES.includes(name) ? name : 'simular';
 }
 
-/** Rota na barra de endereço (`#/simular`, `#/comparar`): o botão Voltar do navegador funciona. */
+/** Rota na barra de endereço (`#/simular`, `#/comparar`, `#/novo`): o botão Voltar do navegador funciona. */
 export function useHashRoute(): [Route, (route: Route) => void] {
   const [route, setRouteState] = useState<Route>(() => parse(window.location.hash));
 

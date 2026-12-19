@@ -25,8 +25,16 @@ import { formatNum, formatUsd, roundTo } from '../../utils/format';
 import { MonteCarloReportModal } from './MonteCarloReportModal';
 import { CHART } from '../../theme/chartColors';
 
+export interface SeedRunRequest {
+  id: number;
+  scenario: ScenarioConfig;
+  runs: number;
+}
+
 interface MonteCarloViewProps {
   currentScenario: ScenarioConfig;
+  /** Pedido vindo do Novo experimento: roda as sementes assim que a tela abre. */
+  runRequest?: SeedRunRequest | null;
   narrative: NarrativeController;
   onRunMonteCarlo: (
     scenario: ScenarioConfig,
@@ -52,6 +60,7 @@ function formatDuration(ms: number): string {
 
 export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
   currentScenario,
+  runRequest = null,
   narrative,
   onRunMonteCarlo,
 }) => {
@@ -87,11 +96,24 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
     return () => window.clearInterval(timer);
   }, [loading]);
 
+  const handledRequestRef = useRef(0);
+  useEffect(() => {
+    if (!runRequest || runRequest.id === handledRequestRef.current) return;
+    handledRequestRef.current = runRequest.id;
+    setSelectedId('__current__');
+    setRuns(runRequest.runs);
+    setBaseSeed(runRequest.scenario.seed);
+    setYears(runRequest.scenario.durationYears);
+    setYearsDraft(String(runRequest.scenario.durationYears));
+    void handleRun({ scenario: runRequest.scenario, runs: runRequest.runs });
+  }, [runRequest]);
+
   const handleCancel = () => {
     abortControllerRef.current?.abort();
   };
 
-  const handleRun = async () => {
+  const handleRun = async (override?: { scenario: ScenarioConfig; runs: number }) => {
+    const runCount = override?.runs ?? runs;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -101,26 +123,26 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
     setError(null);
     setCancelledMessage(null);
     setLiveElapsedMs(0);
-    setProgress({ completedRuns: 0, totalRuns: runs, elapsedMs: 0 });
+    setProgress({ completedRuns: 0, totalRuns: runCount, elapsedMs: 0 });
     try {
       const parsedYears = Number(yearsDraft.trim());
-      const effectiveYears =
-        Number.isFinite(parsedYears) && parsedYears >= 1
+      const effectiveYears = override
+        ? Math.max(1, Math.min(1000, override.scenario.durationYears))
+        : Number.isFinite(parsedYears) && parsedYears >= 1
           ? Math.max(1, Math.min(1000, Math.floor(parsedYears)))
           : years;
       if (effectiveYears !== years) setYears(effectiveYears);
       setYearsDraft(String(effectiveYears));
 
       const baseTarget =
-        selectedId === '__current__'
-          ? currentScenario
-          : (SCENARIO_PRESETS[selectedId] ?? currentScenario);
+        override?.scenario ??
+        (selectedId === '__current__' ? currentScenario : (SCENARIO_PRESETS[selectedId] ?? currentScenario));
       const target: ScenarioConfig = {
         ...baseTarget,
-        seed: baseSeed,
+        seed: override ? override.scenario.seed : baseSeed,
         durationYears: effectiveYears,
       };
-      const res = await onRunMonteCarlo(target, runs, effectiveYears, {
+      const res = await onRunMonteCarlo(target, runCount, effectiveYears, {
         signal: controller.signal,
         onProgress: (p) => {
           setProgress(p);

@@ -6,7 +6,9 @@ import { NarrativeSummaryModal } from './components/NarrativeSummaryModal';
 import { PersonPanel } from './components/PersonPanel';
 import { ForkModal } from './components/scenarios/ForkModal';
 import { LiveDecreesModal } from './components/scenarios/LiveDecreesModal';
-import { ScenarioConfigModal } from './components/scenarios/ScenarioConfigModal';
+import type { SeedRunRequest } from './components/scenarios/MonteCarloView';
+import { SetupScreen } from './screens/SetupScreen';
+import { SEEDS_TO_COMPARE } from './screens/setup/scenarioDraft';
 import type { ForkComparatorSpec } from './components/scenarios/ScenarioComparatorView';
 import { CivilizationStage, type StageViewMode } from './components/views/CivilizationStage';
 import { useHashRoute } from './hooks/useHashRoute';
@@ -32,8 +34,9 @@ const ChallengesModal = lazy(() =>
 export const App: React.FC = () => {
   const sim = useSimulation();
   const [route, setRoute] = useHashRoute();
-  const appMode: AppMode = route === 'comparar' ? 'compare' : 'simulation';
+  const appMode: AppMode = route === 'comparar' ? 'compare' : route === 'novo' ? 'setup' : 'simulation';
   const [pairRequest, setPairRequest] = useState(0);
+  const [seedRunRequest, setSeedRunRequest] = useState<SeedRunRequest | null>(null);
   const [compareMounted, setCompareMounted] = useState(route === 'comparar');
   useEffect(() => {
     if (route === 'comparar') setCompareMounted(true);
@@ -50,7 +53,6 @@ export const App: React.FC = () => {
   const prevMaxYearRef = useRef(0);
 
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
-  const [configOpen, setConfigOpen] = useState(false);
   const [decreesOpen, setDecreesOpen] = useState(false);
   const [challengesOpen, setChallengesOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
@@ -90,7 +92,7 @@ export const App: React.FC = () => {
     sim.civilizationEnded || (sim.maxYear > 0 && sim.maxYear >= sim.scenario.durationYears);
 
   const anyModalOpen =
-    assumptionsOpen || configOpen || decreesOpen || challengesOpen || narrativeOpen || forkOpen;
+    assumptionsOpen || decreesOpen || challengesOpen || narrativeOpen || forkOpen;
 
   // Global keyboard shortcuts (Escape to close modals; Space / Arrows for playback)
   useEffect(() => {
@@ -98,7 +100,6 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && anyModalOpen) {
         setAssumptionsOpen(false);
-        setConfigOpen(false);
         setDecreesOpen(false);
         setChallengesOpen(false);
         setNarrativeOpen(false);
@@ -174,7 +175,10 @@ export const App: React.FC = () => {
             if (sim.maxYear > 0) setPendingConfirm({ kind: 'preset', presetId: id });
             else applyPreset(id);
           }}
-          onOpenConfig={() => setConfigOpen(true)}
+          onOpenConfig={() => {
+            sim.setIsPlaying(false);
+            setRoute('novo');
+          }}
           onOpenDecrees={() => setDecreesOpen(true)}
           onOpenChallenges={() => setChallengesOpen(true)}
           challengesCount={sim.scheduledChallenges.length}
@@ -345,6 +349,26 @@ export const App: React.FC = () => {
           </>
         )}
 
+        {appMode === 'setup' && (
+          <SetupScreen
+            scenario={sim.scenario}
+            simulatedYears={sim.maxYear}
+            onRun={(scen) => {
+              setRoute('simular');
+              setNarrativeRunNonce((n) => n + 1);
+              void sim.applyCustomScenario(scen);
+            }}
+            onRunSeeds={(scen) => {
+              setNarrativeRunNonce((n) => n + 1);
+              void sim.applyCustomScenario(scen);
+              setSeedRunRequest((r) => ({ id: (r?.id ?? 0) + 1, scenario: scen, runs: SEEDS_TO_COMPARE }));
+              setRoute('comparar');
+            }}
+            onExportJson={() => void sim.exportCurrentJson()}
+            onExportCsv={() => void sim.exportCurrentCsv()}
+          />
+        )}
+
         {compareMounted && (
           <div className={appMode === 'compare' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
             <CompareScreen
@@ -354,6 +378,7 @@ export const App: React.FC = () => {
               narrative={narrative}
               isActive={appMode === 'compare'}
               pairRequest={pairRequest}
+              seedRunRequest={seedRunRequest}
               onRunMonteCarlo={sim.runMonteCarloSim}
             />
           </div>
@@ -377,19 +402,6 @@ export const App: React.FC = () => {
             if (action?.kind === 'reset') resetNow();
             else if (action?.kind === 'preset') applyPreset(action.presetId);
           }}
-        />
-
-        <ScenarioConfigModal
-          open={configOpen}
-          onClose={() => setConfigOpen(false)}
-          scenario={sim.scenario}
-          onApplyScenario={(newScen) => {
-            setRoute('simular');
-            setNarrativeRunNonce((n) => n + 1);
-            void sim.applyCustomScenario(newScen);
-          }}
-          onExportJson={() => void sim.exportCurrentJson()}
-          onExportCsv={() => void sim.exportCurrentCsv()}
         />
 
         <LiveDecreesModal

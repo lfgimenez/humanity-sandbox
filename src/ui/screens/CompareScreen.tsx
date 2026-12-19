@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState } from 'react';
 import type { ScenarioConfig } from '../../engine/types';
 import type { MonteCarloProgress, MonteCarloResult } from '../../engine/types';
+import type { SeedRunRequest } from '../components/scenarios/MonteCarloView';
 import type { NarrativeController } from '../hooks/useNarrative';
 import type { ForkComparatorSpec } from '../components/scenarios/ScenarioComparatorView';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -25,6 +26,8 @@ interface CompareScreenProps {
   isActive: boolean;
   /** Abre direto na comparação lado a lado (vem de Bifurcar e comparar). */
   pairRequest: number;
+  /** Pedido do Novo experimento: abre o ranking e roda as sementes. */
+  seedRunRequest: SeedRunRequest | null;
   onRunMonteCarlo: (
     scenario: ScenarioConfig,
     runs: number,
@@ -45,11 +48,19 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
   narrative,
   isActive,
   pairRequest,
+  seedRunRequest,
   onRunMonteCarlo,
 }) => {
   const [tab, setTab] = useState<CompareTab>('ranking');
   const [visited, setVisited] = useState<Record<CompareTab, boolean>>({ ranking: true, pair: false });
   const activeTab = tab;
+
+  React.useEffect(() => {
+    if (seedRunRequest) {
+      setTab('ranking');
+      setVisited((v) => ({ ...v, ranking: true }));
+    }
+  }, [seedRunRequest]);
 
   React.useEffect(() => {
     if (pairRequest > 0) {
@@ -85,6 +96,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
               {visited.ranking && (
                 <MonteCarloView
                   currentScenario={currentScenario}
+                  runRequest={seedRunRequest}
                   narrative={narrative}
                   onRunMonteCarlo={onRunMonteCarlo}
                 />
