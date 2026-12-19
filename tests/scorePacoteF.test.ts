@@ -73,3 +73,32 @@ describe('Pacote F — S-02: estado final como média de 20 anos', () => {
     expect(Math.abs(base - after)).toBeLessThan(0.15);
   });
 });
+
+describe('Pacote F — S-03: catástrofe não melhora a nota', () => {
+  it('o nível da população não muda o pilar demográfico (só taxas e estrutura)', () => {
+    const last = baselineRun().metrics.at(-1)!;
+    const scale = (k: number): YearMetrics => ({
+      ...last,
+      population: last.population * k,
+      births: last.births * k,
+      deaths: last.deaths * k,
+      immigrants: (last.immigrants ?? 0) * k,
+      infantDeaths: last.infantDeaths * k,
+    });
+    const demo = (m: YearMetrics) => computeSnapshotScore(m).pillars.find((p) => p.key === 'demography')!.score;
+    expect(demo(scale(0.6))).toBe(demo(scale(1)));
+    expect(demo(scale(3))).toBe(demo(scale(1)));
+  });
+
+  it('mortes prematuras acumuladas baixam o pilar de bem-estar do cenário', () => {
+    const st = baselineRun(60);
+    const base = computeScenarioScore(st.metrics, st.events);
+    const struck = st.metrics.map((m, i) =>
+      i >= 20 && i < 25 ? { ...m, prematureDeaths: (m.prematureDeaths ?? 0) + Math.round(m.population * 0.12) } : m
+    );
+    const hit = computeScenarioScore(struck, st.events);
+    const wb = (r: typeof base) => r.pillars.find((p) => p.key === 'wellbeing')!.score;
+    expect(wb(hit)).toBeLessThan(wb(base));
+    expect(hit.overall).toBeLessThan(base.overall);
+  });
+});

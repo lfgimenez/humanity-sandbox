@@ -167,18 +167,10 @@ export function computeSnapshotScore(
 
   // 5. Environmental Sustainability (12%) -> envRaw above
 
-  // 6. Demographic Vitality (10%): life expectancy enters here only
-  const pop = m.population;
-  const popScore =
-    pop < 25
-      ? (pop / 25) * 1.5
-      : pop < 60
-        ? 1.5 + ((pop - 25) / 35) * 3.0
-        : pop < 90
-          ? 4.5 + ((pop - 60) / 30) * 3.5
-          : pop <= 450
-            ? 8.0 + Math.min(2.0, ((pop - 90) / 80) * 2.0)
-            : Math.max(5, 10 - (pop - 450) / 200);
+  // 6. Demographic Vitality (10%): life expectancy enters here only. S-03: the population level
+  // no longer scores (a catastrophe that cuts the population cannot move it into an "ideal" band);
+  // the pillar scores stability (net natural change and immigration of the year) and the dependency
+  // ratio instead.
   const lifeScore = clamp((m.lifeExpectancy - 45) / 40, 0, 1) * 10;
   const tfrScore =
     m.totalFertilityRate < 2.1
@@ -187,7 +179,24 @@ export function computeSnapshotScore(
   const effectiveImr = smoothedInfantMortalityRate ?? m.infantMortalityRate;
   const highImrPenalty = effectiveImr > 20 ? clamp((effectiveImr - 20) * 0.16, 0, 3.5) : 0;
   const infantScore = clamp((1 - effectiveImr / 60) * 10 - highImrPenalty, 0, 10);
-  const demographyRaw = 0.4 * lifeScore + 0.2 * popScore + 0.25 * tfrScore + 0.15 * infantScore;
+  const netChangeRate = (m.births + (m.immigrants ?? 0) - m.deaths) / Math.max(1, m.population);
+  const stabilityScore = clamp(1 - Math.abs(netChangeRate) / 0.05, 0, 1) * 10;
+  const dependencyScore =
+    m.dependencyRatio === undefined
+      ? null
+      : clamp(1 - Math.max(0, m.dependencyRatio - 0.5) / 0.7, 0, 1) * 10;
+  const demographyBase =
+    dependencyScore === null
+      ? (0.35 * lifeScore + 0.2 * tfrScore + 0.15 * infantScore + 0.15 * stabilityScore) / 0.85
+      : 0.35 * lifeScore +
+        0.2 * tfrScore +
+        0.15 * infantScore +
+        0.15 * stabilityScore +
+        0.15 * dependencyScore;
+  // A short life expectancy scales the whole pillar down (same pillar, so it is not a second count).
+  const lifeVitalityFactor =
+    m.lifeExpectancy < 62 ? clamp((m.lifeExpectancy - 30) / 32, 0.25, 1.0) : 1.0;
+  const demographyRaw = demographyBase * lifeVitalityFactor;
 
   const rawByKey: Record<ScorePillarKey, number> = {
     wellbeing: round2(wellbeingRaw),
@@ -238,6 +247,26 @@ export function aggregatePillars(pillars: ScorePillarBreakdown[]): number {
   let logSum = 0;
   for (const p of pillars) logSum += (p.weight / totalWeight) * Math.log(Math.max(0.1, p.score));
   return Math.exp(logSum);
+}
+
+/** S-03: premature deaths per 1,000 person-years that cost nothing in the wellbeing pillar. */
+export const HUMAN_COST_REFERENCE_RATE = 2;
+/** S-03: share of the scenario wellbeing pillar given to the accumulated human cost. */
+export const HUMAN_COST_WEIGHT = 0.2;
+
+/**
+ * S-03: premature deaths (age 1 to 64) per 1,000 person-years over the whole run, Year 0 excluded.
+ * Returns 0 when the metrics carry no premature-death count.
+ */
+export function computePrematureDeathRate(metrics: YearMetrics[]): number {
+  let deaths = 0;
+  let personYears = 0;
+  for (let i = 1; i < metrics.length; i++) {
+    const m = metrics[i]!;
+    deaths += m.prematureDeaths ?? 0;
+    personYears += m.population;
+  }
+  return personYears > 0 ? (deaths / personYears) * 1000 : 0;
 }
 
 /** S-02: years averaged to form the "final state" of a scenario. */
@@ -336,12 +365,19 @@ export function computeScenarioScore(
       ? Number(clamp((0.5 - popRatio) * 3.0, 0, 1.5).toFixed(2))
       : 0;
 
+  const humanCostRate = computePrematureDeathRate(metrics);
+  const humanCostScore = clamp(1 - (humanCostRate - HUMAN_COST_REFERENCE_RATE) / 15, 0, 1) * 10;
+
   const blendedPillars: ScorePillarBreakdown[] = finalSnapBlended.pillars.map((fp) => {
     const avgPillar = pillarSums[fp.key] / n;
     const finalPillar =
       metrics.length > startIdx ? finalPillarSums[fp.key] / finalWindowLength : fp.score;
+    const timeBlended = 0.6 * finalPillar + 0.4 * avgPillar;
+    // S-03: the accumulated human cost (premature deaths per 1,000 person-years) is part of wellbeing.
     const rawBlended =
-      0.6 * finalPillar + 0.4 * avgPillar - (fp.key === 'demography' ? contractionPenalty : 0);
+      fp.key === 'wellbeing'
+        ? (1 - HUMAN_COST_WEIGHT) * timeBlended + HUMAN_COST_WEIGHT * humanCostScore
+        : timeBlended - (fp.key === 'demography' ? contractionPenalty : 0);
     return {
       ...fp,
       score: round2(rawBlended),

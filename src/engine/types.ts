@@ -704,6 +704,10 @@ export interface YearMetrics {
   lifeExpectancy: number;
   /** 10-year trailing mean age at death in years, or null when no deaths occurred in window (M-08) */
   meanAgeAtDeath?: number | null;
+  /** S-03: deaths this year from age 1 to 64, any cause (infant deaths are counted apart). */
+  prematureDeaths?: number;
+  /** S-03: (people under 15 + people 65 and over) / people aged 15 to 64. */
+  dependencyRatio?: number;
   totalFertilityRate: number;
   gdp: number;
   gdpPerCapita: number;

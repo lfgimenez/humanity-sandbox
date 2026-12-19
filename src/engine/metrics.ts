@@ -35,6 +35,12 @@ import type {
   YearMetrics,
 } from './types';
 
+/**
+ * S-03: deaths from age 1 up to this age count as premature in the human-cost measure. Infant deaths stay
+ * out because the infant mortality rate already counts them (S-01).
+ */
+export const PREMATURE_DEATH_AGE = 65;
+
 export function computeGini(values: readonly number[]): number {
   const n = values.length;
   if (n <= 1) return 0;
@@ -672,12 +678,23 @@ export function computeYearMetrics(params: {
   // Track 10-year rolling mean age at death (captured before any lightMode dead-person pruning, M-08)
   let yearDeathAgeSum = 0;
   let yearDeathCount = 0;
+  let prematureDeaths = 0;
   for (const p of persons) {
     if (!p.alive && p.deathYear === year) {
-      yearDeathAgeSum += Math.max(0, year - p.birthYear);
+      const ageAtDeath = Math.max(0, year - p.birthYear);
+      yearDeathAgeSum += ageAtDeath;
       yearDeathCount += 1;
+      if (ageAtDeath >= 1 && ageAtDeath < PREMATURE_DEATH_AGE) prematureDeaths += 1;
     }
   }
+  let dependents = 0;
+  let workingAge = 0;
+  for (const p of living) {
+    const age = year - p.birthYear;
+    if (age < 15 || age >= 65) dependents += 1;
+    else workingAge += 1;
+  }
+  const dependencyRatio = workingAge > 0 ? Number((dependents / workingAge).toFixed(4)) : 0;
   const prevDeathHistory = (city.recentDeathAgeHistory ?? []).filter(
     (entry) => entry.year !== year && entry.year > year - 10 && entry.year <= year
   );
@@ -786,6 +803,8 @@ export function computeYearMetrics(params: {
     infantMortalityRate: infantMortalityRate10y,
     lifeExpectancy,
     meanAgeAtDeath,
+    prematureDeaths,
+    dependencyRatio,
     totalFertilityRate,
     gdp: Number(effectiveGdp.toFixed(2)),
     gdpPerCapita: Number(safeDiv(effectiveGdp, pop).toFixed(2)),
