@@ -95,6 +95,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             : null,
         tfr: roundTo(m.totalFertilityRate, 2),
         infantMortalityRate: Math.round(m.infantMortalityRate * 10) / 10,
+        prematureDeaths: m.prematureDeaths ?? null,
+        dependencyPer100: m.dependencyRatio != null ? roundTo(m.dependencyRatio * 100, 0) : null,
         gdpPerCapita: Math.round(m.gdpPerCapita),
         priceIndex,
         incomeGini: roundTo(m.incomeGini, 3),

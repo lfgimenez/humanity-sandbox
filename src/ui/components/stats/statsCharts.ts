@@ -55,6 +55,21 @@ export const DEMOGRAPHY_CHARTS: MetricChartConfig[] = [
     domain: { kind: 'dynamic', min: 0, maxAtLeast: 20, step: 10 },
     series: [{ key: 'infantMortalityRate', label: 'Mortalidade infantil', color: CHART.orange }],
   },
+  {
+    id: 'premature-deaths',
+    title: 'Mortes prematuras por ano (de 1 a 64 anos)',
+    unit: 'num',
+    digits: 0,
+    series: [{ key: 'prematureDeaths', label: 'Mortes prematuras', color: CHART.vermilion }],
+  },
+  {
+    id: 'dependency',
+    title: 'Razão de dependência (crianças e idosos para cada 100 pessoas de 15 a 64 anos)',
+    unit: 'num',
+    digits: 0,
+    domain: { kind: 'dynamic', min: 0, maxAtLeast: 100, step: 25 },
+    series: [{ key: 'dependencyPer100', label: 'Dependentes por 100 em idade ativa', color: CHART.blue }],
+  },
 ];
 
 /** Gráficos da aba Economia. */
