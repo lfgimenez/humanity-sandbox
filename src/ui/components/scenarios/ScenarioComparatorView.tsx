@@ -1,16 +1,5 @@
 import { AlertTriangle, FastForward, FileText, Pause, Play, RotateCcw } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { computeScenarioScore, computeSnapshotScore } from '../../../engine/scoring';
 import type {
   CityState,
@@ -27,7 +16,7 @@ import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
-import { formatNum, formatPct, formatSigned, formatUsd, formatUsdShort, roundTo } from '../../utils/format';
+import { formatNum, formatPct, formatUsd, roundTo } from '../../utils/format';
 import { LruCache } from '../../utils/lruCache';
 import {
   CITY_MODES,
@@ -38,6 +27,8 @@ import {
 } from '../views/CivilizationStage';
 import { Tabs } from '../../primitives/Tabs';
 import { ComparatorReportModal } from './ComparatorReportModal';
+import { DiffRow } from './ComparatorDiffRow';
+import { OverlayChart } from './ComparatorOverlayChart';
 import { CHART } from '../../theme/chartColors';
 
 export const COMPARATOR_SNAPSHOT_CACHE_CAPACITY = 60;
@@ -969,93 +960,5 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         colorB={colorB}
       />
     </main>
-  );
-};
-
-const OverlayChart: React.FC<{
-  title: string;
-  data: Array<Record<string, number | null>>;
-  keyA: string;
-  keyB: string;
-  colorA: string;
-  colorB: string;
-  syncYear: number;
-  domain?: [number, number];
-}> = ({ title, data, keyA, keyB, colorA, colorB, syncYear, domain }) => (
-  <div className="rounded-xl border border-border bg-surface p-2.5">
-    <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
-      {title}
-    </h4>
-    <div className="h-36 w-full tabular-nums">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 4, right: 10, left: -12, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-          <XAxis dataKey="year" tick={{ fontSize: 10 }} />
-          <YAxis domain={domain} tick={{ fontSize: 10 }} tickFormatter={formatAxisTick} />
-          <Tooltip
-            formatter={(v: unknown) => (typeof v === 'number' ? formatNum(v, Math.abs(v) < 10 ? 2 : 1) : String(v))}
-            labelFormatter={(label: unknown) => `Ano ${String(label)}`}
-            contentStyle={{
-              fontSize: '11px',
-              backgroundColor: CHART.surface,
-              borderColor: CHART.border,
-              color: CHART.ink,
-              borderRadius: '8px',
-            }}
-          />
-          <Legend wrapperStyle={{ fontSize: '10px' }} />
-          <ReferenceLine x={syncYear} stroke={CHART.vermilion} strokeDasharray="2 2" />
-          <Line type="monotone" dataKey={keyA} name="Cenário A" stroke={colorA} dot={false} strokeWidth={2} isAnimationActive={false} />
-          <Line type="monotone" dataKey={keyB} name="Cenário B" stroke={colorB} dot={false} strokeWidth={2} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  </div>
-);
-
-/** Número do eixo em pt-BR: milhares abreviados, frações com duas casas. */
-function formatAxisTick(v: number): string {
-  if (Math.abs(v) >= 10) return formatUsdShort(v);
-  return formatNum(v, Number.isInteger(v) ? 0 : 2);
-}
-
-type DiffKind = 'abs' | 'pp' | 'relative';
-
-/** Diferença com a unidade certa: pontos percentuais para taxas, variação relativa para moeda (D-09). */
-function formatDiff(kind: DiffKind, a: number, b: number, digits: number, ppScale: number): string {
-  if (kind === 'pp') return `${formatSigned((b - a) * ppScale, 1)} p.p.`;
-  if (kind === 'relative') return a === 0 ? '—' : `${formatSigned(((b - a) / Math.abs(a)) * 100, 1)}%`;
-  return formatSigned(b - a, digits);
-}
-
-const DiffRow: React.FC<{
-  label: string;
-  a: number;
-  b: number;
-  fmt: (v: number) => string;
-  invertGood?: boolean;
-  kind?: DiffKind;
-  /** Casas decimais da diferença absoluta. */
-  digits?: number;
-  /** 100 quando o valor é uma fração (0 a 1) e a diferença sai em p.p. */
-  ppScale?: number;
-}> = ({ label, a, b, fmt, invertGood, kind = 'abs', digits = 0, ppScale = 1 }) => {
-  const diff = b - a;
-  const positiveGood = invertGood ? diff <= 0 : diff >= 0;
-  return (
-    <tr className="border-b border-border last:border-0">
-      <th scope="row" className="py-1.5 text-left font-medium text-ink">
-        {label}
-      </th>
-      <td className="py-1.5 text-right">{fmt(a)}</td>
-      <td className="py-1.5 text-right">{fmt(b)}</td>
-      <td
-        className={`py-1.5 text-right font-semibold ${
-          Math.abs(diff) < 0.001 ? 'text-muted' : positiveGood ? 'text-good' : 'text-bad'
-        }`}
-      >
-        {formatDiff(kind, a, b, digits, ppScale)}
-      </td>
-    </tr>
   );
 };
