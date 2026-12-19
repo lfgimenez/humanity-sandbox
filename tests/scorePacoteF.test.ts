@@ -143,3 +143,15 @@ describe('Pacote F — S-05: prosperidade que não satura', () => {
     expect(own.overall).toBe(explicit.overall);
   });
 });
+
+describe('Pacote F — S-06: penalidade de regime por século', () => {
+  it('três trocas em 100 anos custam mais que três trocas em 500', () => {
+    const st = baselineRun(500);
+    const ev = (years: number[]) =>
+      years.map((year) => ({ year, type: 'regime_change' as const, descriptionPt: 'teste' }));
+    const short = computeScenarioScore(st.metrics.slice(0, 101), ev([20, 50, 80]));
+    const long = computeScenarioScore(st.metrics, ev([100, 250, 400]));
+    expect(short.regimePenalty).toBeCloseTo(0.75, 2);
+    expect(long.regimePenalty).toBeCloseTo(0.15, 2);
+  }, 120_000);
+});

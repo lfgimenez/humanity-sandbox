@@ -285,6 +285,10 @@ export function computePrematureDeathRate(metrics: YearMetrics[]): number {
   return personYears > 0 ? (deaths / personYears) * 1000 : 0;
 }
 
+/** S-06: overall points lost per regime change per century, and the cap of that penalty. */
+export const REGIME_PENALTY_PER_CHANGE_PER_CENTURY = 0.25;
+export const REGIME_PENALTY_CAP = 0.8;
+
 /** S-02: years averaged to form the "final state" of a scenario. */
 export const FINAL_WINDOW_YEARS = 20;
 
@@ -417,10 +421,16 @@ export function computeScenarioScore(
     };
   });
 
+  // S-06: regime instability costs per century, so three changes in 100 years weigh more than three in
+  // 500. Runs shorter than a century count as one century. The human cost of a transition (deaths and
+  // capital lost in the conflict years) already enters wellbeing and prosperity (S-01, S-03).
   const regimeChangesCount = events.filter(
     (e) => e.type === 'regime_change' && e.year <= last.year
   ).length;
-  const regimePenalty = Number(Math.min(0.8, regimeChangesCount * 0.25).toFixed(2));
+  const centuries = Math.max(1, (last.year - metrics[0]!.year) / 100);
+  const regimePenalty = Number(
+    Math.min(REGIME_PENALTY_CAP, (regimeChangesCount / centuries) * REGIME_PENALTY_PER_CHANGE_PER_CENTURY).toFixed(2)
+  );
 
   let overall = aggregatePillars(blendedPillars) - regimePenalty - severeContractionGlobalPenalty;
   if (options?.normativeFreedomPenalty && last.population > 0 && blendedFreedom < NORMATIVE_FREEDOM_THRESHOLD) {

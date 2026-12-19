@@ -129,3 +129,8 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Teste ajustado:** o teste "finalSnapshotScore igual à nota do retrato" de `scoringAndAdvancedReports.test.ts` passou a calcular o retrato com o Ano 0 como referência, como a nota do cenário faz. A asserção de igualdade não mudou.
 - **Medida:** na bateria pós-Pacote E, o PIB per capita nominal cresce de 9 a 164 vezes em 500 anos (0,45% a 1,0% ao ano). Na escala nova isso dá de 3,8 a 6,1 pontos, sem teto comum.
 - **Alternativa:** percentil entre cenários. Descartada porque a nota de um cenário passaria a depender dos outros cenários rodados.
+
+### D-20. S-06: penalidade de regime por século
+- **Decisão:** a penalidade passa a ser 0,25 ponto por troca de regime por século, com teto de 0,8. História com menos de 100 anos conta como um século, o que mantém o valor antigo nas execuções curtas. Três trocas em 100 anos custam 0,75; três em 500 anos custam 0,15.
+- **Custo humano da transição:** não entrou como acréscimo na penalidade. As transições violentas (M-21) já produzem anos de conflito, perda de capital e mortes. Essas perdas entram no bem-estar pelas mortes prematuras acumuladas (S-03) e na prosperidade pela produção. Somá-las de novo na penalidade contaria a mesma variável duas vezes (S-01).
+- **Alternativa:** acréscimo por transição violenta proporcional aos anos de conflito. Fica como opção se a revisão humana preferir punir a violência em si, além das perdas.
