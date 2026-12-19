@@ -181,7 +181,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   };
 
   if (series.length === 0) {
-    return <div className="p-4 text-xs text-slate-500">Aguardando métricas...</div>;
+    return <div className="p-4 text-xs text-muted">Aguardando métricas...</div>;
   }
 
   const renderDashboardContent = (isExpanded: boolean) => {
@@ -191,7 +191,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     return (
       <div className="flex-1 space-y-3 overflow-y-auto p-3 text-xs">
         {/* Controls bar: milestones filter + click-to-seek hint */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[10px] text-muted">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold uppercase tracking-wider">Marcos:</span>
             {(
@@ -208,8 +208,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                 onClick={() => setMilestoneMode(m)}
                 className={`rounded px-1.5 py-0.5 font-medium transition ${
                   milestoneMode === m
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700'
+                    ? 'bg-accent text-on-accent'
+                    : 'bg-surface text-on-accent ring-1 ring-border hover:bg-raised'
                 }`}
               >
                 {label}
@@ -219,21 +219,21 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
 
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-amber-500" /> Ano atual
+              <span className="h-2 w-2 rounded-full bg-warn" /> Ano atual
             </span>
             {milestoneMode !== 'none' && (
               <>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-purple-500" /> Evento
+                  <span className="h-2 w-2 rounded-full bg-accent" /> Evento
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" /> Regime
+                  <span className="h-2 w-2 rounded-full bg-bad" /> Regime
                 </span>
               </>
             )}
             {milestoneMode === 'all' && (
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-sky-500" /> Eleição
+                <span className="h-2 w-2 rounded-full bg-accent" /> Eleição
               </span>
             )}
           </div>
@@ -699,7 +699,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
   };
 
   const renderSubTabs = (allowExpandButton: boolean) => (
-    <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold dark:border-slate-800 dark:bg-slate-950/60">
+    <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-border bg-raised px-2.5 py-1.5 text-[11px] font-semibold">
       <div className="flex min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto" role="tablist" aria-label="Categorias de estatísticas">
         {(
           [
@@ -717,8 +717,8 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
             onClick={() => setSubTab(id)}
             className={`shrink-0 rounded-md px-2 py-1 text-[10px] transition ${
               subTab === id
-                ? 'bg-sky-600 text-white'
-                : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? 'bg-accent text-on-accent'
+                : 'text-on-accent hover:bg-border/70'
             }`}
           >
             {label}
@@ -732,7 +732,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
           onClick={() => setExpanded(true)}
           title="Expandir dashboard em tela ampla"
           aria-label="Expandir dashboard de estatísticas"
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-ink transition hover:bg-raised"
         >
           <Maximize2 className="h-3 w-3" />
           Expandir
@@ -750,15 +750,15 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
 
       {expanded && (
         <Modal open={true} onClose={closeExpanded} labelledBy="expanded-stats-title" size="7xl" tall>
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
               <div className="flex items-center gap-2">
                 <h2
                   id="expanded-stats-title"
-                  className="text-sm font-bold text-slate-900 dark:text-white"
+                  className="text-sm font-bold text-ink"
                 >
                   Dashboard Completo de Estatísticas — Ano {viewYear}
                 </h2>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] text-muted">
                   Clique em qualquer ponto dos gráficos para navegar no replay
                 </span>
               </div>
@@ -766,7 +766,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
                 type="button"
                 onClick={() => setExpanded(false)}
                 aria-label="Fechar dashboard expandido"
-                className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -784,8 +784,8 @@ const ChartCard: React.FC<{
   heightClass: string;
   children: React.ReactNode;
 }> = ({ title, heightClass, children }) => (
-  <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">
-    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+  <div className="rounded-lg border border-border bg-surface p-3">
+    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
       {title}
     </h3>
     <div className={`${heightClass} w-full tabular-nums`}>{children}</div>
