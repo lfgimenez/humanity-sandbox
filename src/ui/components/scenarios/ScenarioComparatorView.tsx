@@ -572,7 +572,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-xs text-bad"
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -581,14 +581,14 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           <button
             type="button"
             onClick={() => void initBoth(initialForkSpec)}
-            className="rounded border border-rose-500/40 px-2 py-0.5 text-[11px] font-semibold hover:bg-rose-500/20"
+            className="rounded border border-bad/40 px-2 py-0.5 text-[11px] font-semibold hover:bg-bad/20"
           >
             Tentar novamente
           </button>
         </div>
       )}
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorA }} />
@@ -596,7 +596,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <select
               value={presetAId}
               onChange={(e) => setPresetAId(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded border border-border bg-raised px-2 py-1"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
               <ScenarioPresetOptions />
@@ -609,25 +609,25 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <select
               value={presetBId}
               onChange={(e) => setPresetBId(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded border border-border bg-raised px-2 py-1"
             >
               <ScenarioPresetOptions />
             </select>
           </label>
 
           <label className="flex items-center gap-1">
-            <span className="text-slate-500">Semente:</span>
+            <span className="text-muted">Semente:</span>
             <input
               type="number"
               min={1}
               value={sharedSeed}
               onChange={(e) => setSharedSeed(Math.max(1, Number(e.target.value) || 1))}
-              className="w-16 rounded border border-slate-300 bg-slate-50 px-1.5 py-1 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
           <label className="flex items-center gap-1">
-            <span className="text-slate-500">Horizonte (anos):</span>
+            <span className="text-muted">Horizonte (anos):</span>
             <input
               type="number"
               min={Math.max(1, sideAYear, sideBYear)}
@@ -645,7 +645,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
                 }
               }}
               title="Alterar duração (1 a 2000 anos; Enter aplica sem reiniciar)"
-              className="w-16 rounded border border-slate-300 bg-slate-50 px-1.5 py-1 tabular-nums dark:border-slate-700 dark:bg-slate-800"
+              className="w-16 rounded border border-border bg-raised px-1.5 py-1 tabular-nums"
             />
           </label>
 
@@ -653,7 +653,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void initBoth(null)}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-100 px-2.5 py-1 font-semibold text-slate-800 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded border border-border bg-raised px-2.5 py-1 font-semibold text-ink transition hover:bg-border"
           >
             <RotateCcw className="h-3 w-3" />
             Aplicar
@@ -665,7 +665,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             type="button"
             disabled={!canAdvanceOrReplay}
             onClick={() => setIsPlaying((p) => !p)}
-            className="inline-flex items-center gap-1 rounded bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-semibold text-on-accent hover:bg-accent disabled:opacity-40"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {isPlaying ? 'Pausar' : 'Play'}
@@ -678,7 +678,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               if (syncYear < maxYear) void seekBoth(syncYear + 1);
               else void stepBoth(1);
             }}
-            className="rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             +1a
           </button>
@@ -689,7 +689,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               void stepBoth(10);
             }}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             <FastForward className="h-3 w-3" />
             +10a
@@ -701,7 +701,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               void stepBoth(60);
             }}
-            className="rounded border border-slate-300 px-2 py-1 font-medium hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             +60a
           </button>
@@ -712,7 +712,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               setIsPlaying(false);
               setReportOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 font-semibold text-indigo-700 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-40 dark:text-indigo-200"
+            className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-2.5 py-1 font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <FileText className="h-3 w-3" />
             Relatório &amp; IA
@@ -721,7 +721,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       </div>
 
       {/* Synced timeline slider */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-1.5">
         <span className="font-bold tabular-nums">Ano sincronizado: {syncYear}</span>
         <input
           type="range"
@@ -732,21 +732,21 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             setIsPlaying(false);
             void seekBoth(Number(e.target.value));
           }}
-          className="h-1.5 flex-1 cursor-pointer accent-sky-500"
+          className="h-1.5 flex-1 cursor-pointer accent-accent"
         />
         {fullScoreA && fullScoreB && (
-          <div className="flex items-center gap-2 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] tabular-nums">
-            <span className="font-semibold text-indigo-500 dark:text-indigo-300">Score Geral:</span>
+          <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] tabular-nums">
+            <span className="font-semibold text-accent">Score Geral:</span>
             <span className="font-bold" style={{ color: colorA }}>
               A {formatNum(fullScoreA.overall, 2)}
             </span>
-            <span className="text-slate-400">vs</span>
+            <span className="text-muted">vs</span>
             <span className="font-bold" style={{ color: colorB }}>
               B {formatNum(fullScoreB.overall, 2)}
             </span>
           </div>
         )}
-        <span className="tabular-nums text-slate-500">
+        <span className="tabular-nums text-muted">
           Simulado: {maxYear}/{maxHorizon}
         </span>
       </div>
@@ -758,13 +758,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorA }}>
               Cenário A: {sideA.label || MAP_COLOR_MODE_LABELS[colorMode]}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted">
               Ano {sideAYear}/{durationA}
               {mA ? ` · ${mA.population} hab.` : ''}
               {sideA.civilizationEnded && (
                 <span
                   title={sideA.endCause ?? undefined}
-                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[10px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideA.endYear ?? sideA.metrics[sideA.metrics.length - 1]?.year ?? sideAYear}
                 </span>
@@ -812,13 +812,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             <span className="truncate" style={{ color: colorB }}>
               Cenário B: {sideB.label}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-slate-500">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted">
               Ano {sideBYear}/{durationB}
               {mB ? ` · ${mB.population} hab.` : ''}
               {sideB.civilizationEnded && (
                 <span
                   title={sideB.endCause ?? undefined}
-                  className="rounded border border-rose-500/40 bg-rose-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
+                  className="rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-[10px] font-semibold text-bad"
                 >
                   Extinto no Ano {sideB.endYear ?? sideB.metrics[sideB.metrics.length - 1]?.year ?? sideBYear}
                 </span>
@@ -876,14 +876,14 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
 
       {/* Final Differences Table */}
       {mA && mB && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        <div className="rounded-xl border border-border bg-surface p-3">
+          <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
             Tabela de Diferenças no Ano {syncYear}
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left tabular-nums text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+                <tr className="border-b border-border text-muted">
                   <th className="py-1.5 font-medium">Indicador</th>
                   <th className="py-1.5 text-right font-medium" style={{ color: colorA }}>Cenário A</th>
                   <th className="py-1.5 text-right font-medium" style={{ color: colorB }}>Cenário B</th>
@@ -936,8 +936,8 @@ const OverlayChart: React.FC<{
   syncYear: number;
   domain?: [number, number];
 }> = ({ title, data, keyA, keyB, colorA, colorB, syncYear, domain }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-    <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+  <div className="rounded-xl border border-border bg-surface p-2.5">
+    <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
       {title}
     </h4>
     <div className="h-36 w-full tabular-nums">
@@ -975,17 +975,17 @@ const DiffRow: React.FC<{
   const diff = b - a;
   const positiveGood = invertGood ? diff <= 0 : diff >= 0;
   return (
-    <tr className="border-b border-slate-100 last:border-0 dark:border-slate-800/70">
-      <td className="py-1.5 font-medium text-slate-800 dark:text-slate-200">{label}</td>
+    <tr className="border-b border-border last:border-0">
+      <td className="py-1.5 font-medium text-ink">{label}</td>
       <td className="py-1.5 text-right">{fmt(a)}</td>
       <td className="py-1.5 text-right">{fmt(b)}</td>
       <td
         className={`py-1.5 text-right font-semibold ${
           Math.abs(diff) < 0.001
-            ? 'text-slate-400'
+            ? 'text-muted'
             : positiveGood
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-rose-600 dark:text-rose-400'
+              ? 'text-good'
+              : 'text-bad'
         }`}
       >
         {diff >= 0 ? `+${fmt(diff)}` : fmt(diff)}
