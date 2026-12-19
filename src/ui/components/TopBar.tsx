@@ -9,7 +9,8 @@ import type {
   ScenarioConfig,
   YearMetrics,
 } from '../../engine/types';
-import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../scenarios/presets';
+import { SCENARIO_PRESETS } from '../../scenarios/presets';
+import { ScenarioPresetOptions } from '../primitives/ScenarioSelect';
 import { formatNum, formatPct, formatUsd } from '../utils/format';
 
 export type AppViewMode = 'simulation' | 'comparator' | 'montecarlo';
@@ -136,21 +137,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               {!SCENARIO_PRESETS[scenario.id] && (
                 <option value="__custom__">{scenario.namePt}</option>
               )}
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           )}
         </div>

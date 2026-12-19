@@ -6,3 +6,4 @@ export { Popover } from './Popover';
 export { Select } from './Select';
 export { TabPanel, Tabs, panelId, tabId, type TabItem } from './Tabs';
 export { cx } from './cx';
+export { ScenarioPresetOptions, ScenarioSelect } from './ScenarioSelect';

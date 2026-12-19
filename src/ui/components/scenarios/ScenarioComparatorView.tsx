@@ -22,7 +22,8 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { SimulationWorkerClient } from '../../../engine/workerClient';
-import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
@@ -602,21 +603,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           </label>
 
@@ -628,21 +615,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChange={(e) => setPresetBId(e.target.value)}
               className="rounded border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
             >
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           </label>
 

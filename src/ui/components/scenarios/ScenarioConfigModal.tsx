@@ -21,7 +21,8 @@ import type {
   ScenarioConfig,
   ScheduledEvent,
 } from '../../../engine/types';
-import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import { useAccessibleModal } from '../../hooks/useAccessibleModal';
 import { DISTRICT_LABELS } from '../../utils/format';
 import { MAX_IMPORT_JSON_BYTES, parseImportedScenarioJson } from '../../utils/scenarioIO';
@@ -257,21 +258,7 @@ export const ScenarioConfigModal: React.FC<ScenarioConfigModalProps> = ({
                 {!SCENARIO_PRESETS[draft.id] && (
                   <option value="custom">{draft.namePt}</option>
                 )}
-                {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                  const items = Object.values(SCENARIO_PRESETS).filter(
-                    (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                  );
-                  if (items.length === 0) return null;
-                  return (
-                    <optgroup key={cat} label={cat}>
-                      {items.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.namePt}
-                        </option>
-                      ))}
-                    </optgroup>
-                  );
-                })}
+                <ScenarioPresetOptions />
               </select>
             </label>
 

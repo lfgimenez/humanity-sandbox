@@ -17,7 +17,8 @@ import type {
   MonteCarloResult,
   ScenarioConfig,
 } from '../../../engine/types';
-import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { SCENARIO_PRESETS } from '../../../scenarios/presets';
+import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
 import { formatNum, formatUsd } from '../../utils/format';
@@ -189,21 +190,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
               className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
-              {SCENARIO_CATEGORY_ORDER.map((cat) => {
-                const items = Object.values(SCENARIO_PRESETS).filter(
-                  (p) => (p.categoryPt ?? 'Democracias & Reformas') === cat
-                );
-                if (items.length === 0) return null;
-                return (
-                  <optgroup key={cat} label={cat}>
-                    {items.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.namePt}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
+              <ScenarioPresetOptions />
             </select>
           </div>
 
