@@ -21,22 +21,22 @@ export const SCORE_PILLAR_META: Record<
   wellbeing: {
     labelPt: 'Bem-Estar & Saúde',
     weight: 0.25,
-    descriptionPt: 'Felicidade média, saúde individual, expectativa de vida (e0), ausência de fome e estresse.',
+    descriptionPt: 'Felicidade média, saúde individual, ausência de fome e estresse; na Nota do cenário, também as mortes prematuras acumuladas.',
   },
   prosperity: {
     labelPt: 'Prosperidade Econômica',
     weight: 0.2,
-    descriptionPt: 'PIB per capita (escala log), emprego formal, estabilidade de preços e escolaridade média.',
+    descriptionPt: 'Crescimento real do PIB per capita desde o Ano 0, emprego formal, escassez estável e escolaridade média.',
   },
   equity: {
     labelPt: 'Equidade & Inclusão',
     weight: 0.18,
-    descriptionPt: 'Baixa desigualdade de renda/patrimônio (Gini), erradicação da pobreza extrema e moradia.',
+    descriptionPt: 'Baixa desigualdade de renda/patrimônio (Gini), erradicação da pobreza extrema e moradia, multiplicadas pela suficiência da renda mediana.',
   },
   institutions: {
     labelPt: 'Instituições & Liberdade',
     weight: 0.15,
-    descriptionPt: 'Legitimidade cívica do regime, liberdade percebida e moderação da polarização política.',
+    descriptionPt: 'Legitimidade cívica do regime (sem a parcela da liberdade), liberdade percebida e moderação da polarização política.',
   },
   environment: {
     labelPt: 'Sustentabilidade Ambiental',
@@ -46,9 +46,20 @@ export const SCORE_PILLAR_META: Record<
   demography: {
     labelPt: 'Vitalidade Demográfica',
     weight: 0.1,
-    descriptionPt: 'Sustentabilidade populacional, convergência à reposição (TFR ≈ 2,1) e baixa mortalidade infantil.',
+    descriptionPt: 'Expectativa de vida (e0), convergência à reposição (TFR ≈ 2,1), baixa mortalidade infantil, estabilidade da população e razão de dependência.',
   },
 };
+
+/** S-08: the two names of the score, used everywhere in the app. */
+export const SCORE_NAMES_PT = {
+  /** Snapshot of one year. */
+  year: 'Nota do ano',
+  /** Whole trajectory of a scenario. */
+  scenario: 'Nota do cenário',
+} as const;
+
+/** S-07: label shown next to a score computed from a single seed. */
+export const SINGLE_SEED_NOTE_PT = 'uma história possível';
 
 export function gradeLabelForScore(score: number): string {
   if (score >= 8.5) return 'Excelente (A+)';
@@ -83,7 +94,8 @@ export function computeSmoothedInfantMortalityRate(
  */
 export function computeSnapshotScore(
   m: YearMetrics,
-  smoothedInfantMortalityRate?: number
+  smoothedInfantMortalityRate?: number,
+  options?: ScoreOptions
 ): {
   overall: number;
   pillars: ScorePillarBreakdown[];
@@ -100,7 +112,7 @@ export function computeSnapshotScore(
       return {
         key,
         labelPt: meta.labelPt,
-        weight: meta.weight,
+        weight: resolveWeight(key, options?.weights),
         score: key === 'environment' ? round2(envRaw) : 0,
         descriptionPt: meta.descriptionPt,
       };
@@ -111,23 +123,29 @@ export function computeSnapshotScore(
     };
   }
 
-  // 1. Wellbeing & Health (25%)
-  const lifeScore = clamp((m.lifeExpectancy - 45) / 45, 0, 1) * 10;
-  const hardshipPenalty = clamp(m.avgHunger * 20 + Math.max(0, m.avgStress - 20) * 0.08, 0, 10);
+  // S-01: each variable counts in one pillar only. Hunger and stress live in wellbeing, life
+  // expectancy in demography, unemployment in prosperity, extreme poverty in equity and
+  // perceived freedom in institutions. There is no global drag or cap outside the pillars.
+
+  // 1. Wellbeing (25%): happiness, health, hunger and stress
+  const hardship = clamp(m.avgHunger * 32 + Math.max(0, m.avgStress - 20) * 0.08, 0, 10);
   const wellbeingRaw =
-    0.45 * clamp(m.avgHappiness / 10, 0, 10) +
+    0.4 * clamp(m.avgHappiness / 10, 0, 10) +
     0.25 * clamp(m.avgHealth / 10, 0, 10) +
-    0.2 * lifeScore +
-    0.1 * (10 - hardshipPenalty);
+    0.35 * (10 - hardship);
 
   // 2. Economic Prosperity (20%) — real GDP per capita across wider multi-century range
+  // S-05: with a Year 0 reference, GDP scores by its annualised real growth since Year 0 (it does not
+  // saturate); without one (a lone snapshot), it falls back to the log level between US$ 1k and 250k.
   const realGdpPerCapita = m.gdpPerCapita / Math.max(0.5, m.priceIndex);
-  const gdpLogNorm = clamp(
-    (Math.log(Math.max(500, realGdpPerCapita)) - Math.log(1000)) /
-      (Math.log(250000) - Math.log(1000)),
-    0,
-    1
-  );
+  const gdpLogNorm = options?.reference
+    ? computeGrowthNorm(realGdpPerCapita, options.reference, m.year)
+    : clamp(
+        (Math.log(Math.max(500, realGdpPerCapita)) - Math.log(1000)) /
+          (Math.log(250000) - Math.log(1000)),
+        0,
+        1
+      );
   const employmentNorm = clamp(1 - m.unemploymentRate * 3.5 - m.informalShare * 0.35, 0, 1);
   const priceNorm = clamp(1 - Math.abs(m.priceIndex - 1.0) * 0.7, 0, 1);
   const educNorm = clamp(m.avgEducation / 5, 0, 1);
@@ -145,37 +163,33 @@ export function computeSnapshotScore(
     m.povertyCounts.high;
   const extremeShare = adultsCount > 0 ? m.povertyCounts.extreme / adultsCount : 0;
   const homelessShare = m.homelessCount / Math.max(1, m.population);
-  const equityRaw =
+  const distributionScore =
     0.45 * clamp((0.68 - m.incomeGini) / 0.5, 0, 1) * 10 +
     0.2 * clamp((0.92 - m.wealthGini) / 0.6, 0, 1) * 10 +
     0.25 * clamp(1 - extremeShare * 2.5, 0, 1) * 10 +
     0.1 * clamp(1 - homelessShare * 5, 0, 1) * 10;
+  // S-04: universal misery is not equity. Equity is scaled by sufficiency: the median adult income
+  // over the adult subsistence cost, capped at 1.
+  const equityRaw = distributionScore * computeIncomeSufficiency(m);
 
-  // 4. Institutions & Freedom (15%)
-  const meanFreedom = clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
+  // 4. Institutions & Freedom (15%): legitimacy net of its freedom share, so freedom counts once.
+  const freedomContrib = m.causalBreakdown.legitimacy.freedomContrib;
+  const meanFreedom = clamp(freedomContrib / 0.2, 0, 1);
+  const legitimacyNetOfFreedom = clamp(m.legitimacy - Math.max(0, freedomContrib), 0, 1);
   const polarizationMod = clamp(1 - m.politicalSpectrum.polarizationIndex * 0.9, 0, 1);
   const effectivePolarizationMod = polarizationMod * (0.25 + 0.75 * meanFreedom);
-  const rawInstitutions =
-    0.55 * clamp(m.legitimacy, 0, 1) * 10 +
-    0.25 * meanFreedom * 10 +
+  const institutionsRaw =
+    0.45 * clamp(legitimacyNetOfFreedom / 0.8, 0, 1) * 10 +
+    0.35 * meanFreedom * 10 +
     0.2 * effectivePolarizationMod * 10;
-  const freedomCap = meanFreedom < 0.25 ? 2.0 + (meanFreedom / 0.25) * 3.5 : 10;
-  const institutionsRaw = Math.min(rawInstitutions, freedomCap);
 
   // 5. Environmental Sustainability (12%) -> envRaw above
 
-  // 6. Demographic Vitality (10%)
-  const pop = m.population;
-  const popScore =
-    pop < 25
-      ? (pop / 25) * 1.5
-      : pop < 60
-        ? 1.5 + ((pop - 25) / 35) * 3.0
-        : pop < 90
-          ? 4.5 + ((pop - 60) / 30) * 3.5
-          : pop <= 450
-            ? 8.0 + Math.min(2.0, ((pop - 90) / 80) * 2.0)
-            : Math.max(5, 10 - (pop - 450) / 200);
+  // 6. Demographic Vitality (10%): life expectancy enters here only. S-03: the population level
+  // no longer scores (a catastrophe that cuts the population cannot move it into an "ideal" band);
+  // the pillar scores stability (net natural change and immigration of the year) and the dependency
+  // ratio instead.
+  const lifeScore = clamp((m.lifeExpectancy - 45) / 40, 0, 1) * 10;
   const tfrScore =
     m.totalFertilityRate < 2.1
       ? clamp(1 - (2.1 - m.totalFertilityRate) / 1.15, 0, 1) * 10
@@ -183,9 +197,24 @@ export function computeSnapshotScore(
   const effectiveImr = smoothedInfantMortalityRate ?? m.infantMortalityRate;
   const highImrPenalty = effectiveImr > 20 ? clamp((effectiveImr - 20) * 0.16, 0, 3.5) : 0;
   const infantScore = clamp((1 - effectiveImr / 60) * 10 - highImrPenalty, 0, 10);
+  const netChangeRate = (m.births + (m.immigrants ?? 0) - m.deaths) / Math.max(1, m.population);
+  const stabilityScore = clamp(1 - Math.abs(netChangeRate) / 0.05, 0, 1) * 10;
+  const dependencyScore =
+    m.dependencyRatio === undefined
+      ? null
+      : clamp(1 - Math.max(0, m.dependencyRatio - 0.5) / 0.7, 0, 1) * 10;
+  const demographyBase =
+    dependencyScore === null
+      ? (0.35 * lifeScore + 0.2 * tfrScore + 0.15 * infantScore + 0.15 * stabilityScore) / 0.85
+      : 0.35 * lifeScore +
+        0.2 * tfrScore +
+        0.15 * infantScore +
+        0.15 * stabilityScore +
+        0.15 * dependencyScore;
+  // A short life expectancy scales the whole pillar down (same pillar, so it is not a second count).
   const lifeVitalityFactor =
     m.lifeExpectancy < 62 ? clamp((m.lifeExpectancy - 30) / 32, 0.25, 1.0) : 1.0;
-  const demographyRaw = (0.5 * popScore + 0.35 * tfrScore + 0.15 * infantScore) * lifeVitalityFactor;
+  const demographyRaw = demographyBase * lifeVitalityFactor;
 
   const rawByKey: Record<ScorePillarKey, number> = {
     wellbeing: round2(wellbeingRaw),
@@ -203,19 +232,17 @@ export function computeSnapshotScore(
     return {
       key,
       labelPt: meta.labelPt,
-      weight: meta.weight,
+      weight: resolveWeight(key, options?.weights),
       score: rawByKey[key],
       descriptionPt: meta.descriptionPt,
     };
   });
 
-  const repressionScoreDrag =
-    meanFreedom < 0.3 ? clamp((0.3 - meanFreedom) * 6.5, 0, 1.8) : 0;
-  const crisisDrag = computeHumanitarianCrisisDrag(m, extremeShare);
-  let overall =
-    pillars.reduce((sum, p) => sum + p.score * p.weight, 0) - repressionScoreDrag - crisisDrag;
-  if (meanFreedom < 0.18) {
-    overall = Math.min(overall, 6.2);
+  let overall = aggregatePillars(pillars);
+  // S-01: the freedom ceiling is a value judgement, so it is an explicit option ("penalidade
+  // normativa"), off by default.
+  if (options?.normativeFreedomPenalty && meanFreedom < NORMATIVE_FREEDOM_THRESHOLD) {
+    overall = Math.min(overall, NORMATIVE_FREEDOM_CAP);
   }
   return {
     overall: round2(overall),
@@ -223,23 +250,122 @@ export function computeSnapshotScore(
   };
 }
 
-function computeSnapshotExtremeShare(m: YearMetrics): number {
-  const adults =
-    m.povertyCounts.extreme +
-    m.povertyCounts.moderate +
-    m.povertyCounts.middle +
-    m.povertyCounts.high;
-  return adults > 0 ? m.povertyCounts.extreme / adults : 0;
+/**
+ * S-04: min(1, median adult income / adult subsistence cost). Returns 1 when the metrics carry no
+ * income data (snapshots built before S-04).
+ */
+export function computeIncomeSufficiency(m: YearMetrics): number {
+  if (m.medianAdultIncome === undefined || !m.subsistenceCostAdult) return 1;
+  return clamp(m.medianAdultIncome / m.subsistenceCostAdult, 0, 1);
 }
 
-function computeHumanitarianCrisisDrag(m: YearMetrics, extremeShare = computeSnapshotExtremeShare(m)): number {
-  if (m.population <= 0) return 0;
-  const hungerDrag = m.avgHunger > 0.12 ? clamp((m.avgHunger - 0.12) * 5.0, 0, 1.15) : 0;
-  const lifeDrag = m.lifeExpectancy < 62 ? clamp((62 - m.lifeExpectancy) / 15, 0, 1.0) : 0;
-  const povertyDrag = extremeShare > 0.35 ? clamp((extremeShare - 0.35) * 1.8, 0, 0.7) : 0;
-  const jobCollapseDrag =
-    m.unemploymentRate > 0.22 ? clamp((m.unemploymentRate - 0.22) * 3.5, 0, 0.95) : 0;
-  return clamp(hungerDrag + lifeDrag + povertyDrag + jobCollapseDrag, 0, 2.35);
+/** S-01: freedom below this share of its maximum triggers the optional normative penalty. */
+export const NORMATIVE_FREEDOM_THRESHOLD = 0.18;
+/** S-01: overall cap applied by the optional normative penalty. */
+export const NORMATIVE_FREEDOM_CAP = 6.2;
+
+function resolveWeight(key: ScorePillarKey, weights?: ScoreWeights): number {
+  if (!weights) return SCORE_PILLAR_META[key].weight;
+  const total = (Object.keys(SCORE_PILLAR_META) as ScorePillarKey[]).reduce(
+    (sum, k) => sum + Math.max(0, weights[k] ?? 0),
+    0
+  );
+  return total > 0 ? Math.max(0, weights[key] ?? 0) / total : SCORE_PILLAR_META[key].weight;
+}
+
+/**
+ * S-01: pillars are combined by a weighted geometric mean (as the HDI does since 2010): a very
+ * low pillar pulls the overall down without counting its variables a second time.
+ */
+export function aggregatePillars(pillars: ScorePillarBreakdown[]): number {
+  const totalWeight = pillars.reduce((s, p) => s + p.weight, 0);
+  if (totalWeight <= 0) return 0;
+  let logSum = 0;
+  for (const p of pillars) logSum += (p.weight / totalWeight) * Math.log(Math.max(0.1, p.score));
+  return Math.exp(logSum);
+}
+
+/** S-03: premature deaths per 1,000 person-years that cost nothing in the wellbeing pillar. */
+export const HUMAN_COST_REFERENCE_RATE = 2;
+/** S-03: share of the scenario wellbeing pillar given to the accumulated human cost. */
+export const HUMAN_COST_WEIGHT = 0.2;
+
+/**
+ * S-03: premature deaths (age 1 to 64) per 1,000 person-years over the whole run, Year 0 excluded.
+ * Returns 0 when the metrics carry no premature-death count.
+ */
+export function computePrematureDeathRate(metrics: YearMetrics[]): number {
+  let deaths = 0;
+  let personYears = 0;
+  for (let i = 1; i < metrics.length; i++) {
+    const m = metrics[i]!;
+    deaths += m.prematureDeaths ?? 0;
+    personYears += m.population;
+  }
+  return personYears > 0 ? (deaths / personYears) * 1000 : 0;
+}
+
+/** S-06: overall points lost per regime change per century, and the cap of that penalty. */
+export const REGIME_PENALTY_PER_CHANGE_PER_CENTURY = 0.25;
+export const REGIME_PENALTY_CAP = 0.8;
+
+/** S-02: years averaged to form the "final state" of a scenario. */
+export const FINAL_WINDOW_YEARS = 20;
+
+/** S-05: annual real growth that scores zero and the span up to a full score. */
+export const GROWTH_SCORE_FLOOR = -0.005;
+export const GROWTH_SCORE_SPAN = 0.025;
+/** S-05: the growth rate is annualised over at least this many years, to damp early noise. */
+export const GROWTH_MIN_YEARS = 20;
+
+function computeGrowthNorm(realGdpPerCapita: number, reference: YearMetrics, year: number): number {
+  const realRef = reference.gdpPerCapita / Math.max(0.5, reference.priceIndex);
+  if (realRef <= 0 || realGdpPerCapita <= 0) return 0;
+  const years = Math.max(GROWTH_MIN_YEARS, year - reference.year);
+  const rate = Math.log(realGdpPerCapita / realRef) / years;
+  return clamp((rate - GROWTH_SCORE_FLOOR) / GROWTH_SCORE_SPAN, 0, 1);
+}
+
+export type ScoreWeights = Record<ScorePillarKey, number>;
+export type ScoreWeightProfileId = 'balanced' | 'wellbeing' | 'freedom' | 'sustainability';
+
+/**
+ * S-09: ready-made weight profiles. The weights are a value judgement; the profiles make it explicit.
+ * Each profile sums to 1. "balanced" is the historical 25/20/18/15/12/10 split.
+ */
+export const SCORE_WEIGHT_PROFILES: Record<
+  ScoreWeightProfileId,
+  { labelPt: string; descriptionPt: string; weights: ScoreWeights }
+> = {
+  balanced: {
+    labelPt: 'Equilibrado',
+    descriptionPt: 'Pesos de referência do modelo, com o bem-estar à frente.',
+    weights: { wellbeing: 0.25, prosperity: 0.2, equity: 0.18, institutions: 0.15, environment: 0.12, demography: 0.1 },
+  },
+  wellbeing: {
+    labelPt: 'Bem-estar',
+    descriptionPt: 'Prioriza saúde, felicidade e ausência de fome.',
+    weights: { wellbeing: 0.4, prosperity: 0.15, equity: 0.15, institutions: 0.1, environment: 0.1, demography: 0.1 },
+  },
+  freedom: {
+    labelPt: 'Liberdade',
+    descriptionPt: 'Prioriza instituições legítimas e liberdade percebida.',
+    weights: { wellbeing: 0.2, prosperity: 0.15, equity: 0.1, institutions: 0.4, environment: 0.08, demography: 0.07 },
+  },
+  sustainability: {
+    labelPt: 'Sustentabilidade',
+    descriptionPt: 'Prioriza ambiente e solo preservados ao longo dos séculos.',
+    weights: { wellbeing: 0.2, prosperity: 0.1, equity: 0.15, institutions: 0.1, environment: 0.35, demography: 0.1 },
+  },
+};
+
+export interface ScoreOptions {
+  /** S-09: pillar weights (free mode or a profile from SCORE_WEIGHT_PROFILES); normalised to sum 1. */
+  weights?: ScoreWeights;
+  /** S-05: Year 0 metrics; prosperity then scores growth since Year 0 instead of the GDP level. */
+  reference?: YearMetrics;
+  /** S-01: apply the overall cap when perceived freedom is very low (off by default). */
+  normativeFreedomPenalty?: boolean;
 }
 
 /**
@@ -248,7 +374,8 @@ function computeHumanitarianCrisisDrag(m: YearMetrics, extremeShare = computeSna
  */
 export function computeScenarioScore(
   metrics: YearMetrics[],
-  events: SimulationEvent[] = []
+  events: SimulationEvent[] = [],
+  options?: ScoreOptions
 ): ScenarioScoreResult {
   if (metrics.length === 0) {
     const emptyPillars: ScorePillarBreakdown[] = (
@@ -269,9 +396,10 @@ export function computeScenarioScore(
   }
 
   const last = metrics[metrics.length - 1]!;
-  const finalSnap = computeSnapshotScore(last);
+  const snapOptions: ScoreOptions = { ...options, reference: options?.reference ?? metrics[0]! };
+  const finalSnap = computeSnapshotScore(last, undefined, snapOptions);
   const smoothedLastImr = computeSmoothedInfantMortalityRate(metrics, metrics.length - 1, 10);
-  const finalSnapBlended = computeSnapshotScore(last, smoothedLastImr);
+  const finalSnapBlended = computeSnapshotScore(last, smoothedLastImr, snapOptions);
   const startIdx = metrics.length > 1 ? 1 : 0;
 
   const pillarSums: Record<ScorePillarKey, number> = {
@@ -284,28 +412,36 @@ export function computeScenarioScore(
   };
   let trajOverallSum = 0;
   let trajFreedomSum = 0;
-  let trajCrisisDragSum = 0;
+  // S-02: the final state is the mean of the last FINAL_WINDOW_YEARS years, not one year.
+  const finalWindowStart = Math.max(startIdx, metrics.length - FINAL_WINDOW_YEARS);
+  const finalPillarSums: Record<ScorePillarKey, number> = {
+    wellbeing: 0,
+    prosperity: 0,
+    equity: 0,
+    institutions: 0,
+    environment: 0,
+    demography: 0,
+  };
+  let finalFreedomSum = 0;
 
   for (let i = startIdx; i < metrics.length; i++) {
     const m = metrics[i]!;
     const smoothedImr = computeSmoothedInfantMortalityRate(metrics, i, 10);
-    const snap = computeSnapshotScore(m, smoothedImr);
+    const snap = computeSnapshotScore(m, smoothedImr, snapOptions);
     trajOverallSum += snap.overall;
     trajFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
-    trajCrisisDragSum += computeHumanitarianCrisisDrag(m);
     for (const p of snap.pillars) {
       pillarSums[p.key] += p.score;
+      if (i >= finalWindowStart) finalPillarSums[p.key] += p.score;
     }
+    if (i >= finalWindowStart) finalFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
   }
+  const finalWindowLength = Math.max(1, metrics.length - finalWindowStart);
 
   const n = Math.max(1, metrics.length - startIdx);
   const trajectoryAverageScore = round2(trajOverallSum / n);
-  const finalFreedom = clamp(last.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
+  const finalFreedom = finalFreedomSum / finalWindowLength;
   const blendedFreedom = 0.6 * finalFreedom + 0.4 * (trajFreedomSum / n);
-  const repressionGlobalDrag =
-    last.population > 0 && blendedFreedom < 0.3
-      ? Number(clamp((0.3 - blendedFreedom) * 6.5, 0, 1.8).toFixed(2))
-      : 0;
 
   const initialPop = metrics[0]!.population;
   const popRatio = initialPop > 0 ? last.population / initialPop : 1;
@@ -321,34 +457,39 @@ export function computeScenarioScore(
       ? Number(clamp((0.5 - popRatio) * 3.0, 0, 1.5).toFixed(2))
       : 0;
 
+  const humanCostRate = computePrematureDeathRate(metrics);
+  const humanCostScore = clamp(1 - (humanCostRate - HUMAN_COST_REFERENCE_RATE) / 15, 0, 1) * 10;
+
   const blendedPillars: ScorePillarBreakdown[] = finalSnapBlended.pillars.map((fp) => {
     const avgPillar = pillarSums[fp.key] / n;
+    const finalPillar =
+      metrics.length > startIdx ? finalPillarSums[fp.key] / finalWindowLength : fp.score;
+    const timeBlended = 0.6 * finalPillar + 0.4 * avgPillar;
+    // S-03: the accumulated human cost (premature deaths per 1,000 person-years) is part of wellbeing.
     const rawBlended =
-      0.6 * fp.score + 0.4 * avgPillar - (fp.key === 'demography' ? contractionPenalty : 0);
+      fp.key === 'wellbeing'
+        ? (1 - HUMAN_COST_WEIGHT) * timeBlended + HUMAN_COST_WEIGHT * humanCostScore
+        : timeBlended - (fp.key === 'demography' ? contractionPenalty : 0);
     return {
       ...fp,
       score: round2(rawBlended),
     };
   });
 
+  // S-06: regime instability costs per century, so three changes in 100 years weigh more than three in
+  // 500. Runs shorter than a century count as one century. The human cost of a transition (deaths and
+  // capital lost in the conflict years) already enters wellbeing and prosperity (S-01, S-03).
   const regimeChangesCount = events.filter(
     (e) => e.type === 'regime_change' && e.year <= last.year
   ).length;
-  const regimePenalty = Number(Math.min(0.8, regimeChangesCount * 0.25).toFixed(2));
+  const centuries = Math.max(1, (last.year - metrics[0]!.year) / 100);
+  const regimePenalty = Number(
+    Math.min(REGIME_PENALTY_CAP, (regimeChangesCount / centuries) * REGIME_PENALTY_PER_CHANGE_PER_CENTURY).toFixed(2)
+  );
 
-  const humanitarianGlobalDrag =
-    last.population > 0
-      ? Number((0.65 * computeHumanitarianCrisisDrag(last) + 0.35 * (trajCrisisDragSum / n)).toFixed(2))
-      : 0;
-
-  let overall =
-    blendedPillars.reduce((sum, p) => sum + p.score * p.weight, 0) -
-    regimePenalty -
-    severeContractionGlobalPenalty -
-    repressionGlobalDrag -
-    humanitarianGlobalDrag;
-  if (last.population > 0 && blendedFreedom < 0.18) {
-    overall = Math.min(overall, 6.2);
+  let overall = aggregatePillars(blendedPillars) - regimePenalty - severeContractionGlobalPenalty;
+  if (options?.normativeFreedomPenalty && last.population > 0 && blendedFreedom < NORMATIVE_FREEDOM_THRESHOLD) {
+    overall = Math.min(overall, NORMATIVE_FREEDOM_CAP);
   }
   if (last.population <= 0) {
     overall = Math.min(overall, 1.5);

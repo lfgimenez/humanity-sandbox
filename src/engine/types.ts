@@ -1,3 +1,5 @@
+import type { YearLedger } from './ledger';
+
 export type Sex = 'M' | 'F';
 
 export type AreaType = 'urban' | 'rural';
@@ -77,6 +79,10 @@ export interface Person {
   householdId: number;
   ethnicity: string;
   religion: Religion;
+  /** M-19: faith kept in private while the public affiliation is the one the state demands. */
+  privateReligion?: Religion | null;
+  /** M-20: exogenous annual income (e.g. money rain), added after production while it lasts. */
+  transferIncome?: number;
   /** 0 to 1 */
   religiosity: number;
   /** 0 to 5 */
@@ -102,6 +108,8 @@ export interface Person {
   partnerId: number | null;
   parentIds: number[];
   childrenIds: number[];
+  /** Last year this person gave birth (used for postpartum birth spacing, M-10) */
+  lastBirthYear?: number | null;
   /** Original cohort founder IDs (1..100) from which this person descends */
   ancestorFounderIds: number[];
   values: ValuesAxes;
@@ -150,22 +158,71 @@ export interface CityState {
     seats: number;
     bedDecay?: number;
     seatDecay?: number;
+    housingDecay?: number;
   };
   /** 0 to 1 effective public security index */
   security: number;
   capital: number;
+  /** Public infrastructure and state/communal capital stock part of total capital K (M-14) */
+  publicCapital: number;
   initialCapital: number;
+  /** M-29: living population at Year 0, used as the scale reference instead of a fixed 100. */
+  initialPopulation?: number;
+  /** Reference capital per capita from balanced environment before multipliers (M-11) */
+  referenceCapitalPerCapita: number;
+  /** Smooth transition state for institutional/economic regime changes (M-11) */
+  regimeTransition?: {
+    fromProdMult: number;
+    fromCapScale: number;
+    fromCapContributionShare: number;
+    fromNaturalInequality: number;
+    fromPrivateProperty: number;
+    fromWageCompression?: number;
+    yearsElapsed: number;
+    durationYears: number;
+  };
+  lastAppliedProdMult?: number;
+  lastAppliedCapScale?: number;
+  lastAppliedCapContributionShare?: number;
+  lastAppliedNaturalInequality?: number;
+  lastAppliedPrivateProperty?: number;
+  lastAppliedWageCompression?: number;
   /** Starts at 1.0 */
   technology: number;
   /** Starts at 1.0 */
+  /** M-16: scarcity index (relative cost of subsistence, reverts to 1.0); not cumulative inflation. */
   priceIndex: number;
   treasury: number;
   /** Cumulative medical mortality reduction factor (starts at 1.0) */
   medicalMortalityMultiplier: number;
+  /** 10-year smoothed infant survival rate (1 - IMR/1000) used by demographic transition (M-06) */
+  recentInfantSurvival10y?: number;
+  /** Trailing 10-year births, infant deaths, and deterministic expected q0 for M-10 IMR */
+  recentInfantHistory10y?: Array<{
+    year: number;
+    births: number;
+    infantDeaths: number;
+    expectedQ0: number;
+  }>;
+  /** Trailing 5-year age-bracket health/hunger/fragility snapshot history for life expectancy (M-08) */
+  recentBracketStats5y?: Array<{
+    year: number;
+    brackets: Array<{ health: number; hunger: number; fragility: number }>;
+  }>;
+  /** Trailing 5-year structural period life expectancies for smoothing (M-08) */
+  recentRawLifeExpectancies?: Array<{ year: number; value: number }>;
+  /** Trailing 10-year death age sums for meanAgeAtDeath (M-08) */
+  recentDeathAgeHistory?: Array<{ year: number; sumAge: number; count: number }>;
   /** 0 to 100 environmental health index */
   environmentHealth: number;
   /** 0.5 to 1.2 soil fertility multiplier */
   soilFertility: number;
+  /** M-18: persistent soil damage from erosion and shocks, subtracted from fertility. */
+  soilDamage?: number;
+  /** M-20: transient soil modifier (negative after a solar winter, positive after agrarian reform); decays 10%/yr. */
+  soilBonus?: number;
+  /** M-20: cumulative productivity multiplier granted by agrarian reform decrees (max 1.5). */
+  agrarianDecreeBoost?: number;
   /** Auto-calibrated base productivity by sector */
   sectorProductivityA: Record<ProductiveSector, number>;
   /** Auto-calibrated base food per farmer */
@@ -200,6 +257,10 @@ export interface CityEnvironmentPreset {
   foodMultiplier: number;
   fertilityMultiplier: number;
   eventProbMultipliers: Partial<Record<keyof EventProbabilities, number>>;
+  /** M-28: the city starts with the cohort's own conditions (no environment overrides). */
+  usesCohortBaseline?: boolean;
+  /** M-28: floor of the environmental policy multiplier (default 0.44). */
+  minEcoPolicyMultiplier?: number;
 }
 
 export type PoliticalAlignment =
@@ -290,7 +351,33 @@ export interface GovernmentModule {
   infraSpending: number;
   religiousInfluence: number;
   politicalParticipation: number;
+  /** M-28: no state apparatus (no taxes, no formal rule of law). */
+  stateless?: boolean;
+  /** M-28: horizontal assemblies govern; communal cohesion raises welfare. */
+  horizontalAssemblies?: boolean;
+  /** M-28: solidarity scales production with the population's collectivism. */
+  solidarityProduction?: boolean;
+  /** M-28: elites receive private shelters first in a collective crisis. */
+  eliteShelters?: boolean;
+  /** M-28: multiplier on environmental pressure from industry and GDP (default 1). */
+  envPressureMultiplier?: number;
+  /** M-28: environmental recovery from regulation, in points (default 0). */
+  envRecoveryBonus?: number;
+  /** M-28: environmental damage from neglect, in points (default 0). */
+  envNeglectPenalty?: number;
+  /** M-28: extra annual polarization pushed by the regime (default 0). */
+  regimePolarization?: number;
+  /** M-28: how the regime mobilizes against a collective challenge. */
+  crisisStrategy?: CrisisStrategy;
 }
+
+export type CrisisStrategy =
+  | 'state_engineering'
+  | 'compulsory_mobilization'
+  | 'elite_protection'
+  | 'community_assemblies'
+  | 'populist_campaign'
+  | 'mixed_consortium';
 
 export type EconomicPresetId =
   | 'free_market'
@@ -312,6 +399,32 @@ export interface EconomicSystemModule {
   productiveEfficiency: number;
   innovationIncentive: number;
   naturalInequality: number;
+  /** Administrative wage compression (0..0.85) with efficiency trade-off (M-17) */
+  wageCompression?: number;
+  /** M-28: monetized market exchange; it breaks down without a state. */
+  marketExchange?: boolean;
+  /** M-28: solidarity scales production with the population's collectivism. */
+  solidarityProduction?: boolean;
+  /** M-28: multiplier on environmental pressure from industry and GDP (default 1). */
+  envPressureMultiplier?: number;
+  /** M-28: environmental recovery from green production, in points (default 0). */
+  envRecoveryBonus?: number;
+  /** M-28: environmental damage from extraction, in points (default 0). */
+  envNeglectPenalty?: number;
+  /** M-28: share of clean technology adopted (default 0.6 if planning > 0.7, else 1). */
+  cleanTechAdoption?: number;
+  /** M-28: circular economy (green dividend, lower population pressure, slower effective tech). */
+  circularEconomy?: boolean;
+  /** M-28: share of capital income that counts as productive contribution (default 1). */
+  capitalContributionShare?: number;
+  /** M-28: formal jobs withheld by rent extraction, as a share of the workforce (default 0). */
+  jobRationing?: number;
+  /** M-28: base share of income pooled and shared equally (communal economies). */
+  communalPoolBase?: number;
+  /** M-28: extra pooled share that grows with security (gift economy). */
+  communalPoolCohesion?: number;
+  /** M-28: guaranteed jobs as a share of the workforce (overrides the formal market). */
+  guaranteedJobRatio?: number;
 }
 
 export type ReligiousPolicyPresetId =
@@ -330,6 +443,8 @@ export interface ReligiousPolicyModule {
   laicity: number;
   templeFunding: number;
   religiousEducation: number;
+  /** M-28: the state suppresses religion (atheism of state). */
+  stateAtheism?: boolean;
 }
 
 export type GlobalEventType =
@@ -428,6 +543,12 @@ export interface ScenarioConfig {
   environmentId?: CityEnvironmentId;
   seed: number;
   durationYears: number;
+  immigrationPerYear?: number;
+  /**
+   * M-01: controlled experiment. When true, the starting regime never falls or forms a state
+   * (elections, rulers and decrees still run). Default false: politics is live.
+   */
+  regimeLocked?: boolean;
   government: GovernmentModule;
   economy: EconomicSystemModule;
   religiousPolicy: ReligiousPolicyModule;
@@ -497,6 +618,8 @@ export interface PersonRelationsSnapshot {
   partnerId: number | null;
   parentIds: number[];
   childrenIds: number[];
+  /** Last year this person gave birth (used for postpartum birth spacing, M-10) */
+  lastBirthYear?: number | null;
   ties: SocialTie[];
 }
 
@@ -574,10 +697,21 @@ export interface YearMetrics {
   population: number;
   householdsCount: number;
   births: number;
+  immigrants?: number;
   deaths: number;
   infantDeaths: number;
   infantMortalityRate: number;
   lifeExpectancy: number;
+  /** 10-year trailing mean age at death in years, or null when no deaths occurred in window (M-08) */
+  meanAgeAtDeath?: number | null;
+  /** S-03: deaths this year from age 1 to 64, any cause (infant deaths are counted apart). */
+  prematureDeaths?: number;
+  /** S-03: (people under 15 + people 65 and over) / people aged 15 to 64. */
+  dependencyRatio?: number;
+  /** S-04: median annual income of adults (18+). */
+  medianAdultIncome?: number;
+  /** S-04: annual subsistence cost of one adult at this year's living-cost index. */
+  subsistenceCostAdult?: number;
   totalFertilityRate: number;
   gdp: number;
   gdpPerCapita: number;
@@ -586,7 +720,10 @@ export interface YearMetrics {
   povertyCounts: Record<IncomeBracket, number>;
   unemploymentRate: number;
   informalShare: number;
+  /** Hidden underemployment (surplus workers absorbed below formal productivity, M-17) */
+  underemploymentRate?: number;
   homelessCount: number;
+  /** M-16: scarcity index (relative cost of subsistence, reverts to 1.0); not cumulative inflation. */
   priceIndex: number;
   avgHunger: number;
   avgHealth: number;
@@ -709,6 +846,9 @@ export interface MonteCarloExtendedSummary {
     { labelPt: string; weight: number; mean: number; p10: number; p90: number }
   >;
   survivalRate: number;
+  extinctRuns: number;
+  minExtinctionYear: number | null;
+  medianExtinctionYear: number | null;
   regimeStabilityRate: number;
   avgRegimeChanges: number;
   avgElections: number;
@@ -776,23 +916,34 @@ export interface SimulationState {
   appliedDecrees: Array<{ year: number; decreeId: DecreeId }>;
   appliedPolicyPatches: Array<{ year: number; patch: PolicyPatch }>;
   lowLegitimacyYears: number;
+  /** M-01: year the current regime took power (optional for older saved states). */
+  regimeSinceYear?: number;
+  /** M-04: policy baseline (regime preset plus decrees) that elections move around. */
+  policyBaseline?: GovernmentModule;
+  /** M-04: consecutive years with a populist ruler; reelection does not reset it. */
+  populistYearsInPower?: number;
+  /** M-21: capital share destroyed at the start of next year by a violent transition. */
+  pendingTransitionCapitalLoss?: number;
   lastElectionYear: number;
   nextPersonId: number;
   nextHouseholdId: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   snapshotsByYear: Record<number, PersonYearSnapshot[]>;
   events: SimulationEvent[];
   metrics: YearMetrics[];
   prngState: number;
-  /** Internal tracking of births in reproductive-age women for realized TFR */
-  lastYearBirthsByAgeGroup: Record<string, number>;
+  /** Annual double-entry economic & fiscal ledgers (M-12) */
+  ledgers: YearLedger[];
+  lastLedger: YearLedger | null;
 }
 
 export interface SimulationSummary {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   latestMetrics: YearMetrics | null;
   metricsCount: number;
   eventsCount: number;
@@ -802,6 +953,7 @@ export interface WorkerInitPayload {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   city: CityState;
   households: Household[];
   activeGovernment: GovernmentModule;
@@ -822,6 +974,7 @@ export interface WorkerStepDeltaPayload {
   year: number;
   civilizationEnded: boolean;
   endYear: number | null;
+  endCause: string | null;
   city: CityState;
   households: Household[];
   activeGovernment: GovernmentModule;
@@ -854,6 +1007,16 @@ export type WorkerRequest =
       seed: number;
       seedIndex: number;
       years?: number;
+    }
+  | {
+      id: string;
+      /** S-07: runs one seed and returns only its scenario score. */
+      type: 'RUN_SCORE_SEED';
+      scenario: ScenarioConfig;
+      seed: number;
+      seedIndex: number;
+      years: number;
+      weights?: Record<ScorePillarKey, number>;
     }
   | { id: string; type: 'RESET'; scenario?: ScenarioConfig }
   | { id: string; type: 'GET_SNAPSHOT'; year: number }
@@ -898,6 +1061,13 @@ export type WorkerResponse =
   | { id: string; ok: true; type: 'FORKED'; payload: WorkerInitPayload }
   | { id: string; ok: true; type: 'MONTE_CARLO_COMPLETED'; result: MonteCarloResult }
   | { id: string; ok: true; type: 'MONTE_CARLO_SEED_COMPLETED'; result: MonteCarloSeedRunResult }
+  | {
+      id: string;
+      ok: true;
+      type: 'SCORE_SEED_COMPLETED';
+      seedIndex: number;
+      result: { seed: number; overall: number; extinct: boolean };
+    }
   | { id: string; ok: true; type: 'SNAPSHOT'; year: number; snapshots: PersonYearSnapshot[] }
   | {
       id: string;

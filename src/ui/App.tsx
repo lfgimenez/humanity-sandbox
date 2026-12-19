@@ -1,55 +1,66 @@
-import { BarChart3, Crown, Newspaper, User } from 'lucide-react';
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AssumptionsModal } from './components/AssumptionsModal';
-import { EventsHighlightsPanel } from './components/EventsHighlightsPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeadersLineagesPanel } from './components/LeadersLineagesPanel';
 import { NarrativeSummaryModal } from './components/NarrativeSummaryModal';
 import { PersonPanel } from './components/PersonPanel';
 import { ForkModal } from './components/scenarios/ForkModal';
 import { LiveDecreesModal } from './components/scenarios/LiveDecreesModal';
-import { ScenarioConfigModal } from './components/scenarios/ScenarioConfigModal';
+import type { SeedRunRequest } from './screens/compare/RankingScreen';
+import { SetupScreen } from './screens/SetupScreen';
+import { SEEDS_TO_COMPARE } from './screens/setup/scenarioDraft';
 import type { ForkComparatorSpec } from './components/scenarios/ScenarioComparatorView';
-import { FullStatsPanel } from './components/stats/FullStatsPanel';
-import { TimeControlBar } from './components/TimeControlBar';
-import { type AppViewMode, TopBar } from './components/TopBar';
 import { CivilizationStage, type StageViewMode } from './components/views/CivilizationStage';
+import { isAnyModalOpen } from './hooks/modalCounter';
+import { useHashRoute } from './hooks/useHashRoute';
 import { useNarrative } from './hooks/useNarrative';
+import { useScenarioScore } from './hooks/useScenarioScore';
 import { useSimulation } from './hooks/useSimulation';
+import { AppHeader, type AppMode } from './layout/AppHeader';
+import { IndicatorStrip } from './layout/IndicatorStrip';
+import { ConfirmDialog } from './primitives/ConfirmDialog';
+import { PeopleTab } from './reading/PeopleTab';
+import { ReadingPanel, type ReadingTab } from './reading/ReadingPanel';
+import { CompareScreen } from './screens/CompareScreen';
+import { Transport } from './transport/Transport';
+import { useTheme } from './theme/useTheme';
 import type { HeatmapMode, MapColorMode } from './utils/colors';
+import {
+  buildShareHash,
+  parseShareParams,
+  scenarioFromShare,
+  shareMatches,
+  type ShareParams,
+} from './utils/shareLink';
 
-const ScenarioComparatorView = lazy(() =>
-  import('./components/scenarios/ScenarioComparatorView').then((m) => ({
-    default: m.ScenarioComparatorView,
-  }))
-);
-const MonteCarloView = lazy(() =>
-  import('./components/scenarios/MonteCarloView').then((m) => ({
-    default: m.MonteCarloView,
-  }))
-);
 const ChallengesModal = lazy(() =>
   import('./components/scenarios/ChallengesModal').then((m) => ({
     default: m.ChallengesModal,
   }))
 );
 
-type RightTab = 'person' | 'stats' | 'lineages' | 'events';
-
 export const App: React.FC = () => {
   const sim = useSimulation();
-  const [appMode, setAppMode] = useState<AppViewMode>('simulation');
-  const [comparatorMounted, setComparatorMounted] = useState(false);
-  const [stageView, setStageView] = useState<StageViewMode>('diorama');
-  const [darkTheme, setDarkTheme] = useState(true);
-  const [rightTab, setRightTab] = useState<RightTab>('person');
+  const [route, setRoute] = useHashRoute();
+  const appMode: AppMode = route === 'comparar' ? 'compare' : route === 'novo' ? 'setup' : 'simulation';
+  const [pairRequest, setPairRequest] = useState(0);
+  const [seedRunRequest, setSeedRunRequest] = useState<SeedRunRequest | null>(null);
+  const [compareMounted, setCompareMounted] = useState(route === 'comparar');
+  useEffect(() => {
+    if (route === 'comparar') setCompareMounted(true);
+  }, [route]);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { kind: 'reset' } | { kind: 'preset'; presetId: string } | { kind: 'share'; params: ShareParams } | null
+  >(null);
+  const [stageView, setStageView] = useState<StageViewMode>('city');
+  const { darkTheme, toggleTheme } = useTheme();
+  const [readingTab, setReadingTab] = useState<ReadingTab>('summary');
   const [colorMode, setColorMode] = useState<MapColorMode>('income');
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('none');
-  const [colorblind, setColorblind] = useState(false);
   const [pauseOnMajorEvent, setPauseOnMajorEvent] = useState(false);
   const prevMaxYearRef = useRef(0);
 
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
-  const [configOpen, setConfigOpen] = useState(false);
   const [decreesOpen, setDecreesOpen] = useState(false);
   const [challengesOpen, setChallengesOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
@@ -57,6 +68,67 @@ export const App: React.FC = () => {
   const [forkOpen, setForkOpen] = useState(false);
   const [forkComparatorSpec, setForkComparatorSpec] = useState<ForkComparatorSpec | null>(null);
 
+  // F-10: o cenário e a semente vivem no hash. Ao abrir um link, aplica o cenário; depois mantém o hash em dia.
+  const shareReadyRef = useRef(false);
+  const shareTargetRef = useRef<ShareParams | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const { applyCustomScenario } = sim;
+  const applyShare = useCallback(
+    (params: ShareParams) => {
+      const target = scenarioFromShare(params);
+      if (!target) return;
+      shareTargetRef.current = params;
+      setNarrativeRunNonce((n) => n + 1);
+      void applyCustomScenario(target);
+    },
+    [applyCustomScenario]
+  );
+  useEffect(() => {
+    if (!sim.ready || shareReadyRef.current) return;
+    shareReadyRef.current = true;
+    const params = parseShareParams(window.location.hash);
+    if (params && !shareMatches(params, sim.scenario)) applyShare(params);
+  }, [sim.ready, sim.scenario, applyShare]);
+  useEffect(() => {
+    if (!sim.ready || !shareReadyRef.current) return;
+    const target = shareTargetRef.current;
+    if (target) {
+      if (!shareMatches(target, sim.scenario)) return;
+      shareTargetRef.current = null;
+    }
+    const hash = buildShareHash(route, sim.scenario);
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    }
+  }, [sim.ready, route, sim.scenario]);
+  const simulatedYearsRef = useRef(0);
+  simulatedYearsRef.current = sim.maxYear;
+  const scenarioRef = useRef(sim.scenario);
+  scenarioRef.current = sim.scenario;
+  useEffect(() => {
+    const onHashChange = () => {
+      const params = parseShareParams(window.location.hash);
+      if (!params) return;
+      const pending = shareTargetRef.current;
+      if (pending && pending.scenarioId === params.scenarioId && pending.seed === params.seed && pending.years === params.years) return;
+      const current = scenarioRef.current;
+      if (shareMatches(params, current)) return;
+      if (simulatedYearsRef.current > 0) setPendingConfirm({ kind: 'share', params });
+      else applyShare(params);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [applyShare]);
+  const copyLink = () => {
+    const hash = buildShareHash(route, sim.scenario);
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hash}`;
+    void navigator.clipboard?.writeText(url).then(() => {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    });
+  };
+
+  const score = useScenarioScore(sim.metrics, sim.events, sim.viewYear);
   const runKey = `${sim.scenario.id}:${sim.scenario.seed}:${narrativeRunNonce}:${sim.stateRevision}`;
   const narrative = useNarrative(runKey);
 
@@ -88,7 +160,7 @@ export const App: React.FC = () => {
     sim.civilizationEnded || (sim.maxYear > 0 && sim.maxYear >= sim.scenario.durationYears);
 
   const anyModalOpen =
-    assumptionsOpen || configOpen || decreesOpen || challengesOpen || narrativeOpen || forkOpen;
+    assumptionsOpen || decreesOpen || challengesOpen || narrativeOpen || forkOpen;
 
   // Global keyboard shortcuts (Escape to close modals; Space / Arrows for playback)
   useEffect(() => {
@@ -96,7 +168,6 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && anyModalOpen) {
         setAssumptionsOpen(false);
-        setConfigOpen(false);
         setDecreesOpen(false);
         setChallengesOpen(false);
         setNarrativeOpen(false);
@@ -104,7 +175,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (anyModalOpen || appMode !== 'simulation') return;
+      if (anyModalOpen || isAnyModalOpen() || appMode !== 'simulation') return;
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -144,201 +215,188 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [anyModalOpen, appMode, sim]);
 
+  const applyPreset = (id: string) => {
+    setNarrativeRunNonce((n) => n + 1);
+    void sim.selectScenarioPreset(id);
+  };
+  const resetNow = () => {
+    setNarrativeRunNonce((n) => n + 1);
+    void sim.resetSimulation();
+  };
+
   const handleSelectPerson = (id: number) => {
     sim.setSelectedPersonId(id);
-    setRightTab('person');
+    setReadingTab('people');
   };
 
   return (
-    <div className={darkTheme ? 'dark min-h-screen lg:h-screen' : 'min-h-screen lg:h-screen'}>
-      <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 lg:h-screen lg:overflow-hidden">
-        <TopBar
-          appMode={appMode}
-          onChangeAppMode={(m) => {
+    <div className="min-h-screen lg:h-screen">
+      <div className="flex min-h-screen flex-col bg-bg text-ink lg:h-screen lg:overflow-hidden">
+        <AppHeader
+          mode={appMode}
+          onChangeMode={(m) => {
             sim.setIsPlaying(false);
-            if (m === 'comparator') setComparatorMounted(true);
-            setAppMode(m);
+            setRoute(m === 'compare' ? 'comparar' : 'simular');
           }}
           scenario={sim.scenario}
-          activeGovernment={sim.activeGovernment}
-          activeEconomy={sim.activeEconomy}
-          activeReligionPolicy={sim.activeReligionPolicy}
-          currentMetrics={sim.currentMetrics}
-          previousWindowMetrics={sim.metrics[Math.max(0, sim.viewYear - 10)] ?? null}
-          viewYear={sim.viewYear}
-          maxYear={sim.maxYear}
-          darkTheme={darkTheme}
-          onToggleTheme={() => setDarkTheme((d) => !d)}
           onSelectPreset={(id) => {
-            setNarrativeRunNonce((n) => n + 1);
-            void sim.selectScenarioPreset(id);
+            if (sim.maxYear > 0) setPendingConfirm({ kind: 'preset', presetId: id });
+            else applyPreset(id);
           }}
-          onOpenConfig={() => setConfigOpen(true)}
+          onOpenConfig={() => {
+            sim.setIsPlaying(false);
+            setRoute('novo');
+          }}
           onOpenDecrees={() => setDecreesOpen(true)}
           onOpenChallenges={() => setChallengesOpen(true)}
           challengesCount={sim.scheduledChallenges.length}
-          onOpenNarrative={openNarrativeSummary}
-          onOpenAssumptions={() => setAssumptionsOpen(true)}
+          onOpenFork={() => {
+            sim.setIsPlaying(false);
+            setForkOpen(true);
+          }}
+          forkYear={sim.viewYear}
+          reportIsPrimary={scenarioReachedEnd}
+          onOpenReport={openNarrativeSummary}
           hasGeminiKey={narrative.hasApiKey}
-          highlightSummary={scenarioReachedEnd}
+          darkTheme={darkTheme}
+          onToggleTheme={toggleTheme}
+          onOpenAssumptions={() => setAssumptionsOpen(true)}
+          onCopyLink={copyLink}
+          linkCopied={linkCopied}
         />
 
         {sim.error && (
-          <div className="bg-rose-600 px-4 py-1.5 text-xs font-medium text-white">
+          <div className="bg-bad px-4 py-1.5 text-[13px] font-medium text-on-accent">
             Erro no motor: {sim.error}
           </div>
         )}
 
         {appMode === 'simulation' && (
+          <ErrorBoundary regionLabel="estatísticas">
+            <IndicatorStrip
+              metrics={sim.metrics}
+              currentMetrics={sim.currentMetrics}
+              viewYear={sim.viewYear}
+              score={score}
+              onOpenScore={() => setReadingTab('score')}
+            />
+          </ErrorBoundary>
+        )}
+
+        {appMode === 'simulation' && (
           <>
             {/* Main Civilization Stage + Contextual Inspector */}
-            <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-12">
-              <section className="min-h-[340px] lg:col-span-7 xl:col-span-8">
-                <CivilizationStage
-                  activeView={stageView}
-                  onChangeView={setStageView}
-                  city={sim.city}
-                  snapshots={sim.currentSnapshots}
-                  personsMetaMap={sim.personsMetaMap}
-                  metrics={sim.metrics}
-                  events={sim.events}
-                  selectedPersonId={sim.selectedPersonId}
-                  pinnedIds={sim.pinnedIds}
-                  followPersonId={sim.followPersonId}
-                  isPlaying={sim.isPlaying}
-                  darkTheme={darkTheme}
-                  colorMode={colorMode}
-                  onChangeColorMode={setColorMode}
-                  heatmapMode={heatmapMode}
-                  onChangeHeatmapMode={setHeatmapMode}
-                  colorblind={colorblind}
-                  onToggleColorblind={() => setColorblind((c) => !c)}
-                  onSelectPerson={handleSelectPerson}
-                  onSeekYear={(y) => {
-                    sim.setIsPlaying(false);
-                    void sim.seekYear(y);
-                  }}
-                  civilizationEnded={sim.civilizationEnded}
-                  viewYear={sim.viewYear}
-                  maxYear={sim.maxYear}
-                  endYear={sim.endYear}
-                  activeChallenges={sim.currentMetrics?.activeChallenges}
-                  activeRulerPersonId={sim.activeRuler?.personId ?? null}
-                  activeEventTypes={sim.currentMetrics?.activeEventTypes}
-                  opinionLeaders={sim.currentMetrics?.opinionLeaders}
-                  onOpenSummary={openNarrativeSummary}
-                />
+            <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 pb-[84px] lg:grid-cols-12 lg:pb-3">
+              <section className="h-[62dvh] min-h-[320px] sm:h-[55dvh] lg:h-auto lg:min-h-[340px] lg:col-span-7 xl:col-span-8">
+                <ErrorBoundary regionLabel="palco">
+                  <CivilizationStage
+                    activeView={stageView}
+                    onChangeView={setStageView}
+                    city={sim.city}
+                    snapshots={sim.currentSnapshots}
+                    personsMetaMap={sim.personsMetaMap}
+                    metrics={sim.metrics}
+                    events={sim.events}
+                    selectedPersonId={sim.selectedPersonId}
+                    pinnedIds={sim.pinnedIds}
+                    followPersonId={sim.followPersonId}
+                    isPlaying={sim.isPlaying}
+                    darkTheme={darkTheme}
+                    colorMode={colorMode}
+                    onChangeColorMode={setColorMode}
+                    heatmapMode={heatmapMode}
+                    onChangeHeatmapMode={setHeatmapMode}
+                    onSelectPerson={handleSelectPerson}
+                    onSeekYear={(y) => {
+                      sim.setIsPlaying(false);
+                      void sim.seekYear(y);
+                    }}
+                    civilizationEnded={sim.civilizationEnded}
+                    viewYear={sim.viewYear}
+                    maxYear={sim.maxYear}
+                    endYear={sim.endYear}
+                    activeChallenges={sim.currentMetrics?.activeChallenges}
+                    activeRulerPersonId={sim.activeRuler?.personId ?? null}
+                    activeEventTypes={sim.currentMetrics?.activeEventTypes}
+                    opinionLeaders={sim.currentMetrics?.opinionLeaders}
+                    governmentNamePt={sim.activeGovernment.namePt}
+                    onOpenSummary={openNarrativeSummary}
+                  />
+                </ErrorBoundary>
               </section>
 
-              <aside className="flex min-h-[540px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-5 lg:min-h-0 xl:col-span-4">
-                <nav
-                  role="tablist"
-                  aria-label="Painéis de inspeção"
-                  className="grid grid-cols-4 border-b border-slate-200 text-[11px] font-semibold dark:border-slate-800"
-                >
-                  <TabButton
-                    active={rightTab === 'person'}
-                    onClick={() => setRightTab('person')}
-                    icon={<User className="h-3.5 w-3.5" />}
-                    label="Pessoa"
+              <div className="-mt-3.5 flex h-[460px] min-w-0 flex-col lg:col-span-5 lg:mt-0 lg:h-auto lg:min-h-0 xl:col-span-4">
+                <ErrorBoundary regionLabel="painel">
+                  <ReadingPanel
+                    tab={readingTab}
+                    onChangeTab={setReadingTab}
+                    scenario={sim.scenario}
+                    metrics={sim.metrics}
+                    currentMetrics={sim.currentMetrics}
+                    events={sim.events}
+                    viewYear={sim.viewYear}
+                    isPlaying={sim.isPlaying}
+                    score={score}
+                    onOpenCompare={() => setRoute('comparar')}
+                    onSeekYear={(y) => {
+                      sim.setIsPlaying(false);
+                      void sim.seekYear(y);
+                    }}
+                    people={
+                      <PeopleTab
+                        person={
+                          <PersonPanel
+                            snapshots={sim.currentSnapshots}
+                            personsMetaMap={sim.personsMetaMap}
+                            selectedPersonId={sim.selectedPersonId}
+                            selectedDetails={sim.selectedDetails}
+                            pinnedIds={sim.pinnedIds}
+                            followPersonId={sim.followPersonId}
+                            viewYear={sim.viewYear}
+                            metrics={sim.metrics}
+                            allEvents={sim.events}
+                            activeGovernmentNamePt={sim.activeGovernment.namePt}
+                            activeEconomyNamePt={sim.activeEconomy.namePt}
+                            isPlaying={sim.isPlaying}
+                            narrative={narrative}
+                            onOpenNarrativeConfig={openNarrativeSummary}
+                            onSelectPerson={handleSelectPerson}
+                            onTogglePin={sim.togglePinPerson}
+                            onToggleFollow={sim.toggleFollowPerson}
+                            onSeekYear={(y) => {
+                              sim.setIsPlaying(false);
+                              void sim.seekYear(y);
+                            }}
+                          />
+                        }
+                        lineages={
+                          <LeadersLineagesPanel
+                            currentMetrics={sim.currentMetrics}
+                            activeRuler={sim.activeRuler}
+                            lineageReport={sim.lineageReport}
+                            maxYear={sim.maxYear}
+                            onRefreshLineages={() => void sim.refreshLineages()}
+                            onSelectPerson={handleSelectPerson}
+                          />
+                        }
+                      />
+                    }
                   />
-                  <TabButton
-                    active={rightTab === 'stats'}
-                    onClick={() => setRightTab('stats')}
-                    icon={<BarChart3 className="h-3.5 w-3.5" />}
-                    label="Estatísticas"
-                  />
-                  <TabButton
-                    active={rightTab === 'lineages'}
-                    onClick={() => setRightTab('lineages')}
-                    icon={<Crown className="h-3.5 w-3.5" />}
-                    label="Linhagens"
-                  />
-                  <TabButton
-                    active={rightTab === 'events'}
-                    onClick={() => setRightTab('events')}
-                    icon={<Newspaper className="h-3.5 w-3.5" />}
-                    label="Eventos"
-                  />
-                </nav>
-
-                <div role="tabpanel" className="min-h-0 flex-1 overflow-hidden">
-                  {rightTab === 'person' && (
-                    <PersonPanel
-                      snapshots={sim.currentSnapshots}
-                      personsMetaMap={sim.personsMetaMap}
-                      selectedPersonId={sim.selectedPersonId}
-                      selectedDetails={sim.selectedDetails}
-                      pinnedIds={sim.pinnedIds}
-                      followPersonId={sim.followPersonId}
-                      viewYear={sim.viewYear}
-                      metrics={sim.metrics}
-                      allEvents={sim.events}
-                      activeGovernmentNamePt={sim.activeGovernment.namePt}
-                      activeEconomyNamePt={sim.activeEconomy.namePt}
-                      isPlaying={sim.isPlaying}
-                      narrative={narrative}
-                      onOpenNarrativeConfig={openNarrativeSummary}
-                      onSelectPerson={handleSelectPerson}
-                      onTogglePin={sim.togglePinPerson}
-                      onToggleFollow={sim.toggleFollowPerson}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
-                    />
-                  )}
-
-                  {rightTab === 'stats' && (
-                    <FullStatsPanel
-                      metrics={sim.metrics}
-                      events={sim.events}
-                      currentSnapshots={sim.currentSnapshots}
-                      personsMetaMap={sim.personsMetaMap}
-                      viewYear={sim.viewYear}
-                      colorblind={colorblind}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
-                    />
-                  )}
-
-                  {rightTab === 'lineages' && (
-                    <LeadersLineagesPanel
-                      currentMetrics={sim.currentMetrics}
-                      activeRuler={sim.activeRuler}
-                      lineageReport={sim.lineageReport}
-                      maxYear={sim.maxYear}
-                      onRefreshLineages={() => void sim.refreshLineages()}
-                      onSelectPerson={handleSelectPerson}
-                    />
-                  )}
-
-                  {rightTab === 'events' && (
-                    <EventsHighlightsPanel
-                      events={sim.events}
-                      currentMetrics={sim.currentMetrics}
-                      viewYear={sim.viewYear}
-                      onSelectPerson={handleSelectPerson}
-                      onSeekYear={(y) => {
-                        sim.setIsPlaying(false);
-                        void sim.seekYear(y);
-                      }}
-                    />
-                  )}
-                </div>
-              </aside>
+                </ErrorBoundary>
+              </div>
             </main>
 
-            <TimeControlBar
+            <Transport
               viewYear={sim.viewYear}
               maxYear={sim.maxYear}
               durationYears={sim.scenario.durationYears}
               isPlaying={sim.isPlaying}
               speed={sim.speed}
               civilizationEnded={sim.civilizationEnded}
+              endYear={sim.endYear}
+              endCause={sim.endCause}
               events={sim.events}
+              metrics={sim.metrics}
               pauseOnMajorEvent={pauseOnMajorEvent}
               onTogglePauseOnMajorEvent={() => setPauseOnMajorEvent((v) => !v)}
               onTogglePlay={() => sim.setIsPlaying((p) => !p)}
@@ -352,56 +410,71 @@ export const App: React.FC = () => {
                 void sim.seekYear(y);
               }}
               onReset={() => {
-                setNarrativeRunNonce((n) => n + 1);
-                void sim.resetSimulation();
-              }}
-              onOpenFork={() => {
                 sim.setIsPlaying(false);
-                setForkOpen(true);
+                if (sim.maxYear > 0) setPendingConfirm({ kind: 'reset' });
+                else resetNow();
               }}
-              onChangeDurationYears={(years) => void sim.updateDurationYears(years)}
+              onExtendHorizon={() =>
+                void sim.updateDurationYears(Math.min(2000, sim.scenario.durationYears + 50))
+              }
             />
           </>
         )}
 
-        {comparatorMounted && (
-          <div className={appMode === 'comparator' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-            <Suspense fallback={<LazyViewFallback label="Carregando comparador de cenários..." />}>
-              <ScenarioComparatorView
-                currentScenario={sim.scenario}
-                initialForkSpec={forkComparatorSpec}
-                darkTheme={darkTheme}
-                colorblind={colorblind}
-                narrative={narrative}
-                onToggleColorblind={() => setColorblind((c) => !c)}
-                isActive={appMode === 'comparator'}
-              />
-            </Suspense>
+        {appMode === 'setup' && (
+          <SetupScreen
+            scenario={sim.scenario}
+            simulatedYears={sim.maxYear}
+            onRun={(scen) => {
+              setRoute('simular');
+              setNarrativeRunNonce((n) => n + 1);
+              void sim.applyCustomScenario(scen);
+            }}
+            onRunSeeds={(scen) => {
+              setNarrativeRunNonce((n) => n + 1);
+              void sim.applyCustomScenario(scen);
+              setSeedRunRequest((r) => ({ id: (r?.id ?? 0) + 1, scenario: scen, runs: SEEDS_TO_COMPARE }));
+              setRoute('comparar');
+            }}
+            onExportJson={() => void sim.exportCurrentJson()}
+            onExportCsv={() => void sim.exportCurrentCsv()}
+          />
+        )}
+
+        {compareMounted && (
+          <div className={appMode === 'compare' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+            <CompareScreen
+              currentScenario={sim.scenario}
+              initialForkSpec={forkComparatorSpec}
+              darkTheme={darkTheme}
+              narrative={narrative}
+              isActive={appMode === 'compare'}
+              pairRequest={pairRequest}
+              seedRunRequest={seedRunRequest}
+              onRunMonteCarlo={sim.runMonteCarloSim}
+            />
           </div>
         )}
 
-        {appMode === 'montecarlo' && (
-          <Suspense fallback={<LazyViewFallback label="Carregando modo Monte Carlo..." />}>
-            <MonteCarloView
-              currentScenario={sim.scenario}
-              colorblind={colorblind}
-              narrative={narrative}
-              onRunMonteCarlo={sim.runMonteCarloSim}
-            />
-          </Suspense>
-        )}
-
-        <ScenarioConfigModal
-          open={configOpen}
-          onClose={() => setConfigOpen(false)}
-          scenario={sim.scenario}
-          onApplyScenario={(newScen) => {
-            setAppMode('simulation');
-            setNarrativeRunNonce((n) => n + 1);
-            void sim.applyCustomScenario(newScen);
+        <ConfirmDialog
+          open={pendingConfirm !== null}
+          title={pendingConfirm?.kind === 'reset' ? 'Reiniciar a simulação?' : 'Trocar de cenário?'}
+          message={
+            <p>
+              A simulação já tem {sim.maxYear} {sim.maxYear === 1 ? 'ano' : 'anos'}. Se continuar, esses anos
+              são descartados e o ano 0 volta a ser o início.
+            </p>
+          }
+          confirmLabel={pendingConfirm?.kind === 'reset' ? 'Reiniciar' : 'Trocar de cenário'}
+          danger
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            const action = pendingConfirm;
+            setPendingConfirm(null);
+            if (action?.kind === 'reset') resetNow();
+            else if (action?.kind === 'preset') applyPreset(action.presetId);
+            else if (action?.kind === 'share') applyShare(action.params);
           }}
-          onExportJson={() => void sim.exportCurrentJson()}
-          onExportCsv={() => void sim.exportCurrentCsv()}
         />
 
         <LiveDecreesModal
@@ -411,6 +484,9 @@ export const App: React.FC = () => {
           durationYears={sim.scenario.durationYears}
           appliedDecrees={sim.appliedDecrees}
           scheduledEvents={sim.scheduledEvents}
+          lastGdp={sim.metrics[sim.metrics.length - 1]?.gdp ?? 0}
+          treasury={sim.city?.treasury ?? 0}
+          events={sim.events}
           onApplyDecree={(id) => void sim.applyDecree(id)}
           onInjectEvent={(ev) => void sim.injectEvent(ev)}
         />
@@ -452,8 +528,8 @@ export const App: React.FC = () => {
               branchOverrides: overrides,
               appliedDecrees: sim.appliedDecrees.map((d) => ({ ...d })),
             });
-            setComparatorMounted(true);
-            setAppMode('comparator');
+            setPairRequest((n) => n + 1);
+            setRoute('comparar');
           }}
         />
 
@@ -474,6 +550,7 @@ export const App: React.FC = () => {
           metrics={sim.metrics}
           events={sim.events}
           civilizationEnded={sim.civilizationEnded}
+          endCause={sim.endCause}
           lineageReport={sim.lineageReport}
           decreesAppliedCount={sim.appliedDecrees.length}
           city={sim.city}
@@ -485,33 +562,5 @@ export const App: React.FC = () => {
     </div>
   );
 };
-
-const TabButton: React.FC<{
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}> = ({ active, onClick, icon, label }) => (
-  <button
-    type="button"
-    role="tab"
-    aria-selected={active}
-    onClick={onClick}
-    className={`flex items-center justify-center gap-1 border-b-2 py-2.5 transition ${
-      active
-        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-    }`}
-  >
-    {icon}
-    <span className="truncate">{label}</span>
-  </button>
-);
-
-const LazyViewFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div className="flex flex-1 items-center justify-center p-8 text-xs font-medium text-slate-600 dark:text-slate-300">
-    {label}
-  </div>
-);
 
 export default App;

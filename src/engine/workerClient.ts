@@ -1,3 +1,5 @@
+import type { ScoreWeights } from './scoring';
+import { summarizeSeedScores, type SeedScore, type SeedScoreSummary } from './seedScores';
 import { aggregateMonteCarloRuns } from './simulation';
 import type {
   ActiveChallengeState,
@@ -35,30 +37,32 @@ function createAbortError(): Error {
   return err;
 }
 
+interface SeedPoolOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: MonteCarloProgress) => void;
+  workerFactory?: () => Worker;
+}
+
 /**
- * Runs N independent Monte Carlo seeds across a bounded pool of disposable Web Workers
- * (`Math.min(4, hardwareConcurrency || 2)`), reporting per-seed progress and supporting
- * immediate cancellation via `AbortSignal` (`worker.terminate()` on all pooled workers).
+ * Runs one job per seed index across a bounded pool of disposable Web Workers
+ * (`Math.min(4, hardwareConcurrency || 2)`), reporting per-seed progress and supporting immediate
+ * cancellation via `AbortSignal` (`worker.terminate()` on all pooled workers).
  */
-export function runMonteCarloPool(
-  scenario: ScenarioConfig,
-  runs = 10,
-  years?: number,
-  options: MonteCarloPoolOptions = {}
-): Promise<MonteCarloResult> {
+function runSeedPool<T>(
+  jobCount: number,
+  makeRequest: (seedIndex: number, id: string) => WorkerRequest,
+  readResponse: (res: WorkerResponse) => { seedIndex: number; value: T } | Error,
+  options: SeedPoolOptions
+): Promise<T[]> {
   const { signal, onProgress, workerFactory } = options;
   if (signal?.aborted) {
     return Promise.reject(createAbortError());
   }
-
-  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
-  const targetYears = years ?? scenario.durationYears;
-  const seeds = Array.from({ length: safeRuns }, (_, i) => (scenario.seed + i * 7919) >>> 0);
   const hwConcurrency =
     typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
       ? navigator.hardwareConcurrency
       : 2;
-  const poolSize = Math.min(safeRuns, Math.min(4, Math.max(1, hwConcurrency || 2)));
+  const poolSize = Math.min(jobCount, Math.min(4, Math.max(1, hwConcurrency || 2)));
 
   const createWorker =
     workerFactory ??
@@ -67,10 +71,10 @@ export function runMonteCarloPool(
         type: 'module',
       }));
 
-  return new Promise<MonteCarloResult>((resolve, reject) => {
+  return new Promise<T[]>((resolve, reject) => {
     const startTime = performance.now();
     const workers: Worker[] = [];
-    const results: MonteCarloSeedRunResult[] = new Array(safeRuns);
+    const results: T[] = new Array(jobCount);
     let nextSeedIndex = 0;
     let completedRuns = 0;
     let settled = false;
@@ -105,21 +109,12 @@ export function runMonteCarloPool(
 
     const dispatchNext = (worker: Worker) => {
       if (settled || signal?.aborted) return;
-      if (nextSeedIndex >= safeRuns) return;
+      if (nextSeedIndex >= jobCount) return;
       const seedIndex = nextSeedIndex++;
-      const seed = seeds[seedIndex]!;
-      const req: WorkerRequest = {
-        id: `mc-${++reqCounter}`,
-        type: 'RUN_MONTE_CARLO_SEED',
-        scenario,
-        seed,
-        seedIndex,
-        years: targetYears,
-      };
-      worker.postMessage(req);
+      worker.postMessage(makeRequest(seedIndex, `seed-${++reqCounter}`));
     };
 
-    onProgress?.({ completedRuns: 0, totalRuns: safeRuns, elapsedMs: 0 });
+    onProgress?.({ completedRuns: 0, totalRuns: jobCount, elapsedMs: 0 });
 
     try {
       for (let i = 0; i < poolSize; i++) {
@@ -133,23 +128,24 @@ export function runMonteCarloPool(
             fail(new Error(res.error));
             return;
           }
-          if (res.type !== 'MONTE_CARLO_SEED_COMPLETED') {
-            fail(new Error('Resposta inesperada em RUN_MONTE_CARLO_SEED'));
+          const read = readResponse(res);
+          if (read instanceof Error) {
+            fail(read);
             return;
           }
 
-          results[res.result.seedIndex] = res.result;
+          results[read.seedIndex] = read.value;
           completedRuns += 1;
           onProgress?.({
             completedRuns,
-            totalRuns: safeRuns,
+            totalRuns: jobCount,
             elapsedMs: performance.now() - startTime,
           });
 
-          if (completedRuns >= safeRuns) {
+          if (completedRuns >= jobCount) {
             settled = true;
             cleanup();
-            resolve(aggregateMonteCarloRuns(scenario, targetYears, results));
+            resolve(results);
           } else {
             dispatchNext(worker);
           }
@@ -165,6 +161,73 @@ export function runMonteCarloPool(
       fail(err instanceof Error ? err : new Error(String(err)));
     }
   });
+}
+
+/**
+ * Runs N independent Monte Carlo seeds across a bounded pool of disposable Web Workers
+ * (`Math.min(4, hardwareConcurrency || 2)`), reporting per-seed progress and supporting
+ * immediate cancellation via `AbortSignal` (`worker.terminate()` on all pooled workers).
+ */
+export function runMonteCarloPool(
+  scenario: ScenarioConfig,
+  runs = 10,
+  years?: number,
+  options: MonteCarloPoolOptions = {}
+): Promise<MonteCarloResult> {
+  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
+  const targetYears = years ?? scenario.durationYears;
+  const seeds = Array.from({ length: safeRuns }, (_, i) => (scenario.seed + i * 7919) >>> 0);
+  return runSeedPool<MonteCarloSeedRunResult>(
+    safeRuns,
+    (seedIndex, id) => ({
+      id,
+      type: 'RUN_MONTE_CARLO_SEED',
+      scenario,
+      seed: seeds[seedIndex]!,
+      seedIndex,
+      years: targetYears,
+    }),
+    (res) =>
+      res.ok && res.type === 'MONTE_CARLO_SEED_COMPLETED'
+        ? { seedIndex: res.result.seedIndex, value: res.result }
+        : new Error('Resposta inesperada em RUN_MONTE_CARLO_SEED'),
+    options
+  ).then((results) => aggregateMonteCarloRuns(scenario, targetYears, results));
+}
+
+export interface ScoreAcrossSeedsPoolOptions extends SeedPoolOptions {
+  /** S-09: pillar weights (a profile from SCORE_WEIGHT_PROFILES or free mode). */
+  weights?: ScoreWeights;
+}
+
+/**
+ * S-07: scenario score across seeds (median, p10, p90) computed in a worker pool. Cancel it with
+ * `signal`: every worker is terminated and the promise rejects with an AbortError.
+ */
+export function runScoreAcrossSeedsPool(
+  scenario: ScenarioConfig,
+  seeds: readonly number[],
+  years: number,
+  options: ScoreAcrossSeedsPoolOptions = {}
+): Promise<SeedScoreSummary> {
+  if (seeds.length === 0) return Promise.resolve(summarizeSeedScores([]));
+  return runSeedPool<SeedScore>(
+    seeds.length,
+    (seedIndex, id) => ({
+      id,
+      type: 'RUN_SCORE_SEED',
+      scenario,
+      seed: seeds[seedIndex]!,
+      seedIndex,
+      years,
+      weights: options.weights,
+    }),
+    (res) =>
+      res.ok && res.type === 'SCORE_SEED_COMPLETED'
+        ? { seedIndex: res.seedIndex, value: res.result }
+        : new Error('Resposta inesperada em RUN_SCORE_SEED'),
+    options
+  ).then(summarizeSeedScores);
 }
 
 type PendingResolver = {

@@ -4,7 +4,7 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
 
 ## Estrutura
 
-- `App.tsx`: workspace principal estilo SimCity, atalhos globais de teclado (`Espaço`, `←`, `→`, `Shift+→`, `Esc`), ARIA `tablist`/`tabpanel`, layout responsivo e carregamento sob demanda (`React.lazy`) para `ScenarioComparatorView` e `MonteCarloView`.
+- `App.tsx`: workspace principal estilo SimCity, atalhos globais de teclado (`Espaço`, `←`, `→`, `Shift+→`, `Esc`), ARIA `tablist`/`tabpanel`, layout responsivo e carregamento sob demanda (`React.lazy`) para `CompareScreen` (ranking por sementes e comparador lado a lado).
 - `styles.css`: configuração Tailwind v4, `tabular-nums`, contorno de foco `:focus-visible` e suporte a `prefers-reduced-motion`.
 - `hooks/`:
   - `useSimulation.ts`: ciclo de vida do Web Worker, deltas (`STEP_DELTA`), controle de duração ao vivo (`SET_DURATION`), orquestração de pool Monte Carlo (`runMonteCarlo` com `AbortController` e progresso em tempo real) e cache LRU limitado (`LruCache(60)`) de snapshots de replay.
@@ -14,14 +14,14 @@ Interface web construída com **React 18**, **TypeScript**, **Tailwind CSS v4**,
   - `factExtractor.ts`: extração estrita de fatos do snapshot atual/anterior, eventos e métricas.
   - `templateNarrator.ts`: gerador determinístico local de diários (1ª pessoa, 2–3 frases), biografias póstumas (3–5 frases) e síntese do cenário (5–8 frases).
   - `geminiNarrator.ts`: cliente opcional `@google/genai` (dynamic import, `store: false`) com fallback automático para templates.
-  - `reportBuilder.ts`: agregador completo `Ano 0 → Ano N`, pilares do Score Composto e exportador Markdown (`.md`).
-  - `advancedReports.ts`: geração dos relatórios estendidos de **Comparador** e **Monte Carlo** (incluindo distribuição de regimes finais `finalRegimes`, distinção entre *Score Composto* e *Score Anual p50*, e `DP` formatado em moeda para PIB per capita).
+  - `reportBuilder.ts`: agregador completo `Ano 0 → Ano N`, pilares da Nota do cenário e exportador Markdown (`.md`).
+  - `advancedReports.ts`: geração dos relatórios estendidos de **Comparador** e **Monte Carlo** (incluindo distribuição de regimes finais `finalRegimes`, distinção entre *Nota do cenário* e *Nota do ano p50*, e `DP` formatado em moeda para PIB per capita).
 - `components/`:
   - Palco Visual (`views/`): `CivilizationStage.tsx` (alternância entre **Diorama Vivo** em `IsometricDioramaView.tsx`, **Núcleos & Fluxos** em `LivingHubsView.tsx`, **Rio do Tempo** em `CivilizationRiverView.tsx` e **Mapa 2D** em `CityMapCanvas.tsx`), apoiado por `viewDataHelpers.ts`.
   - Controles principais: `TopBar.tsx`, `CityMapCanvas.tsx` (offscreen static layer + rAF + Pointer Events/pinça), `TimeControlBar.tsx`, `AssumptionsModal.tsx`.
-  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `EventsHighlightsPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
+  - Pessoa, líderes e eventos: `PersonPanel.tsx`, `LeadersLineagesPanel.tsx`, `NarrativeSummaryModal.tsx`.
   - Estatísticas (`stats/`): `FullStatsPanel.tsx` (4 sub-abas, filtro de marcos, modo Expandir), `AgePyramidChart.tsx`, `CausalXRayCard.tsx`, `GroupComparisonPanel.tsx`, `PoliticalCompassCard.tsx`.
-  - Experimentação (`scenarios/`): `ScenarioConfigModal.tsx`, `LiveDecreesModal.tsx`, `ChallengesModal.tsx`, `ForkModal.tsx`, `ScenarioComparatorView.tsx`, `ComparatorReportModal.tsx`, `MonteCarloView.tsx` (barra de progresso por semente, tempo decorrido/estimado, cancelamento imediato e aviso de lotes grandes), `MonteCarloReportModal.tsx` e `GeminiKeyPanel.tsx`.
+  - Experimentação (`scenarios/`): `LiveDecreesModal.tsx`, `ChallengesModal.tsx`, `ForkModal.tsx`, `ScenarioComparatorView.tsx`, `ComparatorReportModal.tsx`, `MonteCarloResultPanel.tsx` (faixas p10–p90 de um cenário, aberto a partir do ranking em `screens/compare/`), `MonteCarloReportModal.tsx` e `GeminiKeyPanel.tsx`.
 - `utils/`: `colors.ts` (paleta padrão e Okabe-Ito daltônica), `format.ts`, `statsHelpers.ts`, `scenarioIO.ts` e `lruCache.ts`.
 
 ## Regras Arquiteturais

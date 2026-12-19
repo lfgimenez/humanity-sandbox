@@ -1,0 +1,71 @@
+# Achados fora do escopo durante o refinamento
+
+Registros factuais observados durante a execução do Pacote B (`M-12`, `M-11`, `M-14`, `M-13`, `M-17`) que afetam ou dependem de pacotes seguintes:
+
+## Pacote B — Economia que fecha
+
+1. **Testes-alvo `S-03` e `S-04` (`tests/refinementTargets.test.ts`, previstos originalmente para o Pacote F):**
+   - **`S-03` (catástrofe composta nunca melhora a nota):** Após **M-13** remover o orçamento público gratuito sem impostos e vincular saúde/educação ao orçamento real per capita, o cenário `custom_anarchy_arid` (`taxRate = 0` em clima árido) passou a se extinguir antes do Ano 500 com nota `1.50` em todas as 13 sementes testadas (`1..12, 42`), igualando `custom_catastrophe_ext` (`1.50 <= 1.50`). O teste-alvo passou em 13/13 sementes e foi convertido de `it.fails` para `it`, porém os bugs de desafios do item **M-20** (ex.: mitigação/morte por meteoro e postura única por pessoa) permanecem pendentes para o Pacote F.
+   - **`S-04` (comunismo utópico não vence a social-democracia por parâmetro declarado):** Após **M-13** remover a cota comunal gratuita de 18% com imposto zero e **M-14** ligar formação de capital à poupança efetiva, a `social_democracy` passou a superar `utopian_communism` na semente 42 (`8.28` vs `7.69`) e em 12 de 13 sementes (`1..12, 42`, vencendo em todas exceto a semente 2). Ainda assim, `computeInstitutionalEfficiency` em `src/engine/institutions.ts:482` mantém o valor fixo `0.96` para `utopian_communism`, a ser auditado no Pacote F.
+
+2. **Estabilidade política e transições sob economia realista (`Pacote D: M-01, M-21`):**
+   - Com a remoção do piso artificial de PIB no Ano 0 (**M-11**) e do acesso gratuito à saúde (**M-13**), regimes corruptos ou repressivos com menor eficiência real sofrem queda de legitimidade mais cedo na semente 42 (`military_dictatorship` sofre troca de regime em ~19–29 anos em `politicsAndEnvironments.test.ts` e ~21 anos em `longHorizonCalibration.test.ts`; `oligarchy_extractivist` e `right_populism` transitam para democracia antes do Ano 1000).
+   - O cenário `anarchy` (`check-acceptance.ts`) segue com `0` trocas de regime em 500 anos e `authorityEnd` elevado (**M-02 / Pacote D**), e `autocracy` ainda depende de calibração de transição política (**M-01 / Pacote D**).
+
+3. **Saúde, mortalidade e ambiente (`Pacote C: M-08..M-10, M-15, M-18`):**
+   - `lifeExpectancy` em `YearMetrics` ainda reage fortemente a choques instantâneos de pandemia/crise no ano isolado (**M-08**, Pacote C), exigindo janela de suavização em experimentos comparativos.
+   - A nota de premissas em `src/engine/assumptions.ts:94` ainda descreve o comportamento pré-M-11 ("na calibração atual ... são neutralizados na normalização do Ano 0 em PIB e colheita"), fora do escopo do Pacote B (revisão de UI/documentos no Pacote F).
+
+4. **Gini de renda de `utopian_communism` (`< 0,15`):**
+   - Em **M-17**, a remoção da igualação por decreto concentrou-se no ramo `econ.planning > 0.65` (`central_planning_socialism` passou a `~0.16–0.21` em 200 anos e `totalitarian_dictatorship` a `~0.18–0.20`). O sistema `utopian_common` manteve seu compartilhamento comunitário (`poolShare = 0.85` em `economy.ts`), mantendo Gini de renda `~0.06–0.07` (atendendo `< 0.18` em `tests/politicsAndEnvironments.test.ts`, mas ainda sinalizado pelo critério `giniEnd >= 0.15` de `battery:check` caso permaneça abaixo de `0.15` no Pacote F).
+
+## Pacote C — Demografia sem termostato (resoluções aprovadas e achados)
+
+5. **Sobrevivência benigna em 20 sementes (500 anos):**
+   - `baseline` e `social_democracy` atingem sobrevivência segura (`<= 1/20` extinções em 500 anos) após calibração conjunta de **M-06..M-10** sem termostato populacional.
+
+6. **IMR em `N = 100..600` (Decisão aprovada — Opção 1B Empirical-Bayes 10a):**
+   - Como nascimentos e óbitos infantis permanecem estritamente discretos (Bernoulli, sem sorteios extras de PRNG e com `lightMode: true` bit-idêntico), em uma coorte pequena (`~41` nascimentos por janela de 10 anos) uma janela puramente empírica ficaria zerada na maioria dos anos mesmo com taxa real de `5–6‰`.
+   - Solução aplicada em `computeYearMetrics` (`src/engine/metrics.ts`): `YearMetrics.infantMortalityRate` usa estimador de credibilidade Bayesiana empírica sobre os últimos 10 anos (`(sumInfantDeaths + k * avgExpectedQ0) / (sumBirths + k) * 1000`, com `k = 200`, e `expectedQ0` determinístico calculado a partir da mesma fórmula contínua `q0` sobre os recém-nascidos do ano). Assim `baseline` mantém `IMR > 0` em `>= 60%` dos anos enquanto a taxa empírica agregada de óbitos infantis permanece em `[3‰, 8‰]` nas democracias ricas e `> 80‰` em `anarchy`.
+
+7. **Salto de expectativa de vida na extinção (`scripts/run-battery.ts`):**
+   - `computeLifeExpectancy` continua retornando `0` quando `population === 0` (`src/engine/metrics.ts`). Em `scripts/run-battery.ts`, `e0MaxJump` agora ignora a transição final de extinção (`m[i].population === 0 || m[i - 1].population === 0`), preservando `scripts/check-acceptance.ts` intacto para que o critério de extinção não invalide artificialmente o critério de suavidade de `e0`.
+
+8. **Achado para pacotes futuros (`Pacote F / M-17` — `central_planning`):**
+   - Durante a recalibração de `M-05..M-10` com redução da mortalidade infantil e ajustes de fecundidade, o preset `central_planning` (`taxRate: 0.60, redistribution: 0.90`) passou a comprimir o `incomeGini` do ano 200 para `~0,134–0,144` (abaixo do piso `0,15` de `M-17`). Ajuste pontual em `src/engine/institutions.ts` (`redistribution: 0.72`, `naturalInequality: 0.28`, `wageCompression: 0.24`) restaura `Gini >= 0,15` mantendo-o como maior redistribuição estatal acima da social-democracia (`0,70`).
+
+## Pendências de interface da trilha do motor (Pacotes D, E e F)
+
+A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o que a interface precisa refletir.
+
+### Pacote D — Política
+- **`ScenarioConfig.regimeLocked`** (M-01): experimento controlado em que o regime inicial nunca cai. O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. Falta um interruptor na criação de cenário, com o texto "regime travado (experimento controlado)".
+- **Estado novo** (M-01, M-04, M-21): `SimulationState.regimeSinceYear`, `policyBaseline`, `populistYearsInPower` e `pendingTransitionCapitalLoss`. São internos; não precisam de tela, mas um painel de política pode mostrar "no poder desde o Ano X".
+- **Eventos de eleição** (M-04): o evento traz `metadata` com `leaderId`, `mandate`, `orientation`, `voteShare`, `candidates` e `incumbentLost`. A linha do tempo pode mostrar o percentual de votos e a derrota do incumbente.
+- **Eventos de troca de regime** (M-21): `metadata` traz `transitionType`, `violent`, `conflictYears`, `hazard` e `causes`. A linha do tempo pode separar transições violentas e mostrar os anos de conflito.
+
+### Pacote E — Módulos
+- **Traços de comportamento** (M-28): governo, economia e política religiosa ganharam campos opcionais (`stateless`, `horizontalAssemblies`, `solidarityProduction`, `eliteShelters`, `envPressureMultiplier`, `envRecoveryBonus`, `envNeglectPenalty`, `regimePolarization`, `crisisStrategy`, `marketExchange`, `cleanTechAdoption`, `circularEconomy`, `capitalContributionShare`, `jobRationing`, `communalPoolBase`, `communalPoolCohesion`, `guaranteedJobRatio`, `stateAtheism` e outros, ver `src/engine/types.ts`). O editor de cenário personalizado não os expõe.
+- **Índice de escassez** (M-16): o motor documenta `priceIndex` como índice de escassez, não inflação acumulada. A interface ainda escreve "Índice de Preços" (`FullStatsPanel`) e o relatório (`reportBuilder`) usa o mesmo rótulo. Trocar por "Índice de escassez".
+- **Decretos com custo e intervalo** (M-20): cada decreto custa 4% do PIB do tesouro (`DECREE_COST_SHARE_OF_GDP`), tem intervalo mínimo de 10 anos (`DECREE_MIN_INTERVAL_YEARS`) e `decreeAvailableFromYear(state, decreeId)` diz quando ele volta. Um decreto recusado gera evento com `metadata: { decreeId, refused: true, availableFromYear }`. O painel de decretos deve mostrar custo, ano de liberação e a recusa.
+- **Religião privada** (M-19): `Person.privateReligion` guarda a fé mantida em segredo sob ateísmo de Estado ou perseguição. O perfil da pessoa pode mostrá-la.
+- **Endogamia** (M-24): não foi feita no motor; nada a mostrar.
+
+### Pacote F — Nota
+- **Dois nomes** (S-08): `SCORE_NAMES_PT` exporta "Nota do ano" (retrato) e "Nota do cenário" (trajetória). Hoje aparecem "Score", "Score Geral", "Score Composto" e "Score Anual" em `TopBar`, `NarrativeSummaryModal`, `ComparatorReportModal`, `MonteCarloReportModal`, `MonteCarloView`, `ScenarioComparatorView`, `advancedReports`, `geminiNarrator` e `reportBuilder`. O teste `scoringAndAdvancedReports.test.ts` espera o título "## Score Geral por Pilar (0–10)" do relatório; ao renomear, troque o título esperado. A nota do Ano 0 não deve aparecer antes de simular.
+- **Nota do ano com referência** (S-05): `computeSnapshotScore(m, imr, { reference: metrics[0] })` pontua o crescimento desde o Ano 0. `TopBar` e `ScenarioComparatorView` chamam `computeSnapshotScore(m)` sem referência e caem na escala de nível. Passe o Ano 0 da execução.
+- **Penalidade normativa** (S-01): `ScoreOptions.normativeFreedomPenalty` liga o teto de 6,2 quando a liberdade percebida fica abaixo de 18%. Mostrar como interruptor "penalidade normativa por falta de liberdade", desligado por padrão.
+- **Perfis de peso** (S-09): `SCORE_WEIGHT_PROFILES` (Equilibrado, Bem-estar, Liberdade, Sustentabilidade) com `labelPt`, `descriptionPt` e `weights`; `ScoreOptions.weights` aceita o modo livre (normaliza para somar 1). A tela Comparar deve oferecer os perfis, o modo livre e mostrar como o ranking muda.
+- **Nota com incerteza** (S-07): `runScoreAcrossSeedsPool(scenario, seeds, years, { signal, onProgress, weights })` em `workerClient.ts` devolve `{ median, p10, p90, stdDev, n, extinctShare, scores }` e cancela por `AbortSignal`. `isTechnicalTie(a, b)` diz quando avisar "empate técnico". `MIN_SEEDS_FOR_RANKING = 20`. Com semente única, escrever `SINGLE_SEED_NOTE_PT` ("uma história possível") ao lado da nota.
+- **Métricas novas** (S-03, S-04): `YearMetrics.prematureDeaths`, `dependencyRatio`, `medianAdultIncome` e `subsistenceCostAdult`. O painel de estatísticas pode mostrar razão de dependência e mortes prematuras.
+
+### Outros achados da trilha do motor
+- **Premissa desatualizada:** `src/engine/assumptions.ts`, item `city-environments`, ainda descreve a calibração pré-M-11. O texto da nota (`overall-composite-score`) foi reescrito em S-08.
+- **`computeGini` com soma zero** devolve 0 e alimenta a dinâmica (legitimidade, felicidade, sucessão). A nota já trata o caso pela suficiência (D-18). Um pacote de motor pode decidir outro valor.
+- **Carregador da coorte:** a condição `bio.includes('saúde de primeira')` em `src/data/loader.ts` nunca casa, porque a biografia chega sem acentos. Corrigir muda a fragilidade de uma pessoa da coorte e recalibra todas as histórias; ficou de fora de M-33.
+- **Testes de calibração de semente única:** os testes de longo prazo com uma semente (42, 500 a 1.000 anos) quebram com qualquer mudança de dinâmica, porque o modelo é caótico. Isso impediu M-23, M-34 e M-35 (D-15). Proposta: trocar essas asserções pela mediana de 5 sementes.
+
+### Bateria final (Pacote F, 20 sementes, 500 anos): critérios que falham
+- **Gini abaixo de 0,15:** só `utopian_communism` tem Gini baixo de fato (mediana 0,061 nas 20 sementes, sem extinção), por causa do compartilhamento comunitário de 85%. Em `state_capitalism_tech` (17 de 20 extintas), `custom_minarchy_ind` (12 de 20) e `custom_socdem_aging` (19 de 20) a mediana cai abaixo de 0,15 porque `battery:check` conta o Gini 0 das execuções extintas; entre as vivas, a mediana é 0,41, 0,22 e 0,33. O critério deveria ignorar execuções extintas, como o de salto da expectativa de vida já faz. As três extinções frequentes são dinâmica (Pacote C), não nota.
+- **Eixo `nationalism`:** mediana do máximo absoluto 0,125. M-35 não foi aplicado (D-15); o patch está nas notas da sessão.
+- **Catástrofe composta:** maior em 8 de 20 sementes. Ver D-17: o par diverge por completo depois do Ano 45 e, em várias sementes, a versão sem catástrofe se extingue.

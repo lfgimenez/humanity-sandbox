@@ -1,7 +1,7 @@
 import { computeEffectiveEconomyTech, computeLivingCostIndex, SIMULATION_CONFIG } from './config';
 import { getCityEnvironment } from './environments';
 import type { EventAggregatedEffects } from './events';
-import { computeInstitutionalEfficiency } from './institutions';
+import { computeInstitutionalEfficiency, ECONOMY_PRESETS, GOVERNMENT_PRESETS } from './institutions';
 import type { SeededPRNG } from './prng';
 import type {
   CityState,
@@ -10,6 +10,7 @@ import type {
   GovernmentModule,
   Household,
   Person,
+  ReligiousPolicyModule,
   ProductiveSector,
   SimulationEvent,
 } from './types';
@@ -49,7 +50,7 @@ function computeTargetSectorJobs(
 ): { minAgri: number; targetAgri: number; targetInd: number; targetSvc: number } {
   const foodPerFarmerEst = Math.max(
     1,
-    city.foodPerFarmerBase * city.technology * city.soilFertility * econ.productiveEfficiency
+    city.foodPerFarmerBase * city.technology * computeSoilYieldFactor(city.soilFertility) * econ.productiveEfficiency
   );
   const foodAgriFloor = statelessMarket
     ? 0
@@ -58,7 +59,7 @@ function computeTargetSectorJobs(
   const institutionalModernization = clamp(gov.stateCapacity * 1.45, 0.08, 1);
   const modernShare = clamp((city.technology - 1) / 8, 0, 1) * institutionalModernization;
   const desiredAgriShare =
-    gov.id === 'anarchy' && !statelessMarket ? 0.65 : 0.42 - 0.22 * modernShare;
+    gov.stateless && !statelessMarket ? 0.65 : 0.42 - 0.22 * modernShare;
   const targetAgri = Math.max(
     minAgri,
     Math.round(maxFormalJobs * desiredAgriShare)
@@ -70,15 +71,142 @@ function computeTargetSectorJobs(
 }
 
 /**
+ * Computes soil fertility from environmental health and biome ceiling using the canonical annual formula (M-11).
+ */
+export function computeSoilFertilityFromEnvironment(
+  environmentHealth: number,
+  maxSoilFertility: number
+): number {
+  const biomeSoilScale = maxSoilFertility / 1.05;
+  return clamp(
+    Number(((0.58 + 0.47 * (environmentHealth / 100)) * biomeSoilScale).toFixed(3)),
+    0.05,
+    maxSoilFertility
+  );
+}
+
+/** M-19: share of a minority worker's labor income withheld under religious intolerance. */
+export function religiousWageDiscrimination(person: Person, relPolicy?: ReligiousPolicyModule): number {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return 0;
+  if (person.religion === relPolicy.officialReligion) return 0;
+  return (0.4 - relPolicy.tolerance) * 0.5;
+}
+
+function applyReligiousWageDiscrimination(
+  workerOutputs: Array<{ person: Person; output: number }>,
+  relPolicy?: ReligiousPolicyModule
+): void {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return;
+  let majorityIncome = 0;
+  for (const { person } of workerOutputs) {
+    if (religiousWageDiscrimination(person, relPolicy) === 0) majorityIncome += person.annualIncome;
+  }
+  if (majorityIncome <= 0) return;
+  let withheld = 0;
+  for (const { person } of workerOutputs) {
+    const cut = religiousWageDiscrimination(person, relPolicy);
+    if (cut > 0) {
+      withheld += person.annualIncome * cut;
+      person.annualIncome *= 1 - cut;
+    }
+  }
+  if (withheld <= 0) return;
+  for (const { person } of workerOutputs) {
+    if (religiousWageDiscrimination(person, relPolicy) === 0) {
+      person.annualIncome += withheld * (person.annualIncome / majorityIncome);
+    }
+  }
+}
+
+/** M-29: GDP per capita of reference for environmental pressure (the founding economy). */
+export const REFERENCE_GDP_PER_CAPITA = 11000;
+
+/** M-29: founding population of the city (100 in the standard cohort). */
+export function referencePopulation(city: CityState): number {
+  return city.initialPopulation ?? 100;
+}
+
+/**
+ * M-18: harvest factor of the soil. Proportional above the knee; below it the harvest falls with
+ * the square of the fertility, so exhausted land fails hard.
+ */
+export function computeSoilYieldFactor(soilFertility: number): number {
+  const knee = SIMULATION_CONFIG.environment.soilYieldKnee;
+  if (soilFertility >= knee) return soilFertility;
+  return knee * Math.pow(Math.max(0, soilFertility) / knee, 2);
+}
+
+/**
+ * M-18: the environment is a stock. Pressure pushes it toward the pressure equilibrium quickly;
+ * recovery is logistic (slow near 0 and 100) and impaired below the hysteresis threshold.
+ */
+export function stepEnvironmentStock(environmentHealth: number, targetEnv: number): number {
+  const cfg = SIMULATION_CONFIG.environment;
+  const gap = targetEnv - environmentHealth;
+  let rate: number;
+  if (gap <= 0) {
+    rate = cfg.pressureResponseRate;
+  } else {
+    const e = clamp(environmentHealth / 100, 0, 1);
+    const logistic = clamp(4 * e * (1 - e), 0.2, 1);
+    const hysteresis = environmentHealth < cfg.hysteresisThreshold ? cfg.hysteresisRegenFactor : 1;
+    rate = cfg.regenerationRate * logistic * hysteresis;
+  }
+  return clamp(Number((environmentHealth + gap * rate).toFixed(2)), 0, 100);
+}
+
+/** M-18: persistent soil damage from erosion under a degraded environment. */
+export function stepSoilDamage(soilDamage: number, environmentHealth: number): number {
+  const cfg = SIMULATION_CONFIG.environment;
+  let next = soilDamage;
+  if (environmentHealth < cfg.erosionThreshold) {
+    next += cfg.erosionRate * ((cfg.erosionThreshold - environmentHealth) / 20);
+  } else if (environmentHealth > cfg.soilRecoveryThreshold) {
+    next -= cfg.soilRecoveryRate;
+  }
+  return clamp(Number(next.toFixed(4)), 0, cfg.maxSoilDamage);
+}
+
+/**
+ * Initiates a 10-year smooth institutional productivity transition when regime or economic system changes (M-11).
+ */
+export function beginRegimeTransition(city: CityState, durationYears = 10): void {
+  city.regimeTransition = {
+    fromProdMult: city.lastAppliedProdMult ?? 1,
+    fromCapScale: city.lastAppliedCapScale ?? 0,
+    fromCapContributionShare: city.lastAppliedCapContributionShare ?? 1,
+    fromNaturalInequality: city.lastAppliedNaturalInequality ?? 0.5,
+    fromPrivateProperty: city.lastAppliedPrivateProperty ?? 0.7,
+    fromWageCompression: city.lastAppliedWageCompression ?? 0,
+    yearsElapsed: 0,
+    durationYears: Math.max(1, durationYears),
+  };
+}
+
+function computeWageCompressionProdMult(wageCompression = 0): number {
+  const wc = clamp(wageCompression, 0, 0.85);
+  return 1 - 0.18 * Math.pow(wc, 1.25);
+}
+
+/**
+ * Reference institutional productivity multiplier at Year 0 (liberal_democracy + mixed_economy) (M-11).
+ */
+function computeReferenceMacroProdMult(): number {
+  const refGov = GOVERNMENT_PRESETS.liberal_democracy;
+  const refEcon = ECONOMY_PRESETS.mixed_economy;
+  return Math.max(0.25, computeInstitutionalEfficiency(refGov, refEcon) * refEcon.productiveEfficiency);
+}
+
+/**
  * Step 2 helper (Year 0 auto-calibration):
- * Calibrates A_sector and per-worker roleTier so year-0 products preserve initial intra-sectoral
- * stratification and match initial incomes, and calibrates foodPerFarmerBase.
+ * Calibrates A_sector, roleTier, and foodPerFarmerBase ONCE against the reference baseline
+ * (liberal_democracy + mixed_economy + balanced), accounting for M-14 labor/capital split.
  */
 export function calibrateEconomyBaseline(
   persons: Person[],
   city: CityState,
-  gov?: GovernmentModule,
-  econ?: EconomicSystemModule
+  _gov?: GovernmentModule,
+  _econ?: EconomicSystemModule
 ): void {
   const sectors: ProductiveSector[] = ['agriculture', 'industry', 'services', 'informal'];
   const factorSum: Record<ProductiveSector, number> = {
@@ -97,15 +225,13 @@ export function calibrateEconomyBaseline(
   let totalFactorSum = 0;
   let totalEmployedIncome = 0;
   let totalWealth = 0;
-  let sumColl = 0;
-  let livingCount = 0;
+  let livingInitCount = 0;
   let foodDemand = 0;
 
   for (const p of persons) {
     if (!p.alive) continue;
-    livingCount += 1;
+    livingInitCount += 1;
     totalWealth += Math.max(0, p.wealth);
-    sumColl += p.values.collectivism;
     const age = -p.birthYear;
     foodDemand +=
       age < 18
@@ -134,47 +260,62 @@ export function calibrateEconomyBaseline(
     }
   }
 
-  // Calibrate roleTier per worker using the inverse Year-1 inequality curve and normalize A_sector
-  // against initial tech, institutional efficiency, productive efficiency, and capital return so Year 1 continues smoothly from Year 0.
-  const { roleTierMin, roleTierMax } = SIMULATION_CONFIG.economy;
-  const naturalInequality = econ?.naturalInequality ?? 0.5;
-  const tierExponent = 0.35 + 1.85 * naturalInequality;
-  const effectiveProdTech = computeEffectiveEconomyTech(city.technology, econ?.id);
-  const instEff = gov && econ ? computeInstitutionalEfficiency(gov, econ) : 1;
-  const envPreset = getCityEnvironment(city.environmentId);
-  const envProdDrag =
-    city.environmentHealth < 35 ? 1 - ((35 - city.environmentHealth) / 35) * 0.22 : 1;
-  let utopianSolidarityFactor = 1;
-  if (gov?.id === 'utopian_communism' || econ?.id === 'utopian_common') {
-    const meanColl = livingCount > 0 ? sumColl / livingCount : 0;
-    utopianSolidarityFactor = clamp(0.8 + 0.4 * ((meanColl + 1) / 2), 0.78, 1.22);
-  }
-  const macroProdMult =
-    effectiveProdTech *
-    instEff *
-    (econ?.productiveEfficiency ?? 1) *
-    envProdDrag *
-    utopianSolidarityFactor;
+  // Reference regime + balanced environment calibration (performed once, invariant across scenarios)
+  const refEcon = ECONOMY_PRESETS.mixed_economy;
+  const refEnv = getCityEnvironment('balanced');
+  const { roleTierMin, roleTierMax, capitalShareAlpha } = SIMULATION_CONFIG.economy;
+  const refNaturalInequality = refEcon.naturalInequality;
+  const refTierExponent = 0.35 + 1.85 * refNaturalInequality;
+  const refProdTech = computeEffectiveEconomyTech(refEnv.initialTechnology, refEcon.id);
+  const refEnvProdDrag =
+    refEnv.initialEnvironmentHealth < 35
+      ? 1 - ((35 - refEnv.initialEnvironmentHealth) / 35) * 0.22
+      : 1;
+  const refMacroProdMult =
+    computeReferenceMacroProdMult() *
+    refProdTech *
+    refEnvProdDrag *
+    computeWageCompressionProdMult(refEcon.wageCompression);
 
-  let year1CapMult = 1;
-  if (econ && econ.privateProperty > 0.15 && totalWealth > 0 && totalEmployedIncome > 0) {
-    const rawRate =
-      SIMULATION_CONFIG.economy.capitalReturnRate * econ.privateProperty * naturalInequality;
-    const rawTotalCapIncome = totalWealth * rawRate;
-    const capCeiling =
-      Math.max(1000, totalEmployedIncome) *
-      (0.38 + 0.22 * econ.privateProperty) *
-      (econ.id === 'crony_extractivism' ? 0.8 : 1.0);
-    const effectiveTotalCapIncome =
-      rawTotalCapIncome > 0 ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling) : 0;
-    const netGdpContributionShare = econ.id === 'crony_extractivism' ? -0.59 : 1.0;
-    year1CapMult = Math.max(
-      0.45,
-      1 + (effectiveTotalCapIncome * netGdpContributionShare) / totalEmployedIncome
-    );
-  }
+  // M-29: the founding population is stored once instead of assuming 100 people everywhere.
+  if (city.initialPopulation === undefined) city.initialPopulation = Math.max(1, livingInitCount);
+  const refCapital = Math.max(
+    1000,
+    (city.referenceCapitalPerCapita || city.initialCapital / referencePopulation(city)) *
+      Math.max(1, livingInitCount)
+  );
+  const refPubCapital = Math.max(0, refCapital - totalWealth);
+  const refPrivCapitalShare = refCapital > 0 ? totalWealth / refCapital : 0.8;
+  const refPrivCapFrac =
+    totalWealth > 0 ? clamp(refEcon.privateProperty * refPrivCapitalShare, 0, 1) : 0;
+  const refTotalCapIncome = totalEmployedIncome * capitalShareAlpha;
+  const refPrivCapPool = refTotalCapIncome * refPrivCapFrac;
+  const refPubCapPool = refTotalCapIncome - refPrivCapPool;
+  const laborShare = 1 - capitalShareAlpha;
 
-  const totalY1Scale = Math.max(0.25, macroProdMult * year1CapMult);
+  // Estimate residual labor income net of expected Year-0 capital returns so bottom workers keep their baseline wage
+  const residualLaborById = new Map<number, number>();
+  let residualLaborTotal = 0;
+  for (const p of persons) {
+    if (!p.alive || !p.employed || p.sector === 'none') continue;
+    const estCapReturn =
+      (totalWealth > 0 && p.wealth > 0 ? (p.wealth / totalWealth) * refPrivCapPool : 0) +
+      (totalEmployedIncome > 0 ? (p.annualIncome / totalEmployedIncome) * refPubCapPool : 0);
+    const residual = Math.max(p.annualIncome * 0.08, p.annualIncome - estCapReturn);
+    residualLaborById.set(p.id, residual);
+    residualLaborTotal += residual;
+  }
+  const laborScaleNorm =
+    residualLaborTotal > 0 ? (totalEmployedIncome * laborShare) / residualLaborTotal : 1;
+  void refPubCapital;
+
+  const targetTotalOutputBySector: Record<ProductiveSector, number> = {
+    agriculture: 0,
+    industry: 0,
+    services: 0,
+    informal: 0,
+  };
+
   const weightedFactorSum: Record<ProductiveSector, number> = {
     agriculture: 0,
     industry: 0,
@@ -196,16 +337,19 @@ export function calibrateEconomyBaseline(
     if (!p.alive) continue;
     if (p.employed && p.sector !== 'none') {
       const f = workerProductivityFactor(p);
-      const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * naturalInequality, 0.45, 2.2);
+      const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * refNaturalInequality, 0.45, 2.2);
+      const impliedTotalOutput =
+        ((residualLaborById.get(p.id) ?? p.annualIncome * laborShare) * laborScaleNorm) / laborShare;
+      targetTotalOutputBySector[p.sector] += impliedTotalOutput;
       const baseExpected = Math.max(1, city.sectorProductivityA[p.sector] * f * skillPremium);
-      const rawRatio = Math.max(0.05, p.annualIncome / baseExpected);
+      const rawRatio = Math.max(0.05, impliedTotalOutput / baseExpected);
       p.roleTier = clamp(
-        econ ? Math.pow(rawRatio, 1 / Math.max(0.25, tierExponent)) : rawRatio,
+        Math.pow(rawRatio, 1 / Math.max(0.25, refTierExponent)),
         roleTierMin,
         roleTierMax
       );
       const linearTier = Math.max(roleTierMin, p.roleTier);
-      const rawEffTier = econ ? Math.pow(linearTier, tierExponent) : p.roleTier;
+      const rawEffTier = Math.pow(linearTier, refTierExponent);
       sumInitRawEffTier += rawEffTier;
       sumInitLinearTier += linearTier;
       initWorkers.push({ person: p, f, skillPremium, rawEffTier, linearTier });
@@ -214,41 +358,52 @@ export function calibrateEconomyBaseline(
     }
   }
 
-  // Normalize effectiveTier mean to linear roleTier mean so Year 1 matches production Jensen-free scaling
   const initJensenNorm = sumInitRawEffTier > 0 ? sumInitLinearTier / sumInitRawEffTier : 1;
+  let refLaborTotal = 0;
   for (const w of initWorkers) {
-    const normalizedTier = econ ? w.rawEffTier * initJensenNorm : w.linearTier;
+    const normalizedTier = w.rawEffTier * initJensenNorm;
+    refLaborTotal += w.f * normalizedTier * w.skillPremium;
+  }
+  const refKOverLFactor =
+    refLaborTotal > 0 ? Math.pow(refCapital / refLaborTotal, capitalShareAlpha) : 1;
+  const totalRefScale = Math.max(0.25, refMacroProdMult * refKOverLFactor);
+
+  for (const w of initWorkers) {
+    const normalizedTier = w.rawEffTier * initJensenNorm;
     weightedFactorSum[w.person.sector as ProductiveSector] +=
-      w.f * normalizedTier * w.skillPremium * totalY1Scale;
+      w.f * normalizedTier * w.skillPremium * totalRefScale;
   }
 
-  // Re-normalize A_sector so Year-1 expected production matches initial sector income continuously
   let formalWeightedSumTotal = 0;
   let formalIncomeSumTotal = 0;
   for (const s of sectors) {
     if (s !== 'informal' && weightedFactorSum[s] > 0) {
-      city.sectorProductivityA[s] = incomeSum[s] / weightedFactorSum[s];
+      city.sectorProductivityA[s] = targetTotalOutputBySector[s] / weightedFactorSum[s];
       formalWeightedSumTotal += weightedFactorSum[s];
-      formalIncomeSumTotal += incomeSum[s];
+      formalIncomeSumTotal += targetTotalOutputBySector[s];
     }
   }
   const normalizedFormalMeanA =
-    formalWeightedSumTotal > 0 ? formalIncomeSumTotal / formalWeightedSumTotal : globalMeanA / totalY1Scale;
+    formalWeightedSumTotal > 0 ? formalIncomeSumTotal / formalWeightedSumTotal : globalMeanA / totalRefScale;
   city.sectorProductivityA.informal =
     normalizedFormalMeanA * SIMULATION_CONFIG.economy.informalProductivityRatio;
 
   const agriFactor = Math.max(1, factorSum.agriculture);
   const initFarmEffort = agriFactor <= 35 ? agriFactor : 35 * Math.pow(agriFactor / 35, 0.72);
-  const initFoodProdMult = Math.max(
-    0.35,
-    city.soilFertility *
-      Math.pow(effectiveProdTech, 0.45) *
-      (econ?.productiveEfficiency ?? 1) *
-      envPreset.foodMultiplier
+  const refSoil = computeSoilFertilityFromEnvironment(
+    refEnv.initialEnvironmentHealth,
+    refEnv.maxSoilFertility
   );
-  city.foodPerFarmerBase = (foodDemand * 1.12) / (Math.max(1, initFarmEffort) * initFoodProdMult);
+  const refFoodProdMult = Math.max(
+    0.35,
+    refSoil *
+      Math.pow(refProdTech, 0.45) *
+      refEcon.productiveEfficiency *
+      refEnv.foodMultiplier
+  );
+  city.foodPerFarmerBase = (foodDemand * 1.6) / (Math.max(1, initFarmEffort) * refFoodProdMult);
   city.foodDemand = foodDemand;
-  city.food = Math.max(1, initFarmEffort) * city.foodPerFarmerBase * initFoodProdMult;
+  city.food = Math.max(1, initFarmEffort) * city.foodPerFarmerBase * refFoodProdMult;
 }
 
 /**
@@ -261,19 +416,16 @@ function isStatelessMarketBreakdown(
   city: CityState
 ): boolean {
   const statelessOrCollapsed =
-    gov.id === 'anarchy' || (gov.stateCapacity < 0.2 && city.security < 0.55);
-  const marketOrExtractive =
-    econ.id === 'free_market' ||
-    econ.id === 'mixed_economy' ||
-    econ.id === 'state_capitalism' ||
-    econ.id === 'crony_extractivism' ||
-    econ.id === 'green_economy';
+    Boolean(gov.stateless) || (gov.stateCapacity < 0.2 && city.security < 0.55);
+  const marketOrExtractive = Boolean(econ.marketExchange);
   return statelessOrCollapsed && marketOrExtractive;
 }
 
 export interface ProductionOutput {
   gdp: number;
   employedOutputByPersonId: Map<number, number>;
+  laborIncomeGross: number;
+  capitalIncomeGross: number;
 }
 
 /**
@@ -284,24 +436,20 @@ export function runProductionStep(
   city: CityState,
   gov: GovernmentModule,
   econ: EconomicSystemModule,
-  eventEffects: EventAggregatedEffects
+  eventEffects: EventAggregatedEffects,
+  options?: { skipEnvironmentUpdate?: boolean; isYear0Init?: boolean; religiousPolicy?: ReligiousPolicyModule }
 ): ProductionOutput {
   const envPreset = getCityEnvironment(city.environmentId);
   const instEff = computeInstitutionalEfficiency(gov, econ);
   const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
   const ruleOfLawProdMult = statelessMarket ? clamp(0.46 + 0.22 * city.security, 0.48, 0.65) : 1;
-  const livingTotal = persons.reduce((s, p) => (p.alive ? s + 1 : s), 0);
-  const capitalPerCapita = city.capital / Math.max(1, livingTotal);
-  const initialCapitalPerCapita = Math.max(1, city.initialCapital / 100);
-  const capitalRatio = Math.max(0.25, capitalPerCapita / initialCapitalPerCapita);
-  const capitalFactor = Math.pow(capitalRatio, 0.22);
   const envProdDrag =
     city.environmentHealth < 35
       ? 1 - ((35 - city.environmentHealth) / 35) * 0.22
       : 1;
 
   let utopianSolidarityFactor = 1;
-  if (gov.id === 'utopian_communism' || econ.id === 'utopian_common') {
+  if (gov.solidarityProduction || econ.solidarityProduction) {
     let sumColl = 0;
     let countColl = 0;
     for (const p of persons) {
@@ -314,16 +462,129 @@ export function runProductionStep(
     utopianSolidarityFactor = clamp(0.8 + 0.4 * ((meanColl + 1) / 2), 0.78, 1.22);
   }
 
+  const targetWageCompression = clamp(econ.wageCompression ?? 0, 0, 0.85);
+  const targetRegimeProdMult = Math.max(
+    0.1,
+    instEff * ruleOfLawProdMult * econ.productiveEfficiency * utopianSolidarityFactor
+  );
+  const targetCapScale =
+    econ.privateProperty > 0.15
+      ? econ.privateProperty * econ.naturalInequality * (statelessMarket ? 0.55 : 1)
+      : 0;
+  const targetCapContributionShare = econ.capitalContributionShare ?? 1;
+
+  const targetNaturalInequality = econ.naturalInequality;
+  const targetPrivateProperty = econ.privateProperty;
+
+  let effectiveRegimeProdMult = targetRegimeProdMult;
+  let effectiveCapScale = targetCapScale;
+  let effectiveCapContributionShare = targetCapContributionShare;
+  let effectiveNaturalInequality = targetNaturalInequality;
+  let effectivePrivateProperty = targetPrivateProperty;
+  let effectiveWageCompression = targetWageCompression;
+
+  if (options?.isYear0Init) {
+    const refProd = computeReferenceMacroProdMult();
+    const refNatIneq = ECONOMY_PRESETS.mixed_economy.naturalInequality;
+    const refPrivProp = ECONOMY_PRESETS.mixed_economy.privateProperty;
+    const refWageComp = ECONOMY_PRESETS.mixed_economy.wageCompression ?? 0;
+    effectiveRegimeProdMult =
+      refProd * Math.pow(Math.max(0.05, targetRegimeProdMult) / Math.max(0.05, refProd), 0.4);
+    effectiveNaturalInequality = refNatIneq + (targetNaturalInequality - refNatIneq) * 0.4;
+    effectivePrivateProperty = refPrivProp + (targetPrivateProperty - refPrivProp) * 0.4;
+    effectiveWageCompression = refWageComp + (targetWageCompression - refWageComp) * 0.4;
+  } else {
+    const prevProd = city.lastAppliedProdMult ?? targetRegimeProdMult;
+    const prevCapScale = city.lastAppliedCapScale ?? targetCapScale;
+    const prevCapShare = city.lastAppliedCapContributionShare ?? targetCapContributionShare;
+    const prevNatIneq = city.lastAppliedNaturalInequality ?? targetNaturalInequality;
+    const prevPrivProp = city.lastAppliedPrivateProperty ?? targetPrivateProperty;
+    const prevWageComp = city.lastAppliedWageCompression ?? targetWageCompression;
+
+    if (city.regimeTransition) {
+      city.regimeTransition.yearsElapsed += 1;
+      const alpha = clamp(
+        city.regimeTransition.yearsElapsed / city.regimeTransition.durationYears,
+        0,
+        1
+      );
+      const rawProd =
+        city.regimeTransition.fromProdMult *
+        Math.pow(
+          targetRegimeProdMult / Math.max(0.05, city.regimeTransition.fromProdMult),
+          alpha
+        );
+      effectiveRegimeProdMult = clamp(rawProd, prevProd * 0.976, prevProd * 1.024);
+      const linearCapScale =
+        city.regimeTransition.fromCapScale +
+        (targetCapScale - city.regimeTransition.fromCapScale) * alpha;
+      effectiveCapScale = clamp(linearCapScale, prevCapScale - 0.025, prevCapScale + 0.025);
+      effectiveCapContributionShare =
+        city.regimeTransition.fromCapContributionShare +
+        (targetCapContributionShare - city.regimeTransition.fromCapContributionShare) * alpha;
+      effectiveNaturalInequality =
+        city.regimeTransition.fromNaturalInequality +
+        (targetNaturalInequality - city.regimeTransition.fromNaturalInequality) * alpha;
+      effectivePrivateProperty =
+        city.regimeTransition.fromPrivateProperty +
+        (targetPrivateProperty - city.regimeTransition.fromPrivateProperty) * alpha;
+      const fromWC = city.regimeTransition.fromWageCompression ?? prevWageComp;
+      effectiveWageCompression = fromWC + (targetWageCompression - fromWC) * alpha;
+      if (alpha >= 1 && Math.abs(effectiveRegimeProdMult - targetRegimeProdMult) < 1e-4) {
+        city.regimeTransition = undefined;
+      }
+    } else {
+      effectiveRegimeProdMult = clamp(targetRegimeProdMult, prevProd * 0.976, prevProd * 1.024);
+      effectiveCapScale = clamp(targetCapScale, prevCapScale - 0.04, prevCapScale + 0.04);
+      effectiveCapContributionShare = clamp(
+        targetCapContributionShare,
+        prevCapShare - 0.1,
+        prevCapShare + 0.1
+      );
+      effectiveNaturalInequality = clamp(
+        targetNaturalInequality,
+        prevNatIneq - 0.08,
+        prevNatIneq + 0.08
+      );
+      effectivePrivateProperty = clamp(
+        targetPrivateProperty,
+        prevPrivProp - 0.08,
+        prevPrivProp + 0.08
+      );
+      effectiveWageCompression = clamp(
+        targetWageCompression,
+        prevWageComp - 0.08,
+        prevWageComp + 0.08
+      );
+    }
+  }
+
+  city.lastAppliedProdMult = effectiveRegimeProdMult;
+  city.lastAppliedCapScale = effectiveCapScale;
+  city.lastAppliedCapContributionShare = effectiveCapContributionShare;
+  city.lastAppliedNaturalInequality = effectiveNaturalInequality;
+  city.lastAppliedPrivateProperty = effectivePrivateProperty;
+  city.lastAppliedWageCompression = effectiveWageCompression;
+  const wageCompressionProdMult = computeWageCompressionProdMult(effectiveWageCompression);
+  const wageCompression = effectiveWageCompression;
+
   const employedOutputByPersonId = new Map<number, number>();
   const effectiveProdTech = computeEffectiveEconomyTech(city.technology, econ.id);
   let gdp = 0;
+  let laborIncomeGross = 0;
+  let capitalIncomeGross = 0;
   let agriEffectiveEffort = 0;
   let industryWorkerCount = 0;
   let livingCount = 0;
 
-  const { roleTierMin } = SIMULATION_CONFIG.economy;
-  const tierExponent = 0.35 + 1.85 * econ.naturalInequality;
-  const activeWorkers: Array<{ person: Person; prodFactor: number; rawEffectiveTier: number }> = [];
+  const { roleTierMin, capitalShareAlpha } = SIMULATION_CONFIG.economy;
+  const tierExponent = 0.35 + 1.85 * effectiveNaturalInequality;
+  const activeWorkers: Array<{
+    person: Person;
+    prodFactor: number;
+    rawEffectiveTier: number;
+    skillPremium: number;
+  }> = [];
   let sumRawEffectiveTier = 0;
   let sumLinearTier = 0;
 
@@ -339,42 +600,48 @@ export function runProductionStep(
     const prodFactor = workerProductivityFactor(p);
     const linearTier = Math.max(roleTierMin, p.roleTier);
     const rawEffectiveTier = Math.pow(linearTier, tierExponent);
+    const skillPremium = clamp(1 + (p.education - 2.3) * 0.18 * effectiveNaturalInequality, 0.45, 2.2);
     sumRawEffectiveTier += rawEffectiveTier;
     sumLinearTier += linearTier;
-    activeWorkers.push({ person: p, prodFactor, rawEffectiveTier });
+    activeWorkers.push({ person: p, prodFactor, rawEffectiveTier, skillPremium });
   }
 
   // Neutralize Jensen's inequality (E[tier^p] > E[tier]^p) so naturalInequality scales dispersion only, not aggregate GDP
   const tierMeanNorm = sumRawEffectiveTier > 0 ? sumLinearTier / sumRawEffectiveTier : 1;
+  let totalEffectiveLabor = 0;
+  const workerEffLabor = new Map<number, number>();
+  for (const w of activeWorkers) {
+    const effectiveTier = w.rawEffectiveTier * tierMeanNorm;
+    const effLabor = w.prodFactor * effectiveTier * w.skillPremium;
+    workerEffLabor.set(w.person.id, effLabor);
+    totalEffectiveLabor += effLabor;
+  }
 
-  for (const { person: p, prodFactor, rawEffectiveTier } of activeWorkers) {
+  // Single capital stock Cobb-Douglas intensity: (K / L_eff)^alpha (Y = A * T * K^alpha * L_eff^(1-alpha))
+  const totalCapitalStock = Math.max(1000, city.capital);
+  const klFactor =
+    totalEffectiveLabor > 0 ? Math.pow(totalCapitalStock / totalEffectiveLabor, capitalShareAlpha) : 1;
+  const tfpMult =
+    effectiveProdTech *
+    effectiveRegimeProdMult *
+    wageCompressionProdMult *
+    envProdDrag *
+    eventEffects.productionMultiplier;
+
+  const workerOutputs: Array<{ person: Person; output: number }> = [];
+  for (const { person: p, prodFactor } of activeWorkers) {
     const baseA = city.sectorProductivityA[p.sector as ProductiveSector];
-    const effectiveTier = rawEffectiveTier * tierMeanNorm;
-    const skillPremium = 1 + (p.education - 2.3) * 0.18 * econ.naturalInequality;
+    const effLabor = workerEffLabor.get(p.id) ?? 0;
 
     const foodPriceBonus =
       p.sector === 'agriculture' && city.priceIndex > 1.05
         ? 1 + Math.min(0.6, (city.priceIndex - 1) * 0.45)
         : 1;
 
-    let output =
-      baseA *
-      prodFactor *
-      effectiveTier *
-      effectiveProdTech *
-      instEff *
-      ruleOfLawProdMult *
-      econ.productiveEfficiency *
-      capitalFactor *
-      envProdDrag *
-      eventEffects.productionMultiplier *
-      foodPriceBonus *
-      utopianSolidarityFactor;
-
-    output = Math.max(250, output * clamp(skillPremium, 0.45, 2.2));
+    const output = Math.max(0, baseA * effLabor * klFactor * tfpMult * foodPriceBonus);
 
     employedOutputByPersonId.set(p.id, output);
-    p.annualIncome = output;
+    workerOutputs.push({ person: p, output });
     gdp += output;
 
     if (p.sector === 'agriculture') {
@@ -384,135 +651,221 @@ export function runProductionStep(
     }
   }
 
-  // Private capital return in private-property economies (bounded by labor GDP & extraction transfer)
-  if (econ.privateProperty > 0.15) {
-    const totalWealth = persons.reduce((s, p) => (p.alive ? s + Math.max(0, p.wealth) : s), 0);
-    if (totalWealth > 0) {
-      const laborGdp = gdp;
-      const rawRate =
-        SIMULATION_CONFIG.economy.capitalReturnRate *
-        econ.privateProperty *
-        econ.naturalInequality *
-        (statelessMarket ? 0.55 : 1) *
-        eventEffects.productionMultiplier;
-      const rawTotalCapIncome = totalWealth * rawRate;
-      const capCeiling =
-        Math.max(1000, laborGdp) *
-        (0.38 + 0.22 * econ.privateProperty) *
-        (econ.id === 'crony_extractivism' ? 0.8 : 1.0);
-      const effectiveTotalCapIncome =
-        rawTotalCapIncome > 0
-          ? (rawTotalCapIncome * capCeiling) / (rawTotalCapIncome + capCeiling)
-          : 0;
-      const effectiveRate = effectiveTotalCapIncome / totalWealth;
-      const netGdpContributionShare = econ.id === 'crony_extractivism' ? 0.0 : 1.0;
+  const rentShare = 1 - effectiveCapContributionShare;
+  const cronyRentRate = rentShare > 0 ? clamp(0.08 * rentShare, 0, 0.08) : 0;
+  const effectiveCapitalShare = capitalShareAlpha + cronyRentRate;
+  const effectiveLaborShare = 1 - effectiveCapitalShare;
 
-      if (econ.id === 'crony_extractivism' && laborGdp > 0) {
-        const extractionShare = clamp((effectiveTotalCapIncome * 0.65) / laborGdp, 0, 0.18);
-        for (const p of persons) {
-          if (!p.alive || p.annualIncome <= 0) continue;
-          p.annualIncome *= 1 - extractionShare;
-        }
-        gdp = laborGdp * (1 - extractionShare);
+  laborIncomeGross = gdp * effectiveLaborShare;
+  capitalIncomeGross = gdp * effectiveCapitalShare;
+
+  for (const { person: p, output } of workerOutputs) {
+    p.annualIncome = output * effectiveLaborShare;
+  }
+  // M-19: under an intolerant confessional (or atheist) state, religious minorities earn less;
+  // the withheld income goes to the majority workers, so labor income is unchanged in total.
+  applyReligiousWageDiscrimination(workerOutputs, options?.religiousPolicy);
+
+  // Apply explicit administrative wage compression parameter multiplicatively across active workers (M-17),
+  // preserving total labor compensation without paying a flat UBI floor to near-zero productivity.
+  if (wageCompression > 0 && workerOutputs.length > 0 && laborIncomeGross > 0) {
+    const compressionExp = clamp(1 - 0.52 * wageCompression, 0.35, 1);
+    const compressedWeights = workerOutputs.map(({ output }) =>
+      output > 0 ? Math.pow(output, compressionExp) : 0
+    );
+    const weightSumComp = compressedWeights.reduce((s, w) => s + w, 0);
+    if (weightSumComp > 0) {
+      for (let i = 0; i < workerOutputs.length; i++) {
+        workerOutputs[i]!.person.annualIncome =
+          (laborIncomeGross * compressedWeights[i]!) / weightSumComp;
       }
+    }
+  }
 
+  // Capital income 0.30*Y (+ any crony extraction within 40% ceiling) distributed over single capital ownership
+  if (capitalIncomeGross > 0) {
+    const totalWealth = persons.reduce((s, p) => (p.alive ? s + Math.max(0, p.wealth) : s), 0);
+    const privCapitalStockShare =
+      totalWealth > 0 ? totalWealth / Math.max(1, totalWealth + city.publicCapital) : 0;
+    const privCapFrac =
+      totalWealth > 0
+        ? effectivePrivateProperty <= 0.05
+          ? 0
+          : clamp(effectivePrivateProperty * privCapitalStockShare, 0, 1)
+        : 0;
+    const privCapPool = capitalIncomeGross * privCapFrac;
+    const pubCapPool = capitalIncomeGross - privCapPool;
+
+    if (privCapPool > 0 && totalWealth > 0) {
+      const wealthRate = privCapPool / totalWealth;
       for (const p of persons) {
         if (!p.alive || p.wealth <= 0) continue;
-        const capIncome = p.wealth * effectiveRate;
-        p.annualIncome += capIncome;
-        gdp += capIncome * netGdpContributionShare;
+        p.annualIncome += p.wealth * wealthRate;
+      }
+    }
+
+    if (pubCapPool > 0) {
+      const isCommonEgalitarian = effectivePrivateProperty < 0.25 && econ.planning < 0.5;
+      const citizenDividendFrac = isCommonEgalitarian ? 1 - clamp(econ.planning, 0, 1) : 0;
+      const citizenDividendPool = pubCapPool * citizenDividendFrac;
+      const workerBonusPool = pubCapPool - citizenDividendPool;
+
+      if (workerBonusPool > 0 && gdp > 0) {
+        for (const { person: p, output } of workerOutputs) {
+          p.annualIncome += workerBonusPool * (output / gdp);
+        }
+      } else if (workerBonusPool > 0) {
+        const recipients = persons.filter((p) => p.alive);
+        const perPerson = recipients.length > 0 ? workerBonusPool / recipients.length : 0;
+        for (const p of recipients) p.annualIncome += perPerson;
+      }
+
+      if (citizenDividendPool > 0) {
+        const adults = persons.filter((p) => p.alive && p.birthYear < 0);
+        const poolTargets = adults.length > 0 ? adults : persons.filter((p) => p.alive);
+        if (poolTargets.length > 0) {
+          const dividend = citizenDividendPool / poolTargets.length;
+          for (const p of poolTargets) p.annualIncome += dividend;
+        }
       }
     }
   }
 
   // Environmental health & soil fertility continuous equilibrium feedback
-  const envCfg = SIMULATION_CONFIG.environment;
-  const industryShare = livingCount > 0 ? industryWorkerCount / livingCount : 0;
-  const rawEcoPolicyMult =
-    (econ.id === 'green_economy' ? 0.55 : econ.id === 'crony_extractivism' ? 1.3 : 1) *
-    (gov.id === 'eco_democracy' ? 0.8 : 1) *
-    envPreset.envDegradationMultiplier;
-  const minEcoPolicyMult = envPreset.id === 'arid_climate' ? 0.72 : 0.44;
-  const ecoPolicyMult = Math.min(1.65, Math.max(minEcoPolicyMult, rawEcoPolicyMult));
-  const gdpRatio = gdp / (100 * 11000);
-  const techDecoupling = 1 / (1 + Math.max(0, city.technology - 2.5) * 0.08);
-  const techAbove = Math.max(0, city.technology - envCfg.cleanTechThreshold);
-  const cleanTechShare = techAbove > 0 ? techAbove / (techAbove + 2.5) : 0;
-  const infraMitigation = gov.infraSpending * gov.stateCapacity;
+  if (!options?.skipEnvironmentUpdate) {
+    const envCfg = SIMULATION_CONFIG.environment;
+    const industryShare = livingCount > 0 ? industryWorkerCount / livingCount : 0;
+    const rawEcoPolicyMult =
+      (econ.envPressureMultiplier ?? 1) *
+      (gov.envPressureMultiplier ?? 1) *
+      envPreset.envDegradationMultiplier;
+    const minEcoPolicyMult = envPreset.minEcoPolicyMultiplier ?? 0.44;
+    const ecoPolicyMult = Math.min(1.65, Math.max(minEcoPolicyMult, rawEcoPolicyMult));
+    const gdpRatio = gdp / (referencePopulation(city) * REFERENCE_GDP_PER_CAPITA);
+    const techDecoupling = 1 / (1 + Math.max(0, city.technology - 2.5) * 0.08);
+    const techAbove = Math.max(0, city.technology - envCfg.cleanTechThreshold);
+    const cleanTechShare = techAbove > 0 ? techAbove / (techAbove + 2.5) : 0;
+    const infraMitigation = gov.infraSpending * gov.stateCapacity;
 
-  const envBase = 72 + (envPreset.initialEnvironmentHealth - 82) * 0.55;
-  const circularGreenPopFactor = econ.id === 'green_economy' ? 1 - cleanTechShare * 0.48 : 1;
-  const popStress =
-    Math.log1p(Math.max(0, livingCount / 100 - 0.4)) *
-    7.5 *
-    Math.pow(envPreset.envDegradationMultiplier, 0.7) *
-    circularGreenPopFactor;
-  const industrialStress =
-    industryShare * 42 * (1 - gov.stateCapacity * 0.2) * ecoPolicyMult;
-  const gdpStress =
-    Math.log1p(Math.max(0, gdpRatio - 0.3)) * 7.0 * ecoPolicyMult * techDecoupling;
-  const cleanTechRecovery =
-    cleanTechShare *
-    14 *
-    (econ.id === 'crony_extractivism' ? 0.35 : econ.planning > 0.7 ? 0.6 : 1);
-  const infraRecovery = infraMitigation * 14;
-  const positiveGreenBonus = Math.min(
-    20,
-    (econ.id === 'green_economy' ? 16 : 0) + (gov.id === 'eco_democracy' ? 10 : 0)
-  );
-  const negativePolicyEnv =
-    (econ.id === 'crony_extractivism' ? 10 : 0) +
-    (gov.id === 'totalitarian_dictatorship' || gov.id === 'central_planning' ? 10 : 0);
-  const rawPositiveMitigation = positiveGreenBonus + infraRecovery + cleanTechRecovery;
-  const effectivePositiveMitigation =
-    rawPositiveMitigation <= 24
-      ? rawPositiveMitigation
-      : 24 + (rawPositiveMitigation - 24) * 0.52;
+    const envBase = 72 + (envPreset.initialEnvironmentHealth - 82) * 0.55;
+    const circularGreenPopFactor = econ.circularEconomy ? 1 - cleanTechShare * 0.48 : 1;
+    const popStress =
+      Math.log1p(Math.max(0, livingCount / referencePopulation(city) - 0.4)) *
+      7.5 *
+      Math.pow(envPreset.envDegradationMultiplier, 0.7) *
+      circularGreenPopFactor;
+    const industrialStress =
+      industryShare * 42 * (1 - gov.stateCapacity * 0.2) * ecoPolicyMult;
+    const gdpStress =
+      Math.log1p(Math.max(0, gdpRatio - 0.3)) * 7.0 * ecoPolicyMult * techDecoupling;
+    const cleanTechRecovery =
+      cleanTechShare *
+      14 *
+      (econ.cleanTechAdoption ?? (econ.planning > 0.7 ? 0.6 : 1));
+    const infraRecovery = infraMitigation * 14;
+    const positiveGreenBonus = Math.min(
+      20,
+      (econ.envRecoveryBonus ?? 0) + (gov.envRecoveryBonus ?? 0)
+    );
+    const negativePolicyEnv =
+      (econ.envNeglectPenalty ?? 0) + (gov.envNeglectPenalty ?? 0);
+    const rawPositiveMitigation = positiveGreenBonus + infraRecovery + cleanTechRecovery;
+    const effectivePositiveMitigation =
+      rawPositiveMitigation <= 24
+        ? rawPositiveMitigation
+        : 24 + (rawPositiveMitigation - 24) * 0.52;
 
-  const targetEnv = clamp(
-    envBase +
-      effectivePositiveMitigation -
-      negativePolicyEnv -
-      popStress -
-      industrialStress -
-      gdpStress,
-    10,
-    100
-  );
+    const targetEnv = clamp(
+      envBase +
+        effectivePositiveMitigation -
+        negativePolicyEnv -
+        popStress -
+        industrialStress -
+        gdpStress,
+      0,
+      100
+    );
 
-  city.environmentHealth = clamp(
-    Number((city.environmentHealth + (targetEnv - city.environmentHealth) * 0.12).toFixed(2)),
-    10,
-    100
-  );
-  const biomeSoilScale = envPreset.maxSoilFertility / 1.05;
-  city.soilFertility = clamp(
-    Number(((0.58 + 0.47 * (city.environmentHealth / 100)) * biomeSoilScale).toFixed(3)),
-    0.55,
-    envPreset.maxSoilFertility
-  );
+    city.environmentHealth = stepEnvironmentStock(city.environmentHealth, targetEnv);
+    city.soilDamage = stepSoilDamage(city.soilDamage ?? 0, city.environmentHealth);
+    // M-20: transient soil shocks and bonuses persist as a stock and fade 10% a year.
+    city.soilBonus = Number(((city.soilBonus ?? 0) * 0.9).toFixed(4));
+    city.soilFertility = clamp(
+      Number(
+        (
+          computeSoilFertilityFromEnvironment(city.environmentHealth, envPreset.maxSoilFertility) -
+          city.soilDamage +
+          city.soilBonus
+        ).toFixed(3)
+      ),
+      0.05,
+      envPreset.maxSoilFertility
+    );
+  }
 
   // Food supply (diminishing agricultural returns from frontier technology & finite arable land)
   const effectiveFarmEffort =
-    agriEffectiveEffort <= 35
+    agriEffectiveEffort <= 28
       ? agriEffectiveEffort
-      : 35 * Math.pow(agriEffectiveEffort / 35, 0.72);
+      : 28 + 27 * (1 - Math.exp(-(agriEffectiveEffort - 28) / 40));
   city.food =
     effectiveFarmEffort *
     city.foodPerFarmerBase *
     Math.pow(effectiveProdTech, 0.45) *
-    city.soilFertility *
+    computeSoilYieldFactor(city.soilFertility) *
     econ.productiveEfficiency *
     envPreset.foodMultiplier *
     eventEffects.foodMultiplier;
 
-  return { gdp, employedOutputByPersonId };
+  // M-20: exogenous transfers (money rain) are paid on top of market income while they last.
+  for (const p of persons) {
+    if (p.alive && (p.transferIncome ?? 0) > 0) p.annualIncome += p.transferIncome!;
+  }
+
+  return { gdp, employedOutputByPersonId, laborIncomeGross, capitalIncomeGross };
+}
+
+export interface TaxationAndBudgetResult {
+  healthBudgetPerCapita: number;
+  educationBudgetPerStudent: number;
+  avgEducation: number;
+  incomeTaxes: number;
+  communalProductShare: number;
+  treasuryDraw: number;
+  divertedCorruption: number;
+  corruptionDeadweightLoss: number;
+  adminLoss: number;
+  unallocatedFiscalToTreasury: number;
+  healthBudget: number;
+  educationBudget: number;
+  securityBudget: number;
+  infraBudget: number;
+  transferBudget: number;
+  pensionContributions: number;
+  pensionBenefitsPaid: number;
+  pensionRefunds: number;
+  transfersPaid: number;
+}
+
+export interface ConsumptionStepResult {
+  householdConsumption: number;
+  privateHouseholdSavings: number;
+  householdDissaving: number;
+  communalSavingsToTreasury: number;
+  communalSocializedToTreasury: number;
+}
+
+export interface CapitalInvestmentResult {
+  privateInvestment: number;
+  capitalInvestmentAllocated: number;
+  urbanExpansionAllocated: number;
+  capitalDepreciation: number;
 }
 
 /**
- * Step 3: Taxation, Corruption, Redistribution, Budget & Capital/Tech Investment (Section 4.3 & 6)
+ * Step 4: Taxation, Corruption, Redistribution & Public Budget Allocation (M-12 accounting)
  */
-export function runTaxationAndInvestmentStep(
+export function runTaxationAndBudgetStep(
   year: number,
   persons: Person[],
   city: CityState,
@@ -520,16 +873,31 @@ export function runTaxationAndInvestmentStep(
   econ: EconomicSystemModule,
   gdp: number,
   eventEffects: EventAggregatedEffects
-): {
-  healthBudgetPerCapita: number;
-  educationBudgetPerStudent: number;
-  avgEducation: number;
-} {
+): TaxationAndBudgetResult {
   const living = persons.filter((p) => p.alive);
   const pop = living.length;
-  if (pop === 0) {
-    return { healthBudgetPerCapita: 0, educationBudgetPerStudent: 0, avgEducation: 0 };
-  }
+  const empty: TaxationAndBudgetResult = {
+    healthBudgetPerCapita: 0,
+    educationBudgetPerStudent: 0,
+    avgEducation: 0,
+    incomeTaxes: 0,
+    communalProductShare: 0,
+    treasuryDraw: 0,
+    divertedCorruption: 0,
+    corruptionDeadweightLoss: 0,
+    adminLoss: 0,
+    unallocatedFiscalToTreasury: 0,
+    healthBudget: 0,
+    educationBudget: 0,
+    securityBudget: 0,
+    infraBudget: 0,
+    transferBudget: 0,
+    pensionContributions: 0,
+    pensionBenefitsPaid: 0,
+    pensionRefunds: 0,
+    transfersPaid: 0,
+  };
+  if (pop === 0) return empty;
 
   // Collect progressive income taxes modulated by gov.redistribution while keeping aggregate revenue consistent
   const progressivity = clamp((gov.redistribution - 0.15) / 0.75, 0, 1);
@@ -566,22 +934,48 @@ export function runTaxationAndInvestmentStep(
     totalTaxes += tax;
   }
 
-  const isUtopianCommon = econ.id === 'utopian_common';
+  const isCommunalCommon = econ.privateProperty <= 0.05 && econ.market <= 0.05;
+  const redistrWeight = isCommunalCommon ? 0 : gov.redistribution;
+  const weightSum =
+    gov.healthSpending +
+    gov.educationSpending +
+    gov.securitySpending +
+    gov.infraSpending +
+    redistrWeight;
+
+  // M-13: No budget is ever created at 0% tax; communal systems rely strictly on saved treasury draws.
+  const communalProductShare = 0;
+
+  const treasuryDrawRate =
+    gov.taxRate <= 0.01 && isCommunalCommon ? 0.58 : 0.04;
+  const treasuryDrawGdpCap =
+    gov.taxRate <= 0.01 && isCommunalCommon ? 0.3 : 0.03;
   const treasuryDraw =
-    !isUtopianCommon && city.treasury > 0 ? Math.min(city.treasury * 0.08, gdp * 0.06) : 0;
+    weightSum > 0 && city.treasury > 0
+      ? Math.min(city.treasury * treasuryDrawRate, gdp * treasuryDrawGdpCap)
+      : 0;
   if (treasuryDraw > 0) {
     city.treasury = Math.max(0, city.treasury - treasuryDraw);
   }
-  const grossFiscalInflow = totalTaxes + treasuryDraw;
+  const grossFiscalInflow = totalTaxes + communalProductShare + treasuryDraw;
 
-  // Corruption wastes ~48% as deadweight economic loss and diverts ~52% to well-connected elites
+  // Corruption wastes ~48% as explicit deadweight fiscal loss and diverts ~52% to well-connected elites
   const corruptionLoss = grossFiscalInflow * gov.corruption * 0.45;
   const divertedCorruption = corruptionLoss * 0.52;
-  const communalPublicBudget =
-    econ.id === 'utopian_common' || gov.id === 'utopian_communism' ? gdp * 0.18 : 0;
-  const effectiveBudget =
-    Math.max(0, grossFiscalInflow - corruptionLoss) * (0.4 + 0.6 * gov.stateCapacity) +
-    communalPublicBudget;
+  const corruptionDeadweightLoss = corruptionLoss - divertedCorruption;
+  const postCorruptionBudget = Math.max(0, grossFiscalInflow - corruptionLoss);
+
+  let effectiveBudget = 0;
+  let adminLoss = 0;
+  let unallocatedFiscalToTreasury = 0;
+  if (weightSum <= 0) {
+    unallocatedFiscalToTreasury = postCorruptionBudget;
+    city.treasury += unallocatedFiscalToTreasury;
+  } else {
+    const adminEfficiency = 0.4 + 0.6 * gov.stateCapacity;
+    effectiveBudget = postCorruptionBudget * adminEfficiency;
+    adminLoss = postCorruptionBudget - effectiveBudget;
+  }
 
   if (divertedCorruption > 0) {
     const powerScores = living.map((p) => ({
@@ -597,18 +991,9 @@ export function runTaxationAndInvestmentStep(
   }
 
   // Gift economy, utopian common, and worker cooperatives share collective surplus
-  if (
-    econ.id === 'gift_economy' ||
-    econ.id === 'utopian_common' ||
-    econ.id === 'cooperativism'
-  ) {
+  if (econ.communalPoolBase !== undefined) {
     const giftCohesion = clamp((city.security - 0.15) / 0.55, 0, 1);
-    const poolShare =
-      econ.id === 'utopian_common'
-        ? 0.85
-        : econ.id === 'cooperativism'
-          ? 0.34
-          : 0.25 + 0.4 * giftCohesion;
+    const poolShare = econ.communalPoolBase + (econ.communalPoolCohesion ?? 0) * giftCohesion;
     const totalPostTax = living.reduce((s, p) => s + p.annualIncome, 0);
     const pool = totalPostTax * poolShare;
     const equalShare = pool / pop;
@@ -617,8 +1002,11 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
-  // Contributory public pension system in redistributive welfare states (supports low-income retirees safely)
-  if (!isUtopianCommon && gov.redistribution >= 0.45 && gov.stateCapacity >= 0.35) {
+  // Contributory public pension system in redistributive welfare states
+  let pensionContributions = 0;
+  let pensionBenefitsPaid = 0;
+  let pensionRefunds = 0;
+  if (!isCommunalCommon && gov.redistribution >= 0.45 && gov.stateCapacity >= 0.35) {
     const pensionContribRate = clamp(
       (gov.redistribution - 0.38) * 0.22 * gov.stateCapacity,
       0,
@@ -638,51 +1026,38 @@ export function runTaxationAndInvestmentStep(
         pensionPool += levy;
         contribPaid[i] = levy;
       }
+      pensionContributions = pensionPool;
       const postWorkerMean =
         contributors.reduce((s, c) => s + c.annualIncome, 0) / contributors.length;
       const maxTotalPension = retirees.length * postWorkerMean * 0.72;
       if (pensionPool > maxTotalPension) {
         const excessRatio = (pensionPool - maxTotalPension) / pensionPool;
         for (let i = 0; i < contributors.length; i++) {
-          contributors[i]!.annualIncome += contribPaid[i]! * excessRatio;
+          const refund = contribPaid[i]! * excessRatio;
+          contributors[i]!.annualIncome += refund;
+          pensionRefunds += refund;
         }
         pensionPool = maxTotalPension;
       }
       const tierSum = retirees.reduce((s, r) => s + 0.65 + 0.35 * clamp(r.roleTier, 0.3, 1.8), 0);
       for (const r of retirees) {
         const weight = 0.65 + 0.35 * clamp(r.roleTier, 0.3, 1.8);
-        r.annualIncome += (pensionPool * weight) / Math.max(0.01, tierSum);
+        const benefit = (pensionPool * weight) / Math.max(0.01, tierSum);
+        r.annualIncome += benefit;
+        pensionBenefitsPaid += benefit;
       }
     }
   }
 
-  // Central planning equalizes post-tax income toward an equal ration/wage
-  if (econ.planning > 0.65) {
-    const totalPostTax = living.reduce((s, p) => s + p.annualIncome, 0);
-    const avgIncome = totalPostTax / pop;
-    const blend = clamp((econ.planning - 0.5) * 1.6, 0, 0.85);
-    for (const p of living) {
-      p.annualIncome = p.annualIncome * (1 - blend) + avgIncome * blend;
-    }
-  }
-
   // Budget allocation across health, education, security, infra, redistribution
-  const redistrWeight = isUtopianCommon ? 0 : gov.redistribution;
-  const weightSum =
-    gov.healthSpending +
-    gov.educationSpending +
-    gov.securitySpending +
-    gov.infraSpending +
-    redistrWeight;
-
-  const norm = weightSum > 0 ? weightSum : 1;
-  const healthBudget = effectiveBudget * (gov.healthSpending / norm);
-  const educationBudget = effectiveBudget * (gov.educationSpending / norm);
-  const securityBudget = effectiveBudget * (gov.securitySpending / norm);
-  const infraBudget = effectiveBudget * (gov.infraSpending / norm);
-  const transferBudget = isUtopianCommon ? 0 : effectiveBudget * (gov.redistribution / norm);
+  const healthBudget = weightSum > 0 ? effectiveBudget * (gov.healthSpending / weightSum) : 0;
+  const educationBudget = weightSum > 0 ? effectiveBudget * (gov.educationSpending / weightSum) : 0;
+  const securityBudget = weightSum > 0 ? effectiveBudget * (gov.securitySpending / weightSum) : 0;
+  const infraBudget = weightSum > 0 ? effectiveBudget * (gov.infraSpending / weightSum) : 0;
+  const transferBudget = weightSum > 0 ? effectiveBudget * (redistrWeight / weightSum) : 0;
 
   // Income-tested social transfers prioritize unemployed adults, low-income earners, needy retirees, and children
+  let transfersPaid = 0;
   if (transferBudget > 0) {
     const needWeights: number[] = [];
     let totalNeed = 0;
@@ -703,42 +1078,177 @@ export function runTaxationAndInvestmentStep(
     }
     if (totalNeed > 0) {
       for (let i = 0; i < living.length; i++) {
-        living[i]!.annualIncome += (transferBudget * needWeights[i]!) / totalNeed;
+        const payout = (transferBudget * needWeights[i]!) / totalNeed;
+        living[i]!.annualIncome += payout;
+        transfersPaid += payout;
       }
     } else {
       const equal = transferBudget / pop;
-      for (const p of living) p.annualIncome += equal;
+      for (const p of living) {
+        p.annualIncome += equal;
+        transfersPaid += equal;
+      }
     }
   }
 
-  // Capital depreciation (5%/year) & investment (Section 6)
+  // Public security index (0..1) driven by funded per-capita security budget & state execution capacity
+  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 520 * costIdx), 0, 1);
+  const unemployedShare =
+    living.filter((p) => {
+      const age = year - p.birthYear;
+      return age >= 18 && age < 65 && !p.employed;
+    }).length / Math.max(1, pop);
+  const isHorizontalCommunal =
+    Boolean(gov.horizontalAssemblies);
+  const communalCohesionBonus = isHorizontalCommunal
+    ? clamp(
+        0.14 +
+          0.12 *
+            (living.reduce((s, p) => s + (p.values.collectivism + 1) / 2, 0) / Math.max(1, pop)) *
+            (1 - unemployedShare),
+        0.1,
+        0.28
+      )
+    : 0;
+  city.security = clamp(
+    0.34 +
+      0.46 * secFundingNorm * (0.42 + 0.58 * gov.stateCapacity) +
+      communalCohesionBonus -
+      0.35 * unemployedShare -
+      // M-20: security falls with the size of the shock (full 0.12 from a stress of 5, the
+      // smallest global event), not with any stress at all.
+      0.12 * clamp(eventEffects.stressAdd / 5, 0, 1),
+    0.1,
+    0.98
+  );
+
+  const avgEducation = living.reduce((s, p) => s + p.education, 0) / pop;
+  const schoolAgeCount = Math.max(
+    1,
+    living.filter((p) => {
+      const age = year - p.birthYear;
+      return age >= 6 && age <= 17;
+    }).length
+  );
+
+  return {
+    healthBudgetPerCapita: healthBudget / pop,
+    educationBudgetPerStudent: educationBudget / schoolAgeCount,
+    avgEducation,
+    incomeTaxes: totalTaxes,
+    communalProductShare,
+    treasuryDraw,
+    divertedCorruption,
+    corruptionDeadweightLoss,
+    adminLoss,
+    unallocatedFiscalToTreasury,
+    healthBudget,
+    educationBudget,
+    securityBudget,
+    infraBudget,
+    transferBudget,
+    pensionContributions,
+    pensionBenefitsPaid,
+    pensionRefunds,
+    transfersPaid,
+  };
+}
+
+/**
+ * Step 5b: Capital Formation (from real infrastructure budget & household savings),
+ * Urban Capacity Expansion & Technology Growth (M-12)
+ */
+export function runCapitalAndInfrastructureStep(
+  year: number,
+  persons: Person[],
+  city: CityState,
+  gov: GovernmentModule,
+  econ: EconomicSystemModule,
+  gdp: number,
+  fiscal: TaxationAndBudgetResult,
+  consumptionRes: ConsumptionStepResult,
+  eventEffects: EventAggregatedEffects
+): CapitalInvestmentResult {
+  const living = persons.filter((p) => p.alive);
+  const pop = living.length;
+  if (pop === 0) {
+    return {
+      privateInvestment: 0,
+      capitalInvestmentAllocated: 0,
+      urbanExpansionAllocated: 0,
+      capitalDepreciation: 0,
+    };
+  }
+
   const statelessMarket = isStatelessMarketBreakdown(gov, econ, city);
-  const privateInvestment =
-    gdp *
-    0.14 *
-    econ.privateProperty *
-    (1 - 0.25 * gov.taxRate) *
+  const delta = SIMULATION_CONFIG.economy.capitalDepreciationRate;
+  const grossReturn =
+    (SIMULATION_CONFIG.economy.capitalShareAlpha * Math.max(0, gdp)) / Math.max(1, city.capital);
+  const netReturnRate = grossReturn - delta;
+  const netPrivateSavings = Math.max(
+    0,
+    consumptionRes.privateHouseholdSavings - consumptionRes.householdDissaving
+  );
+  // Private investment equals effective net savings scaled by property rights and endogenous return r = αY/K - δ
+  const returnIncentive = clamp(0.84 + netReturnRate * 2.5, 0.45, 1.0);
+  const propertySecurity = clamp(0.35 + 0.65 * econ.privateProperty, 0.25, 1.0);
+  const investmentShareOfSavings =
+    propertySecurity *
+    returnIncentive *
+    (1 - 0.1 * gov.taxRate) *
     (statelessMarket ? 0.35 : 1) *
-    eventEffects.productionMultiplier;
-  const totalInvestment = Math.max(0, infraBudget + privateInvestment);
-
-  city.capital =
-    city.capital * (1 - SIMULATION_CONFIG.economy.capitalDepreciationRate) +
+    Math.min(1, eventEffects.productionMultiplier);
+  const privateInvestment = clamp(
+    netPrivateSavings * clamp(investmentShareOfSavings, 0, 1),
+    0,
+    netPrivateSavings
+  );
+  const totalInvestment = Math.max(0, fiscal.infraBudget + privateInvestment);
+  const capitalInvestmentAllocated =
     totalInvestment * SIMULATION_CONFIG.economy.investmentToCapitalShare;
-  city.capital = Math.max(20000, city.capital);
+  const urbanExpansionAllocated = totalInvestment - capitalInvestmentAllocated;
 
-  // Urban capacity expansion (household housing units, jobs, health beds, school seats)
-  const expansionBudget = totalInvestment * (1 - SIMULATION_CONFIG.economy.investmentToCapitalShare);
-  const baseHouseholdCap = (100 * SIMULATION_CONFIG.city.maxPopulationMultiplierCap) / 2;
-  const verticalizationScale =
-    1 + Math.min(0.75, Math.log1p(Math.max(0, city.technology - 1)) * 0.3);
-  const maxHouseholdCap = Math.round(baseHouseholdCap * verticalizationScale);
+  const publicCapInvestment =
+    fiscal.infraBudget * SIMULATION_CONFIG.economy.investmentToCapitalShare;
+  const publicCapDepreciation = city.publicCapital * delta;
+  city.publicCapital = Math.max(
+    0,
+    city.publicCapital - publicCapDepreciation + publicCapInvestment
+  );
+
+  const capitalDepreciation = city.capital * delta;
+  city.capital = Math.max(0, city.capital - capitalDepreciation + capitalInvestmentAllocated);
+
+  // Physical maintenance/depreciation on durable household capital holdings prevents wealth/GDP divergence
+  const personalBuffer =
+    1000 * computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const wealthWearRate = delta * clamp(0.25 + 0.75 * econ.privateProperty, 0.25, 1.0);
+  for (const p of living) {
+    if (p.wealth > personalBuffer) {
+      p.wealth -= (p.wealth - personalBuffer) * wealthWearRate;
+    }
+  }
+
+  // Urban capacity expansion (housing units, jobs, health beds, school seats) — emergent K (M-05)
+  const expansionBudget = urbanExpansionAllocated;
+  const activeHouseholds = Math.max(
+    1,
+    city.districts.center.householdsCount +
+      city.districts.industrial.householdsCount +
+      city.districts.popular.householdsCount +
+      city.districts.upscale.householdsCount +
+      city.districts.agricultural.householdsCount
+  );
   const currentTotalHousing =
     city.districts.center.housingCapacity +
     city.districts.industrial.housingCapacity +
     city.districts.popular.housingCapacity +
     city.districts.upscale.housingCapacity +
     city.districts.agricultural.housingCapacity;
+  const verticalizationScale =
+    1 + Math.min(1.5, Math.log1p(Math.max(0, city.technology - 1)) * 0.45);
+  const desiredHousing = Math.max(Math.ceil(activeHouseholds * 1.15), Math.ceil(pop * 0.46));
 
   let workforceCount = 0;
   for (const p of living) {
@@ -750,16 +1260,18 @@ export function runTaxationAndInvestmentStep(
   const lowCapDrag = Math.max(0, 0.72 - instEff) * 0.35;
   const targetJobRatio = statelessMarket
     ? clamp(0.48 + 0.14 * city.security, 0.46, 0.62)
-    : econ.planning > 0.7 || econ.id === 'utopian_common'
-      ? 1.05
-      : clamp(
-          1.05 -
-            excessCorruption * 0.42 -
-            lowCapDrag -
-            (econ.id === 'crony_extractivism' ? 0.1 : 0),
-          0.8,
-          1.05
-        );
+    : econ.guaranteedJobRatio !== undefined
+      ? econ.guaranteedJobRatio
+      : econ.planning > 0.7
+        ? clamp(0.9 - excessCorruption * 0.25, 0.76, 0.92)
+        : clamp(
+            1.05 -
+              excessCorruption * 0.42 -
+              lowCapDrag -
+              (econ.jobRationing ?? 0),
+            0.8,
+            1.05
+          );
   const maxFormalJobs = Math.max(12, Math.round(workforceCount * targetJobRatio));
 
   const reserves = (city.expansionReserves ??= {
@@ -777,18 +1289,22 @@ export function runTaxationAndInvestmentStep(
   );
   const bedUnitCost = SIMULATION_CONFIG.economy.bedExpansionCostPerSlot * costScale;
   const seatUnitCost = SIMULATION_CONFIG.economy.schoolSeatExpansionCostPerSlot * costScale;
-  const housingCapped = currentTotalHousing >= maxHouseholdCap;
+  const densityCostMult =
+    1 + Math.pow(Math.max(0, currentTotalHousing - 180) / (90 * verticalizationScale), 2.4);
+  const housingUnitCost =
+    SIMULATION_CONFIG.economy.housingExpansionCostPerUnit * costScale * densityCostMult;
+  const housingCapped = currentTotalHousing >= desiredHousing;
   const totalFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
   const maxBeds = Math.max(20, Math.ceil(pop * 0.35));
   const maxSeats = Math.max(30, Math.ceil(pop * 0.55));
 
+  let housingFunds = 0;
   let bedFunds = 0;
   let schoolFunds = 0;
 
   if (expansionBudget > 0) {
     if (!housingCapped) {
-      const housingUnitCost = SIMULATION_CONFIG.economy.housingExpansionCostPerUnit * costScale;
-      const housingFunds = expansionBudget * 0.42;
+      housingFunds = expansionBudget * 0.42;
       const totalHousingFunds = reserves.housing + housingFunds;
       const newHouses = Math.floor(totalHousingFunds / housingUnitCost);
       reserves.housing = Math.max(0, totalHousingFunds - newHouses * housingUnitCost);
@@ -875,8 +1391,51 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
+  // Depreciate unfunded housing units down to minimal community shelter floor
+  const minCommunityHousing = Math.max(8, Math.round(pop * 0.18));
+  const housingMaintenanceBudget = housingCapped ? expansionBudget * 0.42 : housingFunds;
+  const housingMaintenanceNeed = currentTotalHousing * housingUnitCost * 0.02;
+  if (
+    currentTotalHousing > minCommunityHousing &&
+    housingMaintenanceBudget < housingMaintenanceNeed
+  ) {
+    const deficit = clamp(
+      1 - housingMaintenanceBudget / Math.max(1, housingMaintenanceNeed),
+      0,
+      1
+    );
+    reserves.housingDecay =
+      (reserves.housingDecay ?? 0) + currentTotalHousing * 0.015 * deficit;
+    const lostHouses = Math.floor(reserves.housingDecay);
+    if (lostHouses > 0) {
+      reserves.housingDecay -= lostHouses;
+      const resDistricts = [
+        city.districts.center,
+        city.districts.industrial,
+        city.districts.popular,
+        city.districts.upscale,
+        city.districts.agricultural,
+      ];
+      let remainingLoss = Math.min(
+        lostHouses,
+        Math.max(0, currentTotalHousing - minCommunityHousing)
+      );
+      while (remainingLoss > 0) {
+        resDistricts.sort(
+          (a, b) => b.housingCapacity - b.householdsCount - (a.housingCapacity - a.householdsCount)
+        );
+        const target = resDistricts[0]!;
+        if (target.housingCapacity <= 1) break;
+        target.housingCapacity -= 1;
+        remainingLoss -= 1;
+      }
+    }
+  } else {
+    reserves.housingDecay = 0;
+  }
+
   // Depreciate unfunded hospital beds and school seats down to minimal community floors
-  const bedMaintenanceBudget = healthBudget + bedFunds;
+  const bedMaintenanceBudget = fiscal.healthBudget + bedFunds;
   const bedMaintenanceNeed = city.healthBeds * bedUnitCost * 0.08;
   const minCommunityBeds = Math.max(1, Math.round(pop * 0.018));
   if (city.healthBeds > minCommunityBeds && bedMaintenanceBudget < bedMaintenanceNeed) {
@@ -891,7 +1450,7 @@ export function runTaxationAndInvestmentStep(
     reserves.bedDecay = 0;
   }
 
-  const seatMaintenanceBudget = educationBudget + schoolFunds;
+  const seatMaintenanceBudget = fiscal.educationBudget + schoolFunds;
   const seatMaintenanceNeed = city.schoolSeats * seatUnitCost * 0.08;
   const minCommunitySeats = Math.max(2, Math.round(pop * 0.028));
   if (city.schoolSeats > minCommunitySeats && seatMaintenanceBudget < seatMaintenanceNeed) {
@@ -906,7 +1465,7 @@ export function runTaxationAndInvestmentStep(
     reserves.seatDecay = 0;
   }
 
-  // Balanced attrition when formal jobs exceed workforce-adjusted ceiling (avoids de-industrializing low-pop cities)
+  // Balanced attrition when formal jobs exceed workforce-adjusted ceiling
   const currentFormalJobs = city.jobs.agriculture + city.jobs.industry + city.jobs.services;
   if (currentFormalJobs > maxFormalJobs) {
     const excessJobs = currentFormalJobs - maxFormalJobs;
@@ -939,13 +1498,17 @@ export function runTaxationAndInvestmentStep(
     }
   }
 
-  // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling
-  const avgEducation = living.reduce((s, p) => s + p.education, 0) / pop;
-  const capPerCapitaRatio = clamp((city.capital / pop) / Math.max(1, city.initialCapital / 100), 0.3, 2.0);
+  // Technology growth: 0.5% to 3% base with diminishing frontier returns & human-capital scaling.
+  // M-15 (documented elasticity): the driver weighs schooling 35%, innovation incentive 45% and
+  // capital intensity 20%. With the rest equal, innovation 0.90 against 0.25 yields about 1.5x the
+  // technology at Year 200. The 0.5% floor is scaled by schooling (x0.12 without schools), by the
+  // population's critical mass, by corruption and by repression, so it is not a free floor.
+  const avgEducation = fiscal.avgEducation;
+  const capitalIntensityRatio = clamp((city.capital / Math.max(1, gdp)) / 4.2, 0.25, 1.0);
   const techDriver = clamp(
-    0.45 * (avgEducation / 5) +
-      0.35 * econ.innovationIncentive +
-      0.2 * clamp(capPerCapitaRatio / 1.5, 0, 1),
+    0.35 * (avgEducation / 5) +
+      0.45 * econ.innovationIncentive +
+      0.2 * capitalIntensityRatio,
     0,
     1
   );
@@ -975,54 +1538,16 @@ export function runTaxationAndInvestmentStep(
     (statelessMarket ? 0.4 : 1);
   city.technology = Number((city.technology * (1 + techGrowth)).toFixed(5));
 
-  // Public security index (0..1)
-  const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
-  const secFundingNorm = clamp(securityBudget / Math.max(1, pop * 1200 * costIdx), 0, 1);
-  const unemployedShare =
-    living.filter((p) => {
-      const age = year - p.birthYear;
-      return age >= 18 && age < 65 && !p.employed;
-    }).length / Math.max(1, pop);
-  const isHorizontalCommunal =
-    gov.id === 'utopian_communism' || gov.id === 'communitarianism';
-  const communalCohesionBonus = isHorizontalCommunal
-    ? clamp(
-        0.14 +
-          0.12 *
-            (living.reduce((s, p) => s + (p.values.collectivism + 1) / 2, 0) / Math.max(1, pop)) *
-            (1 - unemployedShare),
-        0.1,
-        0.28
-      )
-    : 0;
-  city.security = clamp(
-    0.35 +
-      0.4 * gov.securitySpending * gov.stateCapacity +
-      0.15 * secFundingNorm +
-      communalCohesionBonus -
-      0.35 * unemployedShare -
-      (eventEffects.stressAdd > 0 ? 0.12 : 0),
-    0.1,
-    0.98
-  );
-
-  const schoolAgeCount = Math.max(
-    1,
-    living.filter((p) => {
-      const age = year - p.birthYear;
-      return age >= 6 && age <= 17;
-    }).length
-  );
-
   return {
-    healthBudgetPerCapita: healthBudget / pop,
-    educationBudgetPerStudent: educationBudget / schoolAgeCount,
-    avgEducation,
+    privateInvestment,
+    capitalInvestmentAllocated,
+    urbanExpansionAllocated,
+    capitalDepreciation,
   };
 }
 
 /**
- * Step 4: Prices & Consumption per Household (Section 4.4)
+ * Step 5: Prices & Consumption per Household (Section 4.4)
  */
 export function runPricesAndConsumptionStep(
   year: number,
@@ -1030,9 +1555,16 @@ export function runPricesAndConsumptionStep(
   households: Household[],
   city: CityState,
   econ: EconomicSystemModule
-): void {
+): ConsumptionStepResult {
+  const result: ConsumptionStepResult = {
+    householdConsumption: 0,
+    privateHouseholdSavings: 0,
+    householdDissaving: 0,
+    communalSavingsToTreasury: 0,
+    communalSocializedToTreasury: 0,
+  };
   const living = persons.filter((p) => p.alive);
-  if (living.length === 0) return;
+  if (living.length === 0) return result;
 
   let foodDemand = 0;
   let workforceCount = 0;
@@ -1072,8 +1604,10 @@ export function runPricesAndConsumptionStep(
     Number((0.6 * city.priceIndex + 0.4 * targetPrice).toFixed(4))
   );
 
-  const isCommunalNoPrivateProp = econ.id === 'utopian_common' || econ.privateProperty <= 0.05;
+  const isCommunalNoPrivateProp = econ.privateProperty <= 0.05;
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
+  const visitedIds = new Set<number>();
+
   for (const hh of households) {
     const members = hh.memberIds
       .map((id) => byId.get(id))
@@ -1085,6 +1619,7 @@ export function runPricesAndConsumptionStep(
     let totalSubsistenceCost = 0;
 
     for (const m of members) {
+      visitedIds.add(m.id);
       const age = year - m.birthYear;
       const baseCost =
         age < 18
@@ -1093,27 +1628,6 @@ export function runPricesAndConsumptionStep(
       totalSubsistenceCost += baseCost * costIdx;
       totalIncome += m.annualIncome;
       totalWealth += Math.max(0, m.wealth);
-    }
-
-    if (isPlanned) {
-      const rationHunger = foodRatio < 1 ? clamp((1 - foodRatio) * 1.15, 0, 1) : 0;
-      for (const m of members) {
-        m.hunger = rationHunger;
-        const surplus = Math.max(0, m.annualIncome - totalSubsistenceCost / members.length);
-        if (isCommunalNoPrivateProp) {
-          city.treasury += surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5;
-          const personalBuffer = (totalSubsistenceCost / members.length) * 0.5;
-          const excess = Math.max(0, m.wealth - personalBuffer);
-          if (excess > 0) {
-            const socialized = excess * 0.12;
-            m.wealth -= socialized;
-            city.treasury += socialized;
-          }
-        } else {
-          m.wealth = Math.max(0, m.wealth + surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5);
-        }
-      }
-      continue;
     }
 
     const availableToSpend = totalIncome + totalWealth * 0.2;
@@ -1126,6 +1640,33 @@ export function runPricesAndConsumptionStep(
       );
     }
 
+    if (isPlanned) {
+      const rationHunger = foodRatio < 1 ? clamp((1 - foodRatio) * 1.15, 0, 1) : 0;
+      const plannedHunger = clamp(Math.max(incomeHunger, rationHunger), 0, 1);
+      for (const m of members) {
+        m.hunger = plannedHunger;
+        const surplus = Math.max(0, m.annualIncome - totalSubsistenceCost / members.length);
+        const sav = surplus * SIMULATION_CONFIG.economy.savingsRate * 0.5;
+        result.householdConsumption += m.annualIncome - sav;
+        if (isCommunalNoPrivateProp) {
+          city.treasury += sav;
+          result.communalSavingsToTreasury += sav;
+          const personalBuffer = (totalSubsistenceCost / members.length) * 0.5;
+          const excess = Math.max(0, m.wealth - personalBuffer);
+          if (excess > 0) {
+            const socialized = excess * 0.12;
+            m.wealth -= socialized;
+            city.treasury += socialized;
+            result.communalSocializedToTreasury += socialized;
+          }
+        } else {
+          m.wealth = Math.max(0, m.wealth + sav);
+          result.privateHouseholdSavings += sav;
+        }
+      }
+      continue;
+    }
+
     let physicalHunger = 0;
     if (foodRatio < 0.98) {
       const avgIncomePerMember = totalIncome / members.length;
@@ -1136,29 +1677,53 @@ export function runPricesAndConsumptionStep(
     const householdHunger = clamp(Math.max(incomeHunger, physicalHunger * 0.85), 0, 1);
     const surplus = totalIncome - totalSubsistenceCost;
 
-    for (const m of members) {
-      m.hunger = householdHunger;
-      if (surplus > 0) {
+    if (surplus > 0) {
+      let hhSavingsTotal = 0;
+      for (const m of members) {
+        m.hunger = householdHunger;
         const share = m.annualIncome > 0 ? m.annualIncome / Math.max(1, totalIncome) : 1 / members.length;
         const savingsAmount = surplus * share * SIMULATION_CONFIG.economy.savingsRate;
+        hhSavingsTotal += savingsAmount;
         if (isCommunalNoPrivateProp) {
           city.treasury += savingsAmount;
+          result.communalSavingsToTreasury += savingsAmount;
           const personalBuffer = (totalSubsistenceCost / members.length) * 0.5;
           const excess = Math.max(0, m.wealth - personalBuffer);
           if (excess > 0) {
             const socialized = excess * 0.12;
             m.wealth -= socialized;
             city.treasury += socialized;
+            result.communalSocializedToTreasury += socialized;
           }
         } else {
           m.wealth = Math.max(0, m.wealth + savingsAmount);
+          result.privateHouseholdSavings += savingsAmount;
         }
-      } else if (m.wealth > 0) {
-        const draw = Math.min(m.wealth, Math.abs(surplus) / members.length);
-        m.wealth = Math.max(0, m.wealth - draw);
       }
+      result.householdConsumption += totalIncome - hhSavingsTotal;
+    } else {
+      let hhDrawTotal = 0;
+      for (const m of members) {
+        m.hunger = householdHunger;
+        if (m.wealth > 0) {
+          const draw = Math.min(m.wealth, Math.abs(surplus) / members.length);
+          m.wealth = Math.max(0, m.wealth - draw);
+          hhDrawTotal += draw;
+        }
+      }
+      result.householdDissaving += hhDrawTotal;
+      result.householdConsumption += totalIncome + hhDrawTotal;
     }
   }
+
+  // Defensive accounting if any living person is temporarily detached from households
+  for (const p of living) {
+    if (!visitedIds.has(p.id)) {
+      result.householdConsumption += p.annualIncome;
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -1220,7 +1785,7 @@ export function runLaborMarketStep(
     1,
     city.foodPerFarmerBase *
       city.technology *
-      city.soilFertility *
+      computeSoilYieldFactor(city.soilFertility) *
       econ.productiveEfficiency *
       1.1
   );
@@ -1276,12 +1841,9 @@ export function runLaborMarketStep(
       person.employed = true;
       if (assigned === 'agriculture') assignedFarmers += 1;
     } else if (!inFriction && econ.planning > 0.7) {
-      person.sector =
-        person.district === 'agricultural' || (foodDeficit && assignedFarmers < neededFarmers)
-          ? 'agriculture'
-          : 'services';
+      // M-17: planned workers beyond formal job capacity enter hidden underemployment (informal productivity)
+      person.sector = 'informal';
       person.employed = true;
-      if (person.sector === 'agriculture') assignedFarmers += 1;
     } else if (inFriction) {
       // Natural job turnover/search friction (brief unemployment or fallback to informal)
       const enterInformal = econ.market > 0.35 && prng.chance(0.45 * econ.market);

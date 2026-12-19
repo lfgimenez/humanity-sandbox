@@ -156,8 +156,9 @@ export function generateTemplateBiography(facts: BiographyFacts): string {
 }
 
 export function generateTemplateScenarioSummary(facts: ScenarioSummaryFacts): string {
+  const causeSuffix = facts.endCause ? ` (causa: ${facts.endCause})` : '';
   const endTag = facts.civilizationEnded
-    ? `terminou em colapso populacional no Ano ${facts.endYear}`
+    ? `terminou em colapso populacional no Ano ${facts.endYear}${causeSuffix}`
     : `percorreu do Ano ${facts.startYear} ao Ano ${facts.endYear} com população de ${facts.popStart} para ${facts.popEnd} habitantes (pico de ${facts.popPeak} no Ano ${facts.popPeakYear})`;
 
   const s1 = `O cenário "${facts.scenarioNamePt}" (semente ${facts.seed}) ${endTag}.`;

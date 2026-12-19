@@ -56,6 +56,7 @@ export function useSimulation() {
 
   const [civilizationEnded, setCivilizationEnded] = useState(false);
   const [endYear, setEndYear] = useState<number | null>(null);
+  const [endCause, setEndCause] = useState<string | null>(null);
   const [city, setCity] = useState<CityState | null>(null);
   const [households, setHouseholds] = useState<Household[]>([]);
   const [activeGovernment, setActiveGovernment] = useState<GovernmentModule>(
@@ -76,8 +77,8 @@ export function useSimulation() {
   );
   const [currentSnapshots, setCurrentSnapshots] = useState<PersonYearSnapshot[]>([]);
 
-  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(1);
-  const [pinnedIds, setPinnedIds] = useState<number[]>([1, 2, 9]);
+  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
+  const [pinnedIds, setPinnedIds] = useState<number[]>([]);
   const [followPersonId, setFollowPersonId] = useState<number | null>(null);
   const [selectedDetails, setSelectedDetails] = useState<SelectedPersonDetails | null>(null);
   const [lineageReport, setLineageReport] = useState<LineageReport | null>(null);
@@ -104,6 +105,7 @@ export function useSimulation() {
       setViewYear(payload.year);
       setCivilizationEnded(payload.civilizationEnded);
       setEndYear(payload.endYear);
+      setEndCause(payload.endCause ?? null);
       setCity(payload.city);
       setHouseholds(payload.households);
       setActiveGovernment(payload.activeGovernment);
@@ -158,6 +160,7 @@ export function useSimulation() {
         setViewYear(delta.year);
         setCivilizationEnded(delta.civilizationEnded);
         setEndYear(delta.endYear);
+        setEndCause(delta.endCause ?? null);
         setCity(delta.city);
         setHouseholds(delta.households);
         setActiveGovernment(delta.activeGovernment);
@@ -328,7 +331,10 @@ export function useSimulation() {
       setActiveReligionPolicy(res.activeReligionPolicy);
       setCity(res.city);
       setEvents((prev) => [...prev, res.event]);
-      setAppliedDecrees((prev) => [...prev, { year: res.event.year, decreeId }]);
+      // M-20: decreto recusado (dentro do intervalo mínimo) não conta como aplicado.
+      if (res.event.metadata?.refused !== true) {
+        setAppliedDecrees((prev) => [...prev, { year: res.event.year, decreeId }]);
+      }
       setStateRevision((r) => r + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -502,6 +508,7 @@ export function useSimulation() {
     setSpeed,
     civilizationEnded,
     endYear,
+    endCause,
     city,
     households,
     activeGovernment,

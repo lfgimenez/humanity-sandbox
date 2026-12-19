@@ -83,6 +83,74 @@ export function buildInitialHouseholds(
     else groups.set(root, [p]);
   }
 
+  // Ensure every minor (<18) in the initial cohort belongs to an adult-headed household
+  // (preferring same region, fewer existing minors, same district/religion, with global fallback)
+  const sortedInitialRoots = [...groups.keys()].sort((a, b) => a - b);
+  const adultGroupRoots: number[] = [];
+  const minorOnlyGroupRoots: number[] = [];
+  for (const r of sortedInitialRoots) {
+    const members = groups.get(r)!;
+    if (members.some((m) => -m.birthYear >= 18)) {
+      adultGroupRoots.push(r);
+    } else {
+      minorOnlyGroupRoots.push(r);
+    }
+  }
+
+  if (adultGroupRoots.length > 0 && minorOnlyGroupRoots.length > 0) {
+    for (const minorRoot of minorOnlyGroupRoots) {
+      const minorGroup = groups.get(minorRoot);
+      if (!minorGroup || minorGroup.length === 0) continue;
+      const leadMinor = minorGroup[0]!;
+      const minorIsRural = leadMinor.district === 'agricultural';
+
+      let bestAdultRoot = adultGroupRoots[0]!;
+      let bestScore = -Infinity;
+
+      for (const candidateRoot of adultGroupRoots) {
+        const resolvedRoot = find(candidateRoot);
+        const adultMembers = groups.get(resolvedRoot);
+        if (!adultMembers || adultMembers.length === 0) continue;
+
+        const sameRegion = adultMembers.some((m) => m.region === leadMinor.region) ? 1000 : 0;
+        const existingMinors = adultMembers.filter((m) => -m.birthYear < 18).length;
+        const hasCouple = adultMembers.some((m) => m.partnerId !== null) ? 25 : 0;
+        const hasPrimeAdult = adultMembers.some(
+          (m) => -m.birthYear >= 22 && -m.birthYear <= 55
+        )
+          ? 15
+          : 0;
+        const sameDistrict = adultMembers.some((m) => m.district === leadMinor.district)
+          ? 18
+          : adultMembers.some((m) => (m.district === 'agricultural') === minorIsRural)
+            ? 6
+            : 0;
+        const sameReligion = adultMembers.some((m) => m.religion === leadMinor.religion) ? 12 : 0;
+
+        const score =
+          sameRegion -
+          existingMinors * 40 +
+          hasCouple +
+          hasPrimeAdult +
+          sameDistrict +
+          sameReligion +
+          prng.next() * 0.5;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestAdultRoot = resolvedRoot;
+        }
+      }
+
+      union(minorRoot, bestAdultRoot);
+      const mergedRoot = find(bestAdultRoot);
+      const existing = groups.get(bestAdultRoot) ?? [];
+      groups.delete(minorRoot);
+      groups.delete(bestAdultRoot);
+      groups.set(mergedRoot, [...existing, ...minorGroup]);
+    }
+  }
+
   const households: Household[] = [];
   let nextHouseholdId = 1;
 
@@ -451,6 +519,20 @@ export function emancipateYoungAdults(
   const byId = new Map<number, Person>(persons.filter((p) => p.alive).map((p) => [p.id, p]));
   const cfg = SIMULATION_CONFIG.households;
 
+  const activeHouseholdsCount = households.filter((h) => h.memberIds.length > 0).length;
+  const totalHousingCap =
+    city.districts.center.housingCapacity +
+    city.districts.industrial.housingCapacity +
+    city.districts.popular.housingCapacity +
+    city.districts.upscale.housingCapacity +
+    city.districts.agricultural.housingCapacity;
+  const housingOccupancy = activeHouseholdsCount / Math.max(1, totalHousingCap);
+  if (housingOccupancy >= 1.0) return;
+  const occupancyMult =
+    housingOccupancy > 0.85
+      ? Math.max(0.05, Math.min(1, (1.0 - housingOccupancy) / 0.15))
+      : 1;
+
   for (const hh of [...households]) {
     if (hh.memberIds.length <= 1) continue;
     for (const mid of [...hh.memberIds]) {
@@ -462,7 +544,7 @@ export function emancipateYoungAdults(
 
       const distState = city.districts[p.district];
       if (distState.householdsCount >= distState.housingCapacity) continue;
-      if (!prng.chance(cfg.emancipationCheckProb)) continue;
+      if (!prng.chance(cfg.emancipationCheckProb * occupancyMult)) continue;
 
       hh.memberIds = hh.memberIds.filter((id) => id !== p.id);
       const newHid = nextHouseholdIdRef.value++;

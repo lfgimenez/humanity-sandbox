@@ -78,7 +78,9 @@ describe('Simulation Engine (Phase 1 Acceptance Criteria)', () => {
     expect(earlyYearsTfr).toBeGreaterThanOrEqual(1.9);
     expect(earlyYearsTfr).toBeLessThanOrEqual(2.7);
     expect(y0.incomeGini).toBeGreaterThanOrEqual(0.5);
-    expect(y0.wealthGini).toBeGreaterThanOrEqual(0.75);
+    // M-07: menores (<18) iniciam com renda e patrimônio zero, elevando wealthGini do Ano 0 para ~0.85
+    expect(y0.wealthGini).toBeGreaterThanOrEqual(0.8);
+    expect(y0.wealthGini).toBeLessThanOrEqual(0.92);
     expect(y50.population).toBeGreaterThanOrEqual(80);
     expect(y50.population).toBeLessThanOrEqual(220);
   });
@@ -86,10 +88,11 @@ describe('Simulation Engine (Phase 1 Acceptance Criteria)', () => {
   it('runs all scenario presets cleanly and produces visibly different Gini, happiness, and fertility', () => {
     const results = Object.values(SCENARIO_PRESETS).map((preset) => {
       const state = runSimulation(cohortData, { ...preset, seed: 42 }, 60);
-      const avgGini = state.metrics.reduce((s, m) => s + m.incomeGini, 0) / state.metrics.length;
-      const avgHappy = state.metrics.reduce((s, m) => s + m.avgHappiness, 0) / state.metrics.length;
-      const avgTfr =
-        state.metrics.reduce((s, m) => s + m.totalFertilityRate, 0) / state.metrics.length;
+      const regimeMetrics = state.metrics.filter((m) => m.governmentId === preset.government.id);
+      const sample = regimeMetrics.length > 0 ? regimeMetrics : state.metrics;
+      const avgGini = sample.reduce((s, m) => s + m.incomeGini, 0) / sample.length;
+      const avgHappy = sample.reduce((s, m) => s + m.avgHappiness, 0) / sample.length;
+      const avgTfr = sample.reduce((s, m) => s + m.totalFertilityRate, 0) / sample.length;
 
       for (const m of state.metrics) {
         expect(m.population).toBeGreaterThanOrEqual(0);

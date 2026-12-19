@@ -1,9 +1,8 @@
-import { Eye, Layers, LocateFixed, MessageCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Layers, LocateFixed, MessageCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CIVIC_LANDMARKS, DISTRICT_LAYOUT } from '../../engine/cityLayout';
 import type {
   ActiveChallengeState,
-  CitizenStance,
   CityState,
   DistrictId,
   GlobalEventType,
@@ -13,15 +12,25 @@ import type {
 } from '../../engine/types';
 import {
   computeIncomeColorContext,
-  getHeatmapRgba,
-  getLegendItems,
-  getPersonColor,
+  heatmapRgba,
+  personColor,
   HEATMAP_MODE_LABELS,
   type HeatmapMode,
-  MAP_COLOR_MODE_LABELS,
   type MapColorMode,
 } from '../utils/colors';
-import { DISTRICT_LABELS, formatUsd, SECTOR_LABELS } from '../utils/format';
+import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsd, roundTo } from '../utils/format';
+import { SCENE } from '../theme/scenePalette';
+import {
+  STANCE_BUBBLE_STYLE,
+  STANCE_LABEL_PT,
+  drawExtrudedBox,
+  drawTree,
+  GRID_H,
+  GRID_W,
+  type PositionedPerson,
+  personOffset,
+  workplaceAnchor,
+} from '../map/drawShapes';
 
 interface CityMapCanvasProps {
   city: CityState | null;
@@ -33,11 +42,8 @@ interface CityMapCanvasProps {
   isPlaying: boolean;
   darkTheme: boolean;
   colorMode: MapColorMode;
-  onChangeColorMode: (mode: MapColorMode) => void;
   heatmapMode: HeatmapMode;
   onChangeHeatmapMode: (mode: HeatmapMode) => void;
-  colorblind: boolean;
-  onToggleColorblind: () => void;
   onSelectPerson: (personId: number) => void;
   civilizationEnded: boolean;
   viewYear: number;
@@ -48,125 +54,6 @@ interface CityMapCanvasProps {
   onOpenSummary?: () => void;
   borderless?: boolean;
 }
-
-const STANCE_BUBBLE_STYLE: Record<CitizenStance, { glyph: string; bg: string; border: string }> = {
-  mobilize: { glyph: '+', bg: '#0284c7', border: '#7dd3fc' },
-  hoard: { glyph: 'P', bg: '#d97706', border: '#fcd34d' },
-  spiritual: { glyph: '✦', bg: '#7c3aed', border: '#c4b5fd' },
-  protest: { glyph: '!', bg: '#e11d48', border: '#fda4af' },
-  adapt: { glyph: '•', bg: '#059669', border: '#6ee7b7' },
-};
-
-const STANCE_LABEL_PT: Record<CitizenStance, string> = {
-  mobilize: 'Mobilizado',
-  hoard: 'Abrigo privado',
-  spiritual: 'Fé / espiritual',
-  protest: 'Protestando',
-  adapt: 'Adaptando',
-};
-
-function drawExtrudedBox(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  depth: number,
-  wallColor: string,
-  roofColor: string,
-  strokeColor: string,
-  litWindows = false
-): void {
-  // Soft drop shadow
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.25)';
-  ctx.fillRect(x + 2, y + 3, w, h);
-
-  // Front facade
-  ctx.fillStyle = wallColor;
-  ctx.fillRect(x, y, w, h);
-
-  // Top roof shifted up by depth for 2.5D perspective
-  const roofY = y - depth;
-  ctx.fillStyle = roofColor;
-  ctx.fillRect(x, roofY, w, h);
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x, roofY, w, h);
-
-  // Tiny architectural windows on tall buildings
-  if (litWindows && w >= 12 && h >= 10) {
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
-    const cols = Math.min(3, Math.floor((w - 4) / 5));
-    for (let c = 0; c < cols; c++) {
-      ctx.fillRect(x + 3 + c * 5, y + h - 4, 2.5, 2.5);
-    }
-  }
-}
-
-function drawTree(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r: number,
-  foliage: string,
-  highlight: string
-): void {
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.2)';
-  ctx.beginPath();
-  ctx.ellipse(x + 1, y + r * 0.65, r * 0.9, r * 0.45, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(x - Math.max(1, r * 0.16), y, Math.max(2, r * 0.32), r * 0.7);
-
-  ctx.fillStyle = foliage;
-  ctx.beginPath();
-  ctx.arc(x, y - r * 0.1, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = highlight;
-  ctx.beginPath();
-  ctx.arc(x - r * 0.22, y - r * 0.32, r * 0.55, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-interface PositionedPerson {
-  snap: PersonYearSnapshot;
-  meta: PersonStaticMeta | undefined;
-  gx: number;
-  gy: number;
-  sx: number;
-  sy: number;
-  radius: number;
-}
-
-const GRID_W = 48;
-const GRID_H = 32;
-
-function personOffset(personId: number): { dx: number; dy: number } {
-  const angle = ((personId * 137.508) % 360) * (Math.PI / 180);
-  const dist = 0.22 + ((personId * 29) % 10) * 0.032;
-  return {
-    dx: Math.cos(angle) * dist,
-    dy: Math.sin(angle) * dist,
-  };
-}
-
-function workplaceAnchor(snap: PersonYearSnapshot): { x: number; y: number } | null {
-  if (!snap.employed || snap.sector === 'none') return null;
-  const seedMod = (snap.personId * 17) % 9;
-  if (snap.sector === 'agriculture') {
-    return { x: 4 + (seedMod % 3) * 3.5, y: 6 + Math.floor(seedMod / 3) * 8 };
-  }
-  if (snap.sector === 'industry') {
-    return { x: 19 + (seedMod % 3) * 4, y: 4 + Math.floor(seedMod / 3) * 3.5 };
-  }
-  if (snap.sector === 'services') {
-    return { x: 35 + (seedMod % 3) * 4, y: 4 + Math.floor(seedMod / 3) * 3.5 };
-  }
-  return null;
-}
-
 export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   city,
   snapshots,
@@ -177,11 +64,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   isPlaying,
   darkTheme,
   colorMode,
-  onChangeColorMode,
   heatmapMode,
   onChangeHeatmapMode,
-  colorblind,
-  onToggleColorblind,
   onSelectPerson,
   civilizationEnded,
   viewYear,
@@ -320,7 +204,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   const drawFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const physW = Math.floor(size.width * dpr);
     const physH = Math.floor(size.height * dpr);
     if (canvas.width !== physW || canvas.height !== physH) {
@@ -348,7 +232,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       (c) => c.type === 'solar_winter' && c.phase === 'active'
     );
     const hasDrought = activeEventTypes.includes('drought');
-    const staticKey = `${physW}x${physH}@${dpr}:${zoom.toFixed(2)}:${pan.x.toFixed(1)},${pan.y.toFixed(1)}:${darkTheme ? 1 : 0}:${techTier}:${envTier}:${hasWinter ? 1 : 0}:${hasDrought ? 1 : 0}`;
+    const staticKey = `${physW}x${physH}@${dpr}:${fixedKey(zoom, 2)}:${fixedKey(pan.x, 1)},${fixedKey(pan.y, 1)}:${darkTheme ? 1 : 0}:${techTier}:${envTier}:${hasWinter ? 1 : 0}:${hasDrought ? 1 : 0}`;
     if (!staticCanvasRef.current) {
       staticCanvasRef.current = document.createElement('canvas');
     }
@@ -364,7 +248,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         sctx.save();
         sctx.scale(dpr, dpr);
 
-        sctx.fillStyle = darkTheme ? '#090f1d' : '#cbd5e1';
+        sctx.fillStyle = darkTheme ? SCENE.c090f1d : SCENE.ccbd5e1;
         sctx.fillRect(0, 0, size.width, size.height);
 
         // City base board drop shadow
@@ -374,37 +258,37 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         sctx.fillRect(originX + 4, originY + 6, boardW, boardH);
 
         const districtFillsDark: Record<DistrictId, string> = {
-          agricultural: hasWinter ? '#172536' : envTier === 0 ? '#242117' : '#11261b',
-          industrial: '#1c1917',
-          popular: '#162136',
-          center: '#17263f',
-          institutional: '#1e1c38',
-          upscale: '#122930',
+          agricultural: hasWinter ? SCENE.c172536 : envTier === 0 ? SCENE.c242117 : SCENE.c11261b,
+          industrial: SCENE.c1c1917,
+          popular: SCENE.c162136,
+          center: SCENE.c17263f,
+          institutional: SCENE.c1e1c38,
+          upscale: SCENE.c122930,
         };
         const districtFillsLight: Record<DistrictId, string> = {
-          agricultural: hasWinter ? '#e0f2fe' : envTier === 0 ? '#fef9c3' : '#ecfdf5',
-          industrial: '#f5f5f4',
-          popular: '#e0f2fe',
-          center: '#dbeafe',
-          institutional: '#ede9fe',
-          upscale: '#d1fae5',
+          agricultural: hasWinter ? SCENE.ce0f2fe : envTier === 0 ? SCENE.cfef9c3 : SCENE.cecfdf5,
+          industrial: SCENE.cf5f5f4,
+          popular: SCENE.ce0f2fe,
+          center: SCENE.cdbeafe,
+          institutional: SCENE.cede9fe,
+          upscale: SCENE.cd1fae5,
         };
 
         const districtBordersDark: Record<DistrictId, string> = {
-          agricultural: '#1f4a32',
-          industrial: '#44403c',
-          popular: '#293d60',
-          center: '#2f4b7a',
-          institutional: '#3f3870',
-          upscale: '#1d4d59',
+          agricultural: SCENE.c1f4a32,
+          industrial: SCENE.c44403c,
+          popular: SCENE.c293d60,
+          center: SCENE.c2f4b7a,
+          institutional: SCENE.c3f3870,
+          upscale: SCENE.c1d4d59,
         };
         const districtBordersLight: Record<DistrictId, string> = {
-          agricultural: '#86efac',
-          industrial: '#d6d3d1',
-          popular: '#93c5fd',
-          center: '#60a5fa',
-          institutional: '#c4b5fd',
-          upscale: '#6ee7b7',
+          agricultural: SCENE.c86efac,
+          industrial: SCENE.cd6d3d1,
+          popular: SCENE.c93c5fd,
+          center: SCENE.c60a5fa,
+          institutional: SCENE.cc4b5fd,
+          upscale: SCENE.c6ee7b7,
         };
 
         for (const d of Object.values(DISTRICT_LAYOUT)) {
@@ -467,9 +351,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     Math.max(5, tilePx * 1.1),
                     Math.max(4, tilePx * 0.85),
                     Math.max(2, tilePx * 0.28),
-                    darkTheme ? '#78350f' : '#d97706',
-                    darkTheme ? '#b45309' : '#f59e0b',
-                    darkTheme ? '#fbbf24' : '#92400e'
+                    darkTheme ? SCENE.c78350f : SCENE.cd97706,
+                    darkTheme ? SCENE.cb45309 : SCENE.cf59e0b,
+                    darkTheme ? SCENE.cfbbf24 : SCENE.c92400e
                   );
                 }
               }
@@ -484,9 +368,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.9,
                   tilePx * 2.1,
                   Math.max(3, tilePx * (0.35 + techTier * 0.12)),
-                  darkTheme ? '#57534e' : '#a8a29e',
-                  darkTheme ? '#78716c' : '#d6d3d1',
-                  darkTheme ? '#d97706' : '#78350f',
+                  darkTheme ? SCENE.c57534e : SCENE.ca8a29e,
+                  darkTheme ? SCENE.c78716c : SCENE.cd6d3d1,
+                  darkTheme ? SCENE.cd97706 : SCENE.c78350f,
                   techTier >= 1
                 );
               }
@@ -501,9 +385,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 tilePx * 2.05,
                 tilePx * 3.1,
                 bHeight,
-                darkTheme ? '#1e40af' : '#3b82f6',
-                darkTheme ? '#3b82f6' : '#60a5fa',
-                darkTheme ? '#93c5fd' : '#1d4ed8',
+                darkTheme ? SCENE.c1e40af : SCENE.c3b82f6,
+                darkTheme ? SCENE.c3b82f6 : SCENE.c60a5fa,
+                darkTheme ? SCENE.c93c5fd : SCENE.c1d4ed8,
                 true
               );
               drawExtrudedBox(
@@ -513,9 +397,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 tilePx * 2.05,
                 tilePx * 2.6,
                 bHeight * 0.85,
-                darkTheme ? '#1e3a8a' : '#2563eb',
-                darkTheme ? '#2563eb' : '#93c5fd',
-                darkTheme ? '#60a5fa' : '#1e40af',
+                darkTheme ? SCENE.c1e3a8a : SCENE.c2563eb,
+                darkTheme ? SCENE.c2563eb : SCENE.c93c5fd,
+                darkTheme ? SCENE.c60a5fa : SCENE.c1e40af,
                 true
               );
             }
@@ -529,9 +413,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.1,
                   tilePx * 1.8,
                   Math.max(2.5, tilePx * 0.3),
-                  darkTheme ? '#334155' : '#64748b',
-                  darkTheme ? '#475569' : '#94a3b8',
-                  darkTheme ? '#60a5fa' : '#334155'
+                  darkTheme ? SCENE.c334155 : SCENE.c64748b,
+                  darkTheme ? SCENE.c475569 : SCENE.c94a3b8,
+                  darkTheme ? SCENE.c60a5fa : SCENE.c334155
                 );
               }
             }
@@ -547,9 +431,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   tilePx * 2.15,
                   tilePx * 1.85,
                   Math.max(3, tilePx * 0.36),
-                  darkTheme ? '#0f766e' : '#14b8a6',
-                  darkTheme ? '#2dd4bf' : '#5eead4',
-                  darkTheme ? '#99f6e4' : '#0f766e',
+                  darkTheme ? SCENE.c0f766e : SCENE.c14b8a6,
+                  darkTheme ? SCENE.c2dd4bf : SCENE.c5eead4,
+                  darkTheme ? SCENE.c99f6e4 : SCENE.c0f766e,
                   true
                 );
                 // Villa pool (cleanly inside bounds)
@@ -566,7 +450,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         }
 
         // Connecting avenues & scenic river strip
-        const roadColor = darkTheme ? '#0f172a' : '#94a3b8';
+        const roadColor = darkTheme ? SCENE.c0f172a : SCENE.c94a3b8;
         const roadWidth = Math.max(4, tilePx * 0.65);
         sctx.fillStyle = roadColor;
         sctx.fillRect(toScreenX(15.65), originY, roadWidth, boardH);
@@ -598,13 +482,13 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
         // Environment-reactive trees in parks & borders
         const foliage = hasWinter
-          ? '#cbd5e1'
+          ? SCENE.ccbd5e1
           : hasDrought || envTier === 0
-            ? '#a16207'
+            ? SCENE.ca16207
             : envTier === 1
-              ? '#65a30d'
-              : '#16a34a';
-        const foliageHi = hasWinter ? '#f1f5f9' : envTier === 0 ? '#ca8a04' : '#4ade80';
+              ? SCENE.c65a30d
+              : SCENE.c16a34a;
+        const foliageHi = hasWinter ? SCENE.cf1f5f9 : envTier === 0 ? SCENE.cca8a04 : SCENE.c4ade80;
         const treeCoords: Array<[number, number]> = [
           [14.2, 2.5], [14.2, 10.5], [14.2, 19.5], [14.2, 27.5],
           [17.2, 15.0], [23.5, 15.0], [29.8, 15.0], [34.2, 15.0], [45.8, 15.0],
@@ -649,9 +533,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             bw,
             bh,
             Math.max(3, tilePx * 0.36),
-            darkTheme ? '#3730a3' : '#818cf8',
-            darkTheme ? '#6366f1' : '#c7d2fe',
-            darkTheme ? '#a5b4fc' : '#3730a3',
+            darkTheme ? SCENE.c3730a3 : SCENE.c818cf8,
+            darkTheme ? SCENE.c6366f1 : SCENE.cc7d2fe,
+            darkTheme ? SCENE.ca5b4fc : SCENE.c3730a3,
             true
           );
 
@@ -663,7 +547,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             sctx.beginPath();
             sctx.roundRect(cx - lw / 2, ly - 8, lw, 11, 3);
             sctx.fill();
-            sctx.fillStyle = darkTheme ? '#e0e7ff' : '#1e1b4b';
+            sctx.fillStyle = darkTheme ? SCENE.ce0e7ff : SCENE.c1e1b4b;
             sctx.textAlign = 'center';
             sctx.fillText(lm.namePt, cx, ly);
             sctx.textAlign = 'left';
@@ -691,7 +575,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       if (districtHeatmap && d.residential) {
         const hm = districtHeatmap[d.id as ResidentialDistrictId];
         if (hm) {
-          ctx.fillStyle = getHeatmapRgba(hm.val01, colorblind);
+          ctx.fillStyle = heatmapRgba(hm.val01);
           ctx.fillRect(x, y, w, h);
         }
       }
@@ -708,7 +592,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         const hm = districtHeatmap[d.id as ResidentialDistrictId];
         if (hm) {
           ctx.font = '700 11px Inter, sans-serif';
-          ctx.fillStyle = darkTheme ? '#f8fafc' : '#0f172a';
+          ctx.fillStyle = darkTheme ? SCENE.cf8fafc : SCENE.c0f172a;
           ctx.fillText(hm.label, x + 8, y + h - 10);
         }
       }
@@ -744,9 +628,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             ? 'rgba(148,163,184,0.24)'
             : 'rgba(71,85,105,0.22)';
       const roof = h.homeless
-        ? '#ef4444'
+        ? SCENE.cef4444
         : h.sheltered
-          ? '#f59e0b'
+          ? SCENE.cf59e0b
           : darkTheme
             ? 'rgba(203,213,225,0.38)'
             : 'rgba(100,116,139,0.4)';
@@ -781,9 +665,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         if (!d.residential) continue;
         const rc = city?.districts[d.id]?.residentsCount ?? 0;
         const alpha = 0.04 + Math.min(0.2, (rc / maxResPop) * 0.18);
-        ctx.fillStyle = colorblind
-          ? `rgba(56, 189, 248, ${alpha.toFixed(2)})`
-          : `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(56, 189, 248, ${fixedKey(alpha, 2)})`;
         ctx.fillRect(
           toScreenX(d.xMin),
           toScreenY(d.yMin),
@@ -849,7 +731,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     const clock = animClockRef.current;
     for (const p of positioned) {
       const { snap, meta, sx, sy, radius } = p;
-      const fill = getPersonColor(snap, colorMode, colorblind, meta, incomeContext);
+      const fill = personColor(snap, colorMode, meta, incomeContext);
       const walkBob =
         phase > 0.02 ? Math.abs(Math.sin(clock * 7.5 + snap.personId * 1.3)) * 1.9 : 0;
       const drawY = sy - walkBob;
@@ -862,7 +744,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Private shelter emerald/amber arc
       if (snap.hasPrivateShelter) {
-        ctx.strokeStyle = '#fbbf24';
+        ctx.strokeStyle = SCENE.cfbbf24;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.2, Math.PI * 0.85, Math.PI * 2.15);
@@ -873,7 +755,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       if (snap.homeless) {
         ctx.save();
         ctx.setLineDash([2, 2]);
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = SCENE.cef4444;
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
@@ -883,7 +765,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Pinned ring
       if (pinnedSet.has(snap.personId)) {
-        ctx.strokeStyle = '#facc15';
+        ctx.strokeStyle = SCENE.cfacc15;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
@@ -907,7 +789,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Distinct head
       const headR = Math.max(1.8, radius * 0.56);
-      ctx.fillStyle = snap.age >= 65 ? '#e2e8f0' : '#fde68a';
+      ctx.fillStyle = snap.age >= 65 ? SCENE.ce2e8f0 : SCENE.cfde68a;
       ctx.beginPath();
       ctx.arc(sx, drawY - radius * 0.62, headR, 0, Math.PI * 2);
       ctx.fill();
@@ -918,7 +800,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       // Active ruler golden crown
       if (activeRulerPersonId !== null && snap.personId === activeRulerPersonId) {
         const cy = drawY - radius * 1.45;
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = SCENE.cfacc15;
         ctx.beginPath();
         ctx.moveTo(sx - 4, cy);
         ctx.lineTo(sx - 3, cy - 4);
@@ -931,13 +813,13 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
       // Selected highlight halo
       if (snap.personId === selectedPersonId) {
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = SCENE.cffffff;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 4.5, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = SCENE.c38bdf8;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(sx, drawY, radius + 6.4, 0, Math.PI * 2);
@@ -970,9 +852,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           st && st !== 'adapt'
             ? STANCE_BUBBLE_STYLE[st]
             : p.snap.homeless
-              ? { glyph: '⌂', bg: '#e11d48', border: '#fda4af' }
+              ? { glyph: '⌂', bg: SCENE.ce11d48, border: SCENE.cfda4af }
               : p.snap.hunger > 0.5
-                ? { glyph: '!', bg: '#ea580c', border: '#fdba74' }
+                ? { glyph: '!', bg: SCENE.cea580c, border: SCENE.cfdba74 }
                 : null;
         if (!badge) continue;
 
@@ -989,7 +871,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = SCENE.cffffff;
         ctx.font = '700 8px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1009,7 +891,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         const wallY1 = toScreenY(32);
         const midY = toScreenY(16);
         ctx.save();
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = SCENE.cef4444;
         ctx.lineWidth = Math.max(4, tilePx * 0.45);
         ctx.beginPath();
         ctx.moveTo(wallX, wallY0);
@@ -1019,7 +901,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         ctx.stroke();
 
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = '#fef08a';
+        ctx.strokeStyle = SCENE.cfef08a;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(wallX, wallY0);
@@ -1063,7 +945,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           ctx.lineTo(mx, my);
           ctx.stroke();
 
-          ctx.fillStyle = '#fb923c';
+          ctx.fillStyle = SCENE.cfb923c;
           ctx.beginPath();
           ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
           ctx.fill();
@@ -1135,7 +1017,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     incomeContext,
     personsMetaMap,
     colorMode,
-    colorblind,
     districtHeatmap,
     selectedPersonId,
     pinnedIds,
@@ -1242,7 +1123,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       const newDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
       const nextZoom = Math.max(
         0.75,
-        Math.min(3.5, Number((pinchRef.current.zoom * (newDist / pinchRef.current.dist)).toFixed(2)))
+        Math.min(3.5, roundTo((pinchRef.current.zoom * (newDist / pinchRef.current.dist)), 2))
       );
       setZoom(nextZoom);
       setHovered(null);
@@ -1304,47 +1185,29 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.max(0.75, Math.min(3.5, Number((z * factor).toFixed(2)))));
+    setZoom((z) => Math.max(0.75, Math.min(3.5, roundTo((z * factor), 2))));
   };
-
-  const legendItems = useMemo(
-    () => getLegendItems(colorMode, colorblind, incomeContext),
-    [colorMode, colorblind, incomeContext]
-  );
 
   return (
     <div
       className={
         borderless
-          ? 'relative flex h-full flex-col overflow-hidden bg-white dark:bg-slate-900'
-          : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+          ? 'relative flex h-full flex-col overflow-hidden bg-surface'
+          : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface'
       }
     >
-      {/* Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-            <PaletteIcon />
-            <span>Cores:</span>
-            <select
-              value={colorMode}
-              onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MAP_COLOR_MODE_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+      {/* Canvas Viewport */}
+      <div ref={containerRef} className="relative flex-1 overflow-hidden">
+      {/* Controles flutuantes do mapa (D-05) */}
+      <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-start justify-between gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-control border border-border bg-surface/90 p-1 backdrop-blur-xs">
+          <label className="flex items-center gap-1.5 font-medium text-muted">
             <Layers className="h-3.5 w-3.5" />
             <select
               value={heatmapMode}
+              aria-label="Mapa de calor"
               onChange={(e) => onChangeHeatmapMode(e.target.value as HeatmapMode)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-ink"
             >
               {(Object.keys(HEATMAP_MODE_LABELS) as HeatmapMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -1354,27 +1217,15 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             </select>
           </label>
 
-          <button
-            type="button"
-            onClick={onToggleColorblind}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
-              colorblind
-                ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-            title="Alternar paleta acessível para daltonismo"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Daltônico
-          </button>
 
           <button
             type="button"
             onClick={() => setShowBubbles((b) => !b)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
+            aria-pressed={showBubbles}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[13px] font-medium transition ${
               showBubbles
-                ? 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? 'border-accent/50 bg-accent/15 text-accent'
+                : 'border-border text-muted hover:bg-raised'
             }`}
             title="Mostrar ou ocultar balões de reação dos habitantes"
           >
@@ -1383,31 +1234,31 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           </button>
 
           {densityMode && (
-            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[13px] font-semibold text-accent">
               Modo densidade ({livingSnapshots.length} hab)
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 rounded-control border border-border bg-surface/90 p-1 backdrop-blur-xs">
           {followPersonId !== null && (
-            <span className="mr-1 inline-flex items-center gap-1 rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-600 dark:text-sky-300">
+            <span className="mr-1 inline-flex items-center gap-1 rounded bg-accent/15 px-2 py-0.5 text-[13px] font-medium text-accent">
               <LocateFixed className="h-3 w-3" />
               Seguindo #{followPersonId}
             </span>
           )}
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(3.5, Number((z * 1.2).toFixed(2))))}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            onClick={() => setZoom((z) => Math.min(3.5, roundTo((z * 1.2), 2)))}
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Aumentar zoom"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.75, Number((z * 0.83).toFixed(2))))}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            onClick={() => setZoom((z) => Math.max(0.75, roundTo((z * 0.83), 2)))}
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Reduzir zoom"
           >
             <ZoomOut className="h-3.5 w-3.5" />
@@ -1418,7 +1269,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Centralizar mapa"
             title="Centralizar mapa"
           >
@@ -1427,8 +1278,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         </div>
       </div>
 
-      {/* Canvas Viewport */}
-      <div ref={containerRef} className="relative flex-1 overflow-hidden">
         <canvas
           ref={canvasRef}
           tabIndex={0}
@@ -1437,10 +1286,10 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           onKeyDown={(e) => {
             if (e.key === '+' || e.key === '=') {
               e.preventDefault();
-              setZoom((z) => Math.min(3.5, Number((z * 1.2).toFixed(2))));
+              setZoom((z) => Math.min(3.5, roundTo((z * 1.2), 2)));
             } else if (e.key === '-') {
               e.preventDefault();
-              setZoom((z) => Math.max(0.75, Number((z * 0.83).toFixed(2))));
+              setZoom((z) => Math.max(0.75, roundTo((z * 0.83), 2)));
             } else if (e.key === '0') {
               e.preventDefault();
               setZoom(1);
@@ -1462,10 +1311,10 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         />
 
         {primaryChallenge && (
-          <div className="pointer-events-none absolute left-3 top-3 z-20 max-w-xs rounded-xl border border-amber-500/40 bg-slate-900/85 px-3 py-2 text-[11px] text-slate-100 shadow-lg backdrop-blur-sm">
+          <div className="pointer-events-none absolute left-3 top-3 z-20 max-w-xs rounded-xl border border-warn/40 bg-surface/85 px-3 py-2 text-[13px] text-ink shadow-lg backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2 font-bold">
-              <span className="truncate text-amber-300">{primaryChallenge.namePt}</span>
-              <span className="shrink-0 text-[10px] uppercase text-slate-300">
+              <span className="truncate text-warn">{primaryChallenge.namePt}</span>
+              <span className="shrink-0 text-[11px] uppercase text-muted">
                 {primaryChallenge.phase === 'warning'
                   ? `Faltam ${Math.max(0, primaryChallenge.targetYear - viewYear)}a`
                   : primaryChallenge.phase === 'active'
@@ -1473,28 +1322,28 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     : 'Resolvido'}
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-slate-300">
+            <div className="mt-1 flex items-center justify-between text-[13px] text-muted">
               <span>Preparação coletiva</span>
-              <span className="font-bold tabular-nums text-sky-300">
-                {primaryChallenge.collectiveProgress.toFixed(0)}%
+              <span className="font-bold tabular-nums text-accent">
+                {fixedKey(primaryChallenge.collectiveProgress, 0)}%
               </span>
             </div>
-            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-raised">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400"
+                className="h-full rounded-full bg-gradient-to-r from-warn to-good"
                 style={{
                   width: `${Math.min(100, Math.max(0, primaryChallenge.collectiveProgress))}%`,
                 }}
               />
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] tabular-nums text-slate-300">
+            <div className="mt-1 flex flex-wrap gap-x-2 text-[13px] tabular-nums text-muted">
               <span>Mob.: {primaryChallenge.stanceCounts.mobilize}</span>
               <span>Abrigo: {primaryChallenge.stanceCounts.hoard}</span>
               <span>Fé: {primaryChallenge.stanceCounts.spiritual}</span>
               <span>Prot.: {primaryChallenge.stanceCounts.protest}</span>
             </div>
             {primaryChallenge.outcomeSummaryPt && (
-              <div className="mt-1 text-[10px] text-emerald-300">
+              <div className="mt-1 text-[13px] text-good">
                 {primaryChallenge.outcomeSummaryPt}
               </div>
             )}
@@ -1502,22 +1351,22 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         )}
 
         {civilizationEnded && endYear !== null && viewYear === endYear && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-[2px]">
-            <div className="pointer-events-auto rounded-xl border border-rose-500/40 bg-slate-900 px-6 py-4 text-center shadow-xl">
-              <p className="text-sm font-semibold uppercase tracking-wider text-rose-400">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-bg/70 backdrop-blur-[2px]">
+            <div className="pointer-events-auto rounded-xl border border-bad/40 bg-surface px-6 py-4 text-center shadow-xl">
+              <p className="text-sm font-semibold uppercase tracking-wider text-bad">
                 Fim da Civilização
               </p>
-              <p className="mt-1 text-lg font-bold text-white">
+              <p className="mt-1 text-lg font-bold text-ink">
                 População chegou a 0 habitantes no Ano {endYear}
               </p>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-[13px] text-muted">
                 Use a barra de tempo abaixo para fazer replay histórico ou reinicie com outro cenário.
               </p>
               {onOpenSummary && (
                 <button
                   type="button"
                   onClick={onOpenSummary}
-                  className="mt-3 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500"
+                  className="mt-3 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent transition hover:bg-accent"
                 >
                   Ver resumo final do cenário
                 </button>
@@ -1528,22 +1377,22 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
         {hovered && (
           <div
-            className="pointer-events-none fixed z-50 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs text-slate-100 shadow-xl"
+            className="pointer-events-none fixed z-50 rounded-lg border border-border bg-surface/95 px-3 py-2 text-[13px] text-ink shadow-xl"
             style={{ left: hovered.clientX + 12, top: hovered.clientY + 12 }}
           >
-            <div className="font-semibold text-white">
+            <div className="font-semibold text-ink">
               {hovered.meta?.name ?? `Pessoa #${hovered.snap.personId}`} ({hovered.snap.age} anos)
             </div>
-            <div className="mt-0.5 text-slate-300">
+            <div className="mt-0.5 text-muted">
               {DISTRICT_LABELS[hovered.snap.district]} · {SECTOR_LABELS[hovered.snap.sector]}
             </div>
-            <div className="mt-1 grid grid-cols-3 gap-2 tabular-nums text-[11px]">
+            <div className="mt-1 grid grid-cols-3 gap-2 tabular-nums text-[13px]">
               <span>Renda: {formatUsd(hovered.snap.annualIncome)}</span>
               <span>Saúde: {Math.round(hovered.snap.health)}</span>
               <span>Felic.: {Math.round(hovered.snap.happiness)}</span>
             </div>
             {(hovered.snap.challengeStance || hovered.snap.hasPrivateShelter) && (
-              <div className="mt-1 text-[10px] text-amber-300">
+              <div className="mt-1 text-[13px] text-warn">
                 {hovered.snap.challengeStance
                   ? `Postura: ${STANCE_LABEL_PT[hovered.snap.challengeStance]}`
                   : ''}
@@ -1554,32 +1403,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         )}
       </div>
 
-      {/* Compact Legend Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
-        <div className="flex flex-wrap items-center gap-3">
-          {legendItems.map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span>{item.label}</span>
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-          <span>Menor: criança</span>
-          <span>Coroa: governante</span>
-          <span>Anel: 65+ / acomp.</span>
-          <span>Linha rosa: casal</span>
-        </div>
-      </div>
     </div>
   );
 };
 
-function PaletteIcon() {
-  return (
-    <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-emerald-400 to-amber-400" />
-  );
-}

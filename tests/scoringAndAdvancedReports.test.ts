@@ -38,7 +38,10 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
       createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 30, seed: 42 }),
       30
     );
-    const snapScore = computeSnapshotScore(sim.metrics[sim.metrics.length - 1]!);
+    // S-05: a nota do ano usa o Ano 0 como referência de crescimento, como a nota do cenário.
+    const snapScore = computeSnapshotScore(sim.metrics[sim.metrics.length - 1]!, undefined, {
+      reference: sim.metrics[0]!,
+    });
     expect(snapScore.pillars).toHaveLength(6);
     expect(snapScore.overall).toBeGreaterThanOrEqual(0);
     expect(snapScore.overall).toBeLessThanOrEqual(10);
@@ -124,7 +127,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     expect(report).not.toBeNull();
     expect(report!.pillarComparisons).toHaveLength(6);
     expect(report!.metricComparisons.length).toBeGreaterThanOrEqual(8);
-    expect(report!.metricComparisons.some((r) => r.label === 'Score Anual (0–10)')).toBe(true);
+    expect(report!.metricComparisons.some((r) => r.label === 'Nota do ano (0–10)')).toBe(true);
     const gdpPerCapRow = report!.metricComparisons.find((r) => r.label === 'PIB per capita');
     expect(gdpPerCapRow).toBeDefined();
     expect(gdpPerCapRow!.deltaText).toMatch(/^([+−-]?US\$)/);
@@ -137,7 +140,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     const md = formatComparatorReportAsMarkdown(report!, templateText);
     expect(md).toContain('# Relatório Comparativo —');
     expect(md).toContain('## Síntese Analítica');
-    expect(md).toContain('## Score Geral por Pilar (0–10)');
+    expect(md).toContain('## Nota do cenário por pilar (0–10)');
     expect(md).toContain('## Estatísticas Comparativas');
 
     const mockResult = await generateComparatorNarrative(report!, {
@@ -191,7 +194,7 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     expect(mcReport.distributionRows.length).toBeGreaterThanOrEqual(8);
     expect(mcReport.finalRegimes).toEqual(mc.summary.finalRegimes);
 
-    const scoreDistRow = mcReport.distributionRows.find((r) => r.label.includes('Score Composto'));
+    const scoreDistRow = mcReport.distributionRows.find((r) => r.label.includes('Nota do cenário'));
     expect(scoreDistRow).toBeDefined();
 
     const gdpDistRow = mcReport.distributionRows.find((r) => r.label === 'PIB per capita');
@@ -204,11 +207,11 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
 
     const md = formatMonteCarloReportAsMarkdown(mcReport, templateText);
     expect(md).toContain('# Relatório Estatístico Monte Carlo');
-    expect(md).toContain('## Score por Pilar');
+    expect(md).toContain('## Nota do cenário por pilar');
     expect(md).toContain('## Distribuição no Ano 20');
     expect(md).toContain('## Distribuição de Regimes Finais (Ano 20)');
-    expect(md).toContain('Score Composto (0–10)');
-    expect(md).toContain('Score Anual (p50)');
+    expect(md).toContain('Nota do cenário (0–10)');
+    expect(md).toContain('Nota do ano (p50)');
 
     const mockResult = await generateMonteCarloNarrative(mcReport, {
       apiKey: 'fake-key',
@@ -326,8 +329,14 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
     const collapsedSnap = computeSnapshotScore(collapsedSnapshot, 28.6);
     const collapsedDemo = collapsedSnap.pillars.find((p) => p.key === 'demography')!;
     expect(collapsedDemo.score).toBeLessThan(4.5);
-    expect(collapsedSnap.overall).toBeLessThan(3.5);
-    expect(gradeLabelForScore(collapsedSnap.overall)).toBe('Crítico (E)');
+    // S-01 (Pacote F): a crise humanitária pesa nos pilares onde as variáveis estão (bem-estar,
+    // prosperidade, equidade, demografia), sem arrasto global que as contava de novo. O colapso fica
+    // abaixo de 3,5 nesses pilares e a nota cai pelo menos 2 pontos em relação ao cenário saudável.
+    // Antes: nota geral < 3,5 por causa do arrasto duplicado (ver DECISOES.md, D-16).
+    const collapsedWellbeing = collapsedSnap.pillars.find((p) => p.key === 'wellbeing')!;
+    expect(collapsedWellbeing.score).toBeLessThan(3.5);
+    expect(healthySnap.overall - collapsedSnap.overall).toBeGreaterThan(2);
+    expect(gradeLabelForScore(collapsedSnap.overall)).not.toMatch(/Bom|Excelente|Regular/);
 
     const facts = extractScenarioSummaryFacts({
       scenario: baseSim.scenario,

@@ -43,13 +43,13 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'mortality-calibration',
     topicPt: 'Calibração da expectativa de vida, leitos hospitalares e longevidade tecnológica',
     assumptionPt:
-      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, capacidade de leitos hospitalares, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base de Gompertz usa mortalityCalibrationMultiplier (0,64) para atingir e0 ≈ 72,0 anos no Ano 0 (chegando perto de 80 anos no Ano 100 do baseline), com redução gradual via tecnologia médica limitada por minTechMortalityFactor e penalidade severa quando há déficit crítico de leitos e infraestrutura.',
+      'A saúde individual converge para um equilíbrio específico por idade, fragilidade, acesso médico, capacidade de leitos hospitalares, estresse, fome, moradia e poluição (evitando saturação artificial em 100). A curva base usa mortalidade infantil (0–1 ano, com acesso a cuidados individuais/públicos e teto/piso fisiológicos), mortalidade de 1–4 e 5–14 anos, e curva de Gompertz a partir dos 15 anos calibrada por adultGompertzCoeff para atingir e0 ≈ 72 anos no Ano 0 do baseline, com redução gradual via tecnologia médica limitada por minTechMortalityFactor e penalidade severa quando há déficit crítico de leitos e infraestrutura.',
   },
   {
     id: 'tech-frontier-and-baumol',
     topicPt: 'Fronteira tecnológica, efeito Baumol e equilíbrio agrícola',
     assumptionPt:
-      'O avanço tecnológico sofre rendimentos decrescentes perto da fronteira (techFrontierDamping), enquanto custos urbanos e consumo mínimo acompanham parcialmente a produtividade. Quando há déficit alimentar, preços agrícolas sobem e o mercado realoca mão de obra para suprir a demanda básica; economias de mercado mantêm desemprego friccional.',
+      'A taxa base nominal de avanço tecnológico (0,5%–3,0%/ano) é modulada por rendimentos decrescentes perto da fronteira (techFrontierDamping), capital humano, massa crítica e atrito institucional — resultando na linha de base em crescimento observado de ~0,45%–0,57%/ano com Estado (e ~0,09%–0,16%/ano em anarquia). Custos urbanos e consumo mínimo acompanham parcialmente a produtividade.',
   },
   {
     id: 'happiness-material-and-repression',
@@ -61,13 +61,13 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
     id: 'fertility-calibration',
     topicPt: 'Calibração da fertilidade total e transição demográfica',
     assumptionPt:
-      'Como apenas 1 casal está formalmente casado no JSON inicial (preservando as biografias originais), a TFR potencial do ano 0 usa a prevalência de união de referência enquanto casamentos se formam a partir do ano 1; fertilityCalibrationMultiplier calibra o baseline para TFR ≈ 2,3 no início, evoluindo organicamente na transição demográfica para ~1,6 filho por mulher no Ano 100 conforme crescem renda, escolaridade e longevidade.',
+      'A fecundidade responde organicamente a renda, escolaridade, acesso a moradia, intervalo pós-parto (lastBirthYear) e sobrevivência infantil (média móvel de 10 anos), sem teto rígido artificial nem termostato de população-alvo. fertilityCalibrationMultiplier calibra o baseline inicial para TFR ≈ 2,3 filhos por mulher, evoluindo na transição demográfica conforme mudam escolaridade, saúde infantil e urbanização.',
   },
   {
     id: 'endogenous-politics-and-elections',
     topicPt: 'Eleições periódicas, sucessão e transições de regime',
     assumptionPt:
-      'Regimes com participação política >= 0,6 realizam eleições a cada 4 anos em que adultos votam conforme seus 5 eixos de valores, ajustando gradualmente impostos, redistribuição, saúde, educação e laicidade. Crises graves de legitimidade escolhem sucessores alinhados aos valores médios da população e podem desencadear transições de regime, acompanhadas pela distribuição de regimes finais no Monte Carlo.',
+      'Os cidadãos carregam 5 eixos contínuos de valores: authority, tradition, collectivism, nationalism (−1 a +1) e pragmatism (0 a 1). Regimes com participação política >= 0,6 realizam eleições a cada 4 anos, atualmente com candidato único selecionado por proximidade (argmax) à média da população (sem alternância efetiva até M-04). Crises graves de legitimidade escolhem sucessores e podem desencadear transições de regime.',
   },
   {
     id: 'environmental-feedback',
@@ -89,27 +89,27 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'city-environments',
-    topicPt: 'Ambientes e contextos iniciais da cidade',
+    topicPt: 'Ambientes, teto espacial e calibração inicial da cidade',
     assumptionPt:
-      'O módulo de Ambiente ajusta condições iniciais (saúde ambiental, fertilidade do solo, tecnologia, capital, moradia, segurança) e multiplicadores regionais de seca, produção de alimentos e natalidade, mantendo a mesma coorte base para experimentos contrafactuais comparáveis.',
+      'O módulo de Ambiente ajusta condições iniciais (saúde ambiental, fertilidade do solo, tecnologia, capital, moradia, segurança) e multiplicadores regionais. Na calibração atual da linha de base (pré-M-11), foodMultiplier (0,90× árido), initialTechnology (1,55× Metrópole Tech) e initialCapitalMultiplier (+45% no Polo Industrial) são neutralizados na normalização do Ano 0 em PIB e colheita (1,55× eleva apenas o custo de vida inicial). O teto espacial atual usa baseSpatialPopCap = 100 × 12 × 1,4 (1.680) mais bônus de verticalização tecnológica (observado até 2.824 hab.).',
   },
   {
     id: 'overall-composite-score',
-    topicPt: 'Score Geral (0,00–10,00) por 6 pilares ponderados',
+    topicPt: 'Nota do ano e Nota do cenário (0,00–10,00) por 6 pilares ponderados',
     assumptionPt:
-      'O Score Geral sintetiza 6 pilares normalizados (Bem-Estar & Saúde 25%, Prosperidade Econômica 20%, Equidade & Inclusão 18%, Instituições & Liberdade 15%, Sustentabilidade Ambiental 12%, Vitalidade Demográfica 10%), ponderando 60% do estado final + 40% da média histórica, menos penalidade por rupturas de regime (até −0,80). Na Vitalidade Demográfica, a fecundidade abaixo da reposição (< 2,1) sofre penalização assimétrica e perdas populacionais superiores a 25% no longo prazo aplicam redutor proporcional de até −2,00 pts no pilar. Trata-se de índice heurístico comparativo e não medida empírica absoluta.',
+      'A Nota do ano é o retrato de um ano. A Nota do cenário resume a trajetória. As duas combinam 6 pilares (Bem-Estar & Saúde 25%, Prosperidade Econômica 20%, Equidade & Inclusão 18%, Instituições & Liberdade 15%, Sustentabilidade Ambiental 12%, Vitalidade Demográfica 10%) por média geométrica ponderada, e cada variável conta em um pilar só: fome e estresse no bem-estar, desemprego na prosperidade, pobreza extrema na equidade, liberdade percebida nas instituições e expectativa de vida na demografia. A prosperidade pontua o crescimento real do PIB per capita desde o Ano 0 (de −0,5% a +2% ao ano). A equidade é multiplicada pela suficiência (renda mediana adulta sobre o custo de subsistência). A demografia pontua estabilidade e razão de dependência, não o tamanho da população. A Nota do cenário pondera 60% da média dos últimos 20 anos e 40% da média histórica, soma ao bem-estar as mortes prematuras por 1.000 habitantes-ano e desconta 0,25 ponto por troca de regime por século (até −0,80). O teto de 6,20 quando a liberdade fica abaixo de 18% é uma penalidade normativa opcional, desligada por padrão. Os pesos são juízo de valor: há perfis prontos (Equilibrado, Bem-estar, Liberdade, Sustentabilidade). Com uma semente só, a nota é uma história possível; para comparar cenários, use a mediana e a faixa p10–p90 de 20 sementes. Trata-se de índice heurístico comparativo e não medida empírica absoluta.',
   },
   {
     id: 'society-challenges',
     topicPt: 'Desafios da Sociedade & Reação Comportamental dos Cidadãos',
     assumptionPt:
-      'Desafios programáveis (Impacto de Meteoro, Apagão Tecnológico, Chuva de Dinheiro, Muro Urbano, Inverno Solar e Avanço Radical da Longevidade) possuem fase de alerta prévio e fase ativa. Cada habitante (>= 14 anos) reage conforme seus 5 eixos de valores, religiosidade, escolaridade, riqueza relativa e legitimidade do regime (Mobilizar, Abrigo Privado, Fé, Protestar ou Adaptar), combinando a aderência popular com a capacidade do modelo de governo para determinar o desfecho.',
+      'Desafios programáveis (Impacto de Meteoro, Apagão Tecnológico, Chuva de Dinheiro, Muro Urbano, Inverno Solar e Avanço Radical da Longevidade) possuem fase de alerta prévio e fase ativa. Cada habitante (>= 14 anos) reage conforme seus 5 eixos de valores, religiosidade, escolaridade, riqueza relativa e legitimidade do regime (Mobilizar, Abrigo Privado, Fé, Protestar ou Adaptar). Observação da linha de base (pré-M-18/M-20): no Inverno Solar, a redução de soilFertility aplicada pelo desafio é sobrescrita no mesmo ano pela convergência ambiental.',
   },
   {
     id: 'progressive-welfare-and-reserves',
-    topicPt: 'Sustentabilidade fiscal, bem-estar progressivo e preços de equilíbrio',
+    topicPt: 'Sustentabilidade fiscal, escassez e limiar de subsistência vs pobreza',
     assumptionPt:
-      'Transferências sociais e investimentos públicos em saúde e educação dependem da arrecadação e das reservas fiscais do governo, escalando em proporção progressiva sem criar moeda infinita. Os preços de bens e serviços reagem de forma elástica à oferta e demanda reais sem travamento artificial em piso fixo.',
+      'Transferências sociais e investimentos públicos em saúde e educação escalam sobre o orçamento efetivo. O índice de escassez (o modelo não tem moeda nem nível de preços acumulado) mede o custo relativo da subsistência: opera na faixa configurada [0,70; 4,00] (piso 0,98 em planejamento central) com reversão anual para 1,0 (0,6 × atual + 0,4 × alvo), permanecendo na faixa observada de 0,94 a 1,57. A linha de pobreza extrema usa <= US$ 785/ano (indexado pelo custo de vida), abaixo do custo base de subsistência adulta de US$ 900/ano (logo rendas entre US$ 785 e US$ 900 geram fome parcial mesmo na faixa moderada).',
   },
   {
     id: 'underground-religion-floor',

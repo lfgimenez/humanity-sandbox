@@ -1,3 +1,23 @@
+/** FNV-1a 32-bit hash of a label. */
+function hashLabel(label: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < label.length; i++) {
+    h ^= label.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Murmur3-style avalanche mix of two 32-bit words. */
+function mix32(a: number, b: number): number {
+  let h = (a ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = (h ^ b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
 /**
  * Deterministic 32-bit PRNG based on Mulberry32.
  * Purely deterministic with explicit seed state.
@@ -6,8 +26,19 @@ export class SeededPRNG {
   private state: number;
 
   constructor(seed: number) {
-    // Normalize seed to an unsigned 32-bit integer
-    this.state = (Math.floor(seed) >>> 0) || 1;
+    // Normalize seed to an unsigned 32-bit integer. Seed 0 gets its own constant so it is not
+    // an alias of seed 1 (M-22).
+    const s = Math.floor(seed) >>> 0;
+    this.state = s === 0 ? 0x9e3779b9 : s;
+  }
+
+  /**
+   * M-22: derives an independent substream from the current state without advancing it.
+   * The stream is a pure function of (this.state, label, salt): consuming draws from one fork
+   * never changes any other fork derived from the same root.
+   */
+  fork(label: string, salt = 0): SeededPRNG {
+    return new SeededPRNG(mix32(mix32(this.state, hashLabel(label)), salt >>> 0));
   }
 
   static fromState(state: number): SeededPRNG {

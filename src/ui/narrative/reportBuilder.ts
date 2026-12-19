@@ -5,6 +5,7 @@ import {
   computeScenarioScore,
   computeSmoothedInfantMortalityRate,
   computeSnapshotScore,
+  SINGLE_SEED_NOTE_PT,
 } from '../../engine/scoring';
 import type {
   ActiveChallengeState,
@@ -22,6 +23,7 @@ import type {
   YearMetrics,
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatUsd } from '../utils/format';
+import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export function pluralPt(count: number, singular: string, plural: string): string {
   return Math.abs(count) === 1 ? singular : plural;
@@ -68,6 +70,7 @@ export interface ScenarioFullReport {
   endYear: number;
   durationYears: number;
   civilizationEnded: boolean;
+  endCause?: string | null;
   governmentStartPt: string;
   governmentEndPt: string;
   economyStartPt: string;
@@ -235,6 +238,7 @@ export function buildScenarioFullReport(params: {
   metrics: YearMetrics[];
   events: SimulationEvent[];
   civilizationEnded: boolean;
+  endCause?: string | null;
   lineageReport: LineageReport | null;
   decreesAppliedCount: number;
   city?: CityState | null;
@@ -248,6 +252,7 @@ export function buildScenarioFullReport(params: {
     metrics,
     events,
     civilizationEnded,
+    endCause = null,
     lineageReport,
     decreesAppliedCount,
     city,
@@ -307,6 +312,13 @@ export function buildScenarioFullReport(params: {
       { decimalsForDelta: 1, suffix: 'a', higherIsBetter: 'positive' }
     ),
     makeRow(
+      'Idade média ao morrer (10a)',
+      first.meanAgeAtDeath ?? first.lifeExpectancy,
+      last.meanAgeAtDeath ?? last.lifeExpectancy,
+      (v) => `${formatNum(v, 1)} anos`,
+      { decimalsForDelta: 1, suffix: 'a', higherIsBetter: 'positive' }
+    ),
+    makeRow(
       'Fertilidade total (TFR)',
       first.totalFertilityRate,
       last.totalFertilityRate,
@@ -350,7 +362,7 @@ export function buildScenarioFullReport(params: {
       (v) => `${formatNum(v, 1)}%`,
       { decimalsForDelta: 1, suffix: ' pp', higherIsBetter: 'neutral' }
     ),
-    makeRow('Índice de preços', first.priceIndex, last.priceIndex, (v) => formatNum(v, 2), {
+    makeRow('Índice de escassez', first.priceIndex, last.priceIndex, (v) => formatNum(v, 2), {
       decimalsForDelta: 2,
       higherIsBetter: 'neutral',
     }),
@@ -573,7 +585,7 @@ export function buildScenarioFullReport(params: {
       gini: formatNum(m.incomeGini, 2),
       happiness: formatNum(m.avgHappiness, 1),
       envHealth: `${formatNum(m.environmentHealth, 1)}%`,
-      annualScore: formatNum(computeSnapshotScore(m).overall, 2),
+      annualScore: formatNum(computeSnapshotScore(m, undefined, { reference: metrics[0] }).overall, 2),
     };
   });
 
@@ -585,6 +597,7 @@ export function buildScenarioFullReport(params: {
     endYear: last.year,
     durationYears: scenario.durationYears,
     civilizationEnded,
+    endCause,
     governmentStartPt: scenario.government.namePt,
     governmentEndPt: activeGovernmentNamePt,
     economyStartPt: scenario.economy.namePt,
@@ -640,18 +653,24 @@ export function formatReportAsMarkdown(
   lines.push(
     `- **Período:** Ano ${report.startYear} → Ano ${report.endYear} (horizonte configurado: ${report.durationYears} anos) · **Semente:** ${report.seed} · **Ambiente:** ${report.environmentNamePt}`
   );
+  if (report.civilizationEnded) {
+    lines.push(
+      `- **Status:** Civilização extinta no Ano ${report.endYear}${report.endCause ? ` · **Causa:** ${report.endCause}` : ''}`
+    );
+  }
   lines.push(
     `- **Instituições:** Governo ${report.governmentEndPt} (${report.governmentAlignmentPt}, polarização ${report.polarizationPct}%) · Economia ${report.economyEndPt} · Política Religiosa ${report.religiousPolicyPt}`
   );
   lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
   lines.push(
-    `- **Score Geral (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
+    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
   );
+  lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Decomposição do Score Geral por Pilares');
+  lines.push('## Decomposição da Nota do cenário por pilares');
   lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
   lines.push('|---|---:|---:|---|');
   for (const p of report.score.pillars) {
@@ -685,7 +704,7 @@ export function formatReportAsMarkdown(
 
   if (report.trajectoryCheckpoints.length > 0) {
     lines.push('## Marcos Temporais da Trajetória');
-    lines.push('| Ano | População | PIB/hab | Gini | Felicidade | Saúde Ambiental | Score Anual |');
+    lines.push('| Ano | População | PIB/hab | Gini | Felicidade | Saúde Ambiental | Nota do ano |');
     lines.push('|---:|---:|---:|---:|---:|---:|---:|');
     for (const cp of report.trajectoryCheckpoints) {
       lines.push(

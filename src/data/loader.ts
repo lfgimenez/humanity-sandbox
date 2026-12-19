@@ -1,4 +1,5 @@
 import { SIMULATION_CONFIG } from '../engine/config';
+import { areCloseBloodRelatives } from '../engine/demography';
 import { buildInitialHouseholds } from '../engine/households';
 import type { SeededPRNG } from '../engine/prng';
 import type {
@@ -111,7 +112,7 @@ function classifyTieRelation(relacao: string): {
 }
 
 function inferInitialSector(raw: RawPerson): Sector {
-  if (raw.idade < 16) return 'none';
+  if (raw.idade < 18) return 'none';
   const occ = normalizeStr(raw.ocupacao);
   const bio = normalizeStr(raw.bio);
 
@@ -228,7 +229,7 @@ function generateTraits(raw: RawPerson, prng: SeededPRNG): {
   let riskPropensity = prng.range(0.15, 0.75);
   let healthFragility = prng.range(0.1, 0.65);
 
-  if (bio.includes('estud') || bio.includes('engenheir') || bio.includes('professor') || bio.includes('médic') || bio.includes('medic') || bio.includes('contador')) {
+  if (bio.includes('estud') || bio.includes('engenheir') || bio.includes('professor') || bio.includes('medic') || bio.includes('contador')) {
     conscientiousness += 0.12;
   }
   if (bio.includes('empreendedor') || bio.includes('startup') || bio.includes('migr') || bio.includes('motoboy')) {
@@ -264,6 +265,115 @@ function addUniqueId(arr: number[], id: number): void {
   if (!arr.includes(id)) arr.push(id);
 }
 
+function pairInitialAdults(
+  persons: Person[],
+  cfg: typeof SIMULATION_CONFIG.initialCohort,
+  prng: SeededPRNG
+): void {
+  const adults20to50 = persons.filter((p) => {
+    const age = -p.birthYear;
+    return age >= 20 && age <= 50;
+  });
+  if (adults20to50.length < 2) return;
+
+  const targetShare = 0.6;
+  let partneredCount = adults20to50.filter((p) => p.partnerId !== null).length;
+  const singles = adults20to50.filter(
+    (p) => p.partnerId === null && p.maritalStatus === 'single'
+  );
+  const jitterById = new Map<number, number>();
+  for (const p of singles) {
+    jitterById.set(p.id, prng.next() * 2.5);
+  }
+
+  const totalByRegion = new Map<string, number>();
+  const partneredByRegion = new Map<string, number>();
+  for (const p of adults20to50) {
+    totalByRegion.set(p.region, (totalByRegion.get(p.region) ?? 0) + 1);
+    if (p.partnerId !== null) {
+      partneredByRegion.set(p.region, (partneredByRegion.get(p.region) ?? 0) + 1);
+    }
+  }
+
+  const isEligiblePair = (a: Person, b: Person, maxAgeGap: number): boolean => {
+    if (a.id === b.id || a.sex === b.sex) return false;
+    if (areCloseBloodRelatives(a, b)) return false;
+    if (a.ties.some((t) => t.targetId === b.id && t.category === 'family')) return false;
+    return Math.abs(-a.birthYear - -b.birthYear) <= maxAgeGap;
+  };
+
+  while (
+    Math.abs(partneredCount + 2 - adults20to50.length * targetShare) <=
+    Math.abs(partneredCount - adults20to50.length * targetShare)
+  ) {
+    let bestPair: [number, number] | null = null;
+    let bestScore = -Infinity;
+
+    for (const maxAgeGap of [12, 16]) {
+      for (let i = 0; i < singles.length; i++) {
+        const a = singles[i]!;
+        if (a.partnerId !== null) continue;
+        for (let j = i + 1; j < singles.length; j++) {
+          const b = singles[j]!;
+          if (b.partnerId !== null) continue;
+          if (!isEligiblePair(a, b, maxAgeGap)) continue;
+
+          const sameRegion = a.region === b.region ? 100 : 0;
+          const sameReligion = a.religion === b.religion ? 12 : 0;
+          const sameDistrict = a.district === b.district ? 8 : 0;
+          const ageDiff = Math.abs(-a.birthYear - -b.birthYear);
+          const eduDiff = Math.abs(a.education - b.education);
+          const regShareA =
+            (partneredByRegion.get(a.region) ?? 0) / Math.max(1, totalByRegion.get(a.region) ?? 1);
+          const regShareB =
+            (partneredByRegion.get(b.region) ?? 0) / Math.max(1, totalByRegion.get(b.region) ?? 1);
+          const regionBalanceBonus =
+            (regShareA < targetShare ? 6 : 0) + (regShareB < targetShare ? 6 : 0);
+
+          const score =
+            sameRegion +
+            sameReligion +
+            sameDistrict +
+            regionBalanceBonus -
+            ageDiff * 0.75 -
+            eduDiff * 2 +
+            (jitterById.get(a.id) ?? 0) +
+            (jitterById.get(b.id) ?? 0);
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestPair = [i, j];
+          }
+        }
+      }
+      if (bestPair !== null) break;
+    }
+
+    if (bestPair === null) break;
+    const a = singles[bestPair[0]]!;
+    const b = singles[bestPair[1]]!;
+    a.maritalStatus = 'married';
+    b.maritalStatus = 'married';
+    a.partnerId = b.id;
+    b.partnerId = a.id;
+    addUniqueTie(a, {
+      targetId: b.id,
+      relation: b.sex === 'F' ? 'esposa' : 'marido',
+      category: 'family',
+      strength: cfg.tieStrengthByCategory.family,
+    });
+    addUniqueTie(b, {
+      targetId: a.id,
+      relation: a.sex === 'F' ? 'esposa' : 'marido',
+      category: 'family',
+      strength: cfg.tieStrengthByCategory.family,
+    });
+    partneredByRegion.set(a.region, (partneredByRegion.get(a.region) ?? 0) + 1);
+    partneredByRegion.set(b.region, (partneredByRegion.get(b.region) ?? 0) + 1);
+    partneredCount += 2;
+  }
+}
+
 export interface LoadedInitialWorld {
   persons: Person[];
   households: Household[];
@@ -286,13 +396,14 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
       topOnePercentIndex = i;
     }
 
+    const isMinor = raw.idade < 18;
     const bracket = parseIncomeBracket(raw.renda);
     const baseIncome = cfg.baseIncomeByBracket[bracket];
     const noiseFactor = 1 + prng.range(-cfg.incomeNoiseRange, cfg.incomeNoiseRange);
-    const annualIncome = Math.max(100, Math.round(baseIncome * noiseFactor));
+    const annualIncome = isMinor ? 0 : Math.max(100, Math.round(baseIncome * noiseFactor));
 
     const wealthMult = cfg.wealthMultiplierByBracket[bracket];
-    const wealth = Math.round(annualIncome * wealthMult);
+    const wealth = isMinor ? 0 : Math.round(annualIncome * wealthMult);
 
     const religion = parseReligion(raw.religiao);
     const religiosity = computeReligiosity(raw, religion, prng);
@@ -365,6 +476,7 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
       partnerId: null,
       parentIds: [],
       childrenIds: [],
+      lastBirthYear: null,
       ancestorFounderIds: [raw.id],
       values,
       engagement,
@@ -427,10 +539,16 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
         // A is parent of B
         addUniqueId(personA.childrenIds, personB.id);
         addUniqueId(personB.parentIds, personA.id);
+        if (personA.sex === 'F') {
+          personA.lastBirthYear = Math.max(personA.lastBirthYear ?? -999, personB.birthYear);
+        }
       } else if (info.familyRole === 'child') {
         // A is child of B
         addUniqueId(personA.parentIds, personB.id);
         addUniqueId(personB.childrenIds, personA.id);
+        if (personB.sex === 'F') {
+          personB.lastBirthYear = Math.max(personB.lastBirthYear ?? -999, personA.birthYear);
+        }
       } else if (info.familyRole === 'spouse') {
         personA.maritalStatus = 'married';
         personA.partnerId = personB.id;
@@ -465,6 +583,9 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
       strength: cfg.tieStrengthByCategory.family,
     });
   }
+
+  // Pair compatible single adults aged 20-50 up to ~60% union before forming households (M-07)
+  pairInitialAdults(persons, cfg, prng);
 
   // Build coherent households and align member districts
   const { households, nextHouseholdId } = buildInitialHouseholds(persons, prng);
@@ -533,8 +654,9 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
     institutional: makeDistrict('institutional', 'Setor Institucional', false, 0, 0),
   };
 
-  const totalWealth = persons.reduce((sum, p) => sum + p.wealth, 0);
-  const initialCapital = Math.max(500000, Math.round(totalWealth * 0.45));
+  const totalWealth = persons.reduce((sum, p) => sum + Math.max(0, p.wealth), 0);
+  const initialPublicCapital = Math.max(150000, Math.round(totalWealth * 0.35));
+  const initialCapital = Math.max(500000, Math.round(totalWealth + initialPublicCapital));
   const schoolAgeCount = persons.filter((p) => (p.birthYear * -1) >= 6 && (p.birthYear * -1) <= 17).length;
   const jobSlack = SIMULATION_CONFIG.city.initialJobSlackRatio;
 
@@ -564,11 +686,15 @@ export function loadInitialCohort(rawData: RawHumanityData, prng: SeededPRNG): L
     },
     security: 0.7,
     capital: initialCapital,
+    publicCapital: initialPublicCapital,
     initialCapital,
+    referenceCapitalPerCapita: persons.length > 0 ? initialCapital / persons.length : 10000,
     technology: 1.0,
     priceIndex: 1.0,
     treasury: 0,
     medicalMortalityMultiplier: 1.0,
+    recentInfantSurvival10y: 0.985,
+    recentInfantHistory10y: [],
     environmentHealth: SIMULATION_CONFIG.environment.initialHealth,
     soilFertility: 1.0,
     sectorProductivityA: {

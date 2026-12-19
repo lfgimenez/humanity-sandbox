@@ -9,7 +9,6 @@ export const SIMULATION_CONFIG = {
     initialJobSlackRatio: 0.03,
     initialHealthBedsPerPerson: 0.15,
     initialSchoolSeatsSlack: 0.18,
-    maxPopulationMultiplierCap: 12,
   },
 
   initialCohort: {
@@ -21,10 +20,10 @@ export const SIMULATION_CONFIG = {
       high: 45000,
     } satisfies Record<IncomeBracket, number>,
     wealthMultiplierByBracket: {
-      extreme: 0.3,
-      moderate: 1.0,
-      middle: 4.0,
-      high: 15.0,
+      extreme: 0.1,
+      moderate: 0.32,
+      middle: 0.78,
+      high: 1.55,
     } satisfies Record<IncomeBracket, number>,
     /** Top 1% person holds ~40% of total city wealth */
     topOnePercentWealthShare: 0.4,
@@ -63,16 +62,18 @@ export const SIMULATION_CONFIG = {
     subsistenceCostChild: 500,
     childFoodUnitRequirement: 0.6,
     adultFoodUnitRequirement: 1.0,
-    capitalDepreciationRate: 0.05,
+    /** Aggregate Cobb-Douglas capital income share α in Y = A·T·K^α·L^(1-α) (M-14) */
+    capitalShareAlpha: 0.3,
+    capitalDepreciationRate: 0.035,
     minTechGrowthRate: 0.005,
     maxTechGrowthRate: 0.03,
     /** Share of net investment allocated to physical productive capital vs urban expansion */
-    investmentToCapitalShare: 0.55,
+    investmentToCapitalShare: 0.8,
     /** Housing units are households (avg ~2 people), so unit cost reflects a family dwelling */
-    housingExpansionCostPerUnit: 11500,
-    jobExpansionCostPerSlot: 7500,
-    bedExpansionCostPerSlot: 9000,
-    schoolSeatExpansionCostPerSlot: 5500,
+    housingExpansionCostPerUnit: 5600,
+    jobExpansionCostPerSlot: 3700,
+    bedExpansionCostPerSlot: 4400,
+    schoolSeatExpansionCostPerSlot: 2700,
     povertyThresholdsUsd: {
       extremeMax: 785,
       moderateMax: 2500,
@@ -94,12 +95,22 @@ export const SIMULATION_CONFIG = {
 
   environment: {
     initialHealth: 82,
-    industrialDegradationWeight: 1.45,
-    populationPressureWeight: 0.45,
-    outputDegradationWeight: 0.25,
     cleanTechThreshold: 1.25,
-    maxCleanTechBonus: 1.6,
-    infraRecoveryWeight: 0.9,
+    /** M-18: share of the gap closed per year when pressure pushes the environment down. */
+    pressureResponseRate: 0.12,
+    /** M-18: peak logistic regeneration rate (share of the gap per year at health 50). */
+    regenerationRate: 0.04,
+    /** M-18: below this health the ecosystem regenerates at a fraction of the normal rate. */
+    hysteresisThreshold: 30,
+    hysteresisRegenFactor: 0.5,
+    /** M-18: persistent soil damage (erosion) accumulated per year below the erosion threshold. */
+    erosionThreshold: 30,
+    erosionRate: 0.006,
+    soilRecoveryRate: 0.002,
+    soilRecoveryThreshold: 50,
+    maxSoilDamage: 0.6,
+    /** M-18: below this fertility the harvest falls with the square of the soil. */
+    soilYieldKnee: 0.5,
     droughtThreshold: 55,
     maxDroughtPenalty: 0.08,
   },
@@ -111,14 +122,11 @@ export const SIMULATION_CONFIG = {
     elderSlopePerYear: 1.05,
     ageCeilingFloor: 28,
     careAccessCenter: 0.55,
-    careAccessScale: 13,
-    maxMedicalTechBonus: 9,
-    medicalTechLogScale: 6.5,
+    careAccessScale: 13.5,
     fragilityTargetPenalty: 18,
     stressTargetWeight: 0.24,
     envTargetPenaltyMultiplier: 4.5,
     homelessTargetPenalty: 16,
-    hungerTargetPenalty: 36,
     targetMin: 8,
     targetMax: 96,
     recoveryRate: 0.22,
@@ -126,20 +134,21 @@ export const SIMULATION_CONFIG = {
   },
 
   mortality: {
-    infantBaseRate: 0.02, // 0 to 1 year
-    childBaseRate: 0.001, // 1 to 14 years
-    adultGompertzCoeff: 0.0002,
-    adultGompertzExp: 0.085,
-    adultBaseCap: 0.6,
+    infantBaseRate: 0.017, // q0_ref (age < 1)
+    infantHungerCoeff: 2.4, // a
+    infantCareLackCoeff: 2.0, // b
+    infantHomelessCoeff: 1.05, // c
+    infantMinRate: 0.003, // 3‰ floor (M-10)
+    infantMaxRate: 0.15, // 150‰ ceiling (M-10)
+    toddlerBaseRate: 0.0014, // 1 to 4 years distinct child mortality rate (M-10)
+    childBaseRate: 0.00024, // 5 to 14 years (strictly below age 15 Gompertz start)
+    adultGompertzCoeff: 0.000079,
+    adultGompertzExp: 0.086,
     healthFactorMin: 0.56,
     healthFactorMax: 4.0,
     hungerMortalityMultiplier: 2.0,
-    /**
-     * Calibrates raw Gompertz+health curve to initial baseline life expectancy ≈ 72 years (Section 4.8).
-     */
-    mortalityCalibrationMultiplier: 0.64,
-    techMortalityReductionCoeff: 0.22,
-    minTechMortalityFactor: 0.56,
+    techMortalityReductionCoeff: 0.42,
+    minTechMortalityFactor: 0.31,
     maxAnnualMortalityProb: 0.95,
     maternalBaseRisk: 0.004,
   },
@@ -149,7 +158,6 @@ export const SIMULATION_CONFIG = {
     marriageMaxAge: 50,
     baseMarriageProbability: 0.25,
     baseDivorceProbability: 0.02,
-    referenceUnionPrevalenceYear0: 0.62,
   },
 
   fertility: {
@@ -164,21 +172,26 @@ export const SIMULATION_CONFIG = {
     ],
     unpartneredMultiplier: 0.15,
     twinsProbability: 0.015,
-    parentReligionInheritanceProb: 0.9,
-    fertilityCalibrationMultiplier: 1.66,
-    minFertilityFactor: 0.2,
-    maxFertilityFactor: 2.4,
+    fertilityCalibrationMultiplier: 3.4,
+    minFertilityFactor: 0,
+    maxFertilityFactor: 4.5,
   },
 
   culture: {
-    tieDriftRate: 0.06,
-    institutionalDriftRate: 0.04,
+    tieDriftRate: 0.004,
+    institutionalDriftRate: 0.01,
     educationTraditionDecay: 0.012,
     educationReligiosityDecay: 0.01,
     crisisStressThreshold: 55,
     crisisReligiosityBoost: 0.018,
     crisisAuthoritarianBoost: 0.02,
     polarizationRate: 0.015,
+    reactanceRepressionThreshold: 0.5,
+    reactanceHappinessThreshold: 45,
+    reactanceRate: 0.045,
+    annualValueNoiseStd: 0.028,
+    inheritanceValueNoiseStd: 0.36,
+    inheritanceSingleParentNoiseStd: 0.38,
     minConversionProb: 0.005,
     maxConversionProb: 0.02,
   },
@@ -206,14 +219,38 @@ export const SIMULATION_CONFIG = {
       security: 0.2,
       perceivedFreedom: 0.2,
     },
-    legitimacyThreshold: 0.35,
-    baseYearsBeforeCrisis: 3,
-    repressionYearsBonus: 5,
-    baseCrisisProbability: 0.22,
-    crisisProbabilityIncrementPerYear: 0.12,
+    /** M-01: legitimacy at which the annual rupture hazard equals `hazardBase`. */
+    referenceLegitimacy: 0.5,
+    hazardBase: 0.01,
+    hazardLegitimacySlope: 8,
+    hazardFamineShock: 3,
+    hazardInequalityShock: 1,
+    hazardEconomicCrisisShock: 1,
+    hazardChallengeShock: 1.5,
+    hazardYouthBoost: 4,
+    hazardYouthDecayYears: 12,
+    hazardRepressionShield: 0.6,
+    hazardMax: 0.5,
+    /** M-21: succession crisis shock, successor affinity and transition costs. */
+    hazardSuccessionShock: 1.5,
+    successorAffinityBeta: 4,
+    collapseAnarchyWeight: 3,
+    policyCarryoverShare: 0.3,
+    transitionConflictProductionMultiplier: 0.9,
+    transitionCapitalLoss: 0.05,
+    /** M-03: state formation from anarchy. */
+    stateFormationBase: 0.01,
+    stateFormationAuthority: 0.1,
+    stateFormationInsecurity: 0.15,
     electionIntervalYears: 4,
     minParticipationForElection: 0.6,
     electionPolicyStep: 0.05,
+    /** M-04: half-width of the band around the policy baseline that elections can move. */
+    electionPolicyBand: 0.1,
+    electionVoteNoise: 0.12,
+    electionRetrospectiveWeight: 0.25,
+    /** M-04: annual engagement update (schooling, liberty, stress). */
+    engagementAdjustRate: 0.05,
   },
 
   migration: {
@@ -241,11 +278,23 @@ export const SIMULATION_CONFIG = {
   },
 } as const;
 
-export function computeEffectiveEconomyTech(
-  technology: number,
-  econId?: EconomicPresetId
-): number {
-  if (econId === 'green_economy' && technology > 1.5) {
+/** M-28: economy reference used by the cost and technology helpers (module or preset id). */
+export type EconomyRef = EconomicPresetId | { circularEconomy?: boolean };
+
+/** M-28: preset ids with a circular economy, registered by institutions.ts from the presets. */
+const circularEconomyIds = new Set<string>();
+
+export function registerCircularEconomy(id: string): void {
+  circularEconomyIds.add(id);
+}
+
+function isCircularEconomy(econ?: EconomyRef): boolean {
+  if (econ === undefined) return false;
+  return typeof econ === 'string' ? circularEconomyIds.has(econ) : Boolean(econ.circularEconomy);
+}
+
+export function computeEffectiveEconomyTech(technology: number, econ?: EconomyRef): number {
+  if (isCircularEconomy(econ) && technology > 1.5) {
     return 1.5 + Math.pow(technology - 1.5, 0.65);
   }
   return technology;
@@ -254,9 +303,9 @@ export function computeEffectiveEconomyTech(
 export function computeLivingCostIndex(
   technology: number,
   priceIndex: number,
-  econId?: EconomicPresetId
+  econ?: EconomyRef
 ): number {
-  const effectiveTech = computeEffectiveEconomyTech(technology, econId);
+  const effectiveTech = computeEffectiveEconomyTech(technology, econ);
   const livingStandardScale =
     1 + Math.max(0, effectiveTech - 1) * SIMULATION_CONFIG.economy.subsistenceTechElasticity;
   return Math.max(0.5, priceIndex * livingStandardScale);

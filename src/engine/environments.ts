@@ -20,6 +20,7 @@ export const CITY_ENVIRONMENTS: Record<CityEnvironmentId, CityEnvironmentPreset>
     foodMultiplier: 1.0,
     fertilityMultiplier: 1.0,
     eventProbMultipliers: {},
+    usesCohortBaseline: true,
   },
   arid_climate: {
     id: 'arid_climate',
@@ -43,6 +44,7 @@ export const CITY_ENVIRONMENTS: Record<CityEnvironmentId, CityEnvironmentPreset>
       drought: 2.0,
       natural_disaster: 1.4,
     },
+    minEcoPolicyMultiplier: 0.72,
   },
   industrial_boom: {
     id: 'industrial_boom',

@@ -1,0 +1,599 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;cursor:pointer}
+.t-dark{--bg:#0c1418;--sf:#131e24;--sr:#1a2830;--bd:#2a3b45;--tx:#e6edf0;--mu:#9db0ba;--ac:#3fb6c8;--on:#06181c;--good:#4cc38a;--warn:#e0a030;--bad:#ef6b85;--q1:#1f5560;--q2:#2b7d8c;--q3:#3fb6c8;--q4:#8fd6e0;--q5:#dff4f7}
+.t-light{--bg:#f4f6f7;--sf:#ffffff;--sr:#eef2f3;--bd:#d3dbde;--tx:#14212a;--mu:#4d5f6b;--ac:#0b6e7f;--on:#ffffff;--good:#1d7a4f;--warn:#a86400;--bad:#b3324a;--q1:#bfe3e8;--q2:#7cc3cd;--q3:#2f97a8;--q4:#0b6e7f;--q5:#073f49}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+</style>
+</head><body>
+
+<div class="t-dark" style="min-height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--bg); color: var(--tx); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.45">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 10px 20px; background: var(--sf); border-bottom: 1px solid var(--bd)">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9.5" fill="none" style="stroke: var(--ac)" stroke-width="1.5"></circle><circle cx="7.5" cy="9" r="1.7" style="fill: var(--ac)"></circle><circle cx="13.5" cy="7.5" r="1.7" style="fill: var(--ac)"></circle><circle cx="12" cy="14" r="1.7" style="fill: var(--ac)"></circle></svg>
+<span style="font-size: 15px; font-weight: 600">Sandbox da Humanidade</span>
+</div>
+<a href="novo-experimento.html" style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--bd); border-radius: 6px; background: var(--sr)">
+<span style="font-weight: 500">Democracia liberal</span>
+<span class="num" style="color: var(--mu); font-size: 12px">semente 42</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>
+</a>
+<nav aria-label="Modos" style="display: flex; gap: 4px; margin: 0 auto; padding: 3px; background: var(--sr); border-radius: 8px">
+<a href="simular.html" aria-current="page" style="padding: 7px 18px; border-radius: 6px; background: var(--sf); font-weight: 600; box-shadow: 0 0 0 1px var(--bd)">Simular</a>
+<a href="comparar.html" style="padding: 7px 18px; border-radius: 6px; color: var(--mu); font-weight: 500">Comparar</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--bd); border-radius: 6px; background: transparent; color: var(--tx)">Intervir <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+<button type="button" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--ac); color: var(--on); font-weight: 600">Relatório</button>
+<button type="button" aria-label="Alternar tema claro e escuro" style="width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--bd); border-radius: 6px; background: transparent; color: var(--tx)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor"></path></svg></button>
+</div>
+</header>
+
+<section aria-label="Indicadores do ano" style="display: flex; flex-wrap: wrap; gap: 1px; background: var(--bd); border-bottom: 1px solid var(--bd)">
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">População</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">185</span> <span style="color: var(--mu); font-size: 12px">habitantes</span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,17.8 4.6,16.0 9.1,18.0 13.7,16.7 18.3,17.3 22.9,16.3 27.4,15.4 32.0,14.7 36.6,13.9 41.1,11.7 45.7,11.9 50.3,9.3 54.9,6.8 59.4,2.6 64.0,2.0" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--good)">+7 em 10 anos</span>
+</div>
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">Renda por pessoa</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">US$ 117 mil</span> <span style="color: var(--mu); font-size: 12px"></span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,17.8 4.6,18.0 9.1,17.5 13.7,16.8 18.3,15.7 22.9,15.7 27.4,13.9 32.0,12.6 36.6,10.9 41.1,12.1 45.7,8.7 50.3,7.7 54.9,4.5 59.4,3.7 64.0,2.0" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--good)">+26% em 10 anos</span>
+</div>
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">Desigualdade</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">0,42</span> <span style="color: var(--mu); font-size: 12px">Gini</span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,2.0 4.6,11.4 9.1,12.0 13.7,12.1 18.3,13.0 22.9,17.5 27.4,14.6 32.0,12.9 36.6,14.1 41.1,9.0 45.7,11.2 50.3,13.9 54.9,18.0 59.4,13.5 64.0,16.6" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--good)">−0,02 em 10 anos</span>
+</div>
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">Felicidade</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">76</span> <span style="color: var(--mu); font-size: 12px">de 100</span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,18.0 4.6,8.3 9.1,8.0 13.7,6.1 18.3,4.5 22.9,5.2 27.4,5.0 32.0,2.9 36.6,2.9 41.1,4.6 45.7,3.0 50.3,2.9 54.9,2.3 59.4,2.4 64.0,2.0" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--mu)">+1 em 10 anos</span>
+</div>
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">Expectativa de vida</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">83,2</span> <span style="color: var(--mu); font-size: 12px">anos</span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,10.6 4.6,11.0 9.1,18.0 13.7,8.4 18.3,7.0 22.9,6.2 27.4,5.6 32.0,3.5 36.6,2.7 41.1,3.1 45.7,2.6 50.3,2.2 54.9,2.0 59.4,2.2 64.0,2.2" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--mu)">estável em 10 anos</span>
+</div>
+
+<div style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: var(--sf)">
+<span class="lab">Legitimidade</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="white-space: nowrap"><span class="num" style="font-size: 20px; font-weight: 500">72%</span> <span style="color: var(--mu); font-size: 12px"></span></span>
+<svg aria-hidden="true" width="48" height="20" viewBox="0 0 64 20" preserveAspectRatio="none" style="flex: 0 1 48px; min-width: 24px"><polyline points="0.0,17.2 4.6,18.0 9.1,16.0 13.7,9.6 18.3,7.4 22.9,6.7 27.4,6.4 32.0,5.9 36.6,4.7 41.1,8.6 45.7,5.2 50.3,3.9 54.9,2.0 59.4,3.7 64.0,2.2" fill="none" style="stroke: var(--mu)" stroke-width="1.5"></polyline></svg>
+</div>
+<span class="num" style="font-size: 12px; white-space: nowrap; color: var(--mu)">+1 p.p. em 10 anos</span>
+</div>
+
+<button type="button" style="flex: 1 1 190px; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border: 0; background: var(--sr); color: var(--tx); text-align: left">
+<span class="lab">Nota do cenário · 500 anos</span>
+<span style="display: flex; align-items: baseline; gap: 8px"><span class="num" style="font-size: 26px; font-weight: 500; color: var(--ac)">7,8</span><span style="font-weight: 600">Muito bom</span></span>
+<span style="font-size: 12px; color: var(--mu)">Uma história possível</span>
+</button>
+</section>
+
+<main style="flex: 1; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px">
+<section aria-label="Palco" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; background: var(--sf); border: 1px solid var(--bd); border-radius: 10px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--bd)">
+<div role="tablist" aria-label="Visões" style="display: flex; gap: 2px">
+<button type="button" role="tab" aria-selected="true" style="padding: 7px 12px; border: 0; border-radius: 6px; background: var(--sr); color: var(--tx); font-weight: 600">Cidade</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 7px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--mu)">Fluxos</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 7px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--mu)">Séculos</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 7px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--mu)">Gráficos</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<label for="lente" class="lab">Lente</label>
+<select id="lente" style="min-height: 32px; padding: 0 8px; border: 1px solid var(--bd); border-radius: 6px; background: var(--sf); color: var(--tx); font: inherit"><option>Renda</option><option>Religião</option><option>Felicidade</option><option>Idade</option></select>
+</div>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg)">
+<svg role="img" aria-label="Mapa da cidade no Ano 212: 185 habitantes em seis distritos, coloridos por faixa de renda" viewBox="0 0 900 470" style="display: block; width: 100%; height: auto">
+
+<g>
+<rect x="30" y="30" width="270" height="195" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="44" y="54" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Bairro Alto</text>
+<text x="286" y="54" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">28</text>
+</g>
+
+<g>
+<rect x="315" y="30" width="270" height="120" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="329" y="54" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Setor Institucional</text>
+<text x="571" y="54" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">14</text>
+</g>
+
+<g>
+<rect x="315" y="165" width="270" height="275" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="329" y="189" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Centro Comercial</text>
+<text x="571" y="189" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">34</text>
+</g>
+
+<g>
+<rect x="30" y="240" width="270" height="200" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="44" y="264" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Vila Operária</text>
+<text x="286" y="264" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">52</text>
+</g>
+
+<g>
+<rect x="600" y="30" width="270" height="195" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="614" y="54" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Zona Industrial</text>
+<text x="856" y="54" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">31</text>
+</g>
+
+<g>
+<rect x="600" y="240" width="270" height="200" rx="10" style="fill: var(--sf); stroke: var(--bd)"></rect>
+<text x="614" y="264" style="fill: var(--mu); font-size: 12px; font-weight: 500; letter-spacing: .04em">Cinturão Rural</text>
+<text x="856" y="264" text-anchor="end" style="fill: var(--mu); font-size: 12px; font-family: 'IBM Plex Mono', monospace">26</text>
+</g>
+
+
+<circle cx="67.2" cy="87.1" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="100.6" cy="84.9" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="130.3" cy="88.5" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="164.8" cy="85.5" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="199.8" cy="86.0" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="230.7" cy="89.0" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="259.6" cy="87.3" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="62.8" cy="123.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="97.4" cy="119.0" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="134.4" cy="122.7" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="162.4" cy="125.2" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="200.3" cy="121.1" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="227.0" cy="118.9" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="264.3" cy="120.5" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="64.1" cy="155.9" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="102.2" cy="157.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="130.4" cy="155.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="166.3" cy="158.9" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="201.3" cy="154.2" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="230.2" cy="161.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="260.5" cy="153.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="66.3" cy="193.4" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="95.9" cy="194.3" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="130.4" cy="194.2" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="165.2" cy="195.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="201.8" cy="193.0" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="230.2" cy="193.1" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="264.3" cy="191.1" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="349.8" cy="85.8" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="385.8" cy="90.2" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="416.6" cy="86.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="446.8" cy="87.8" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="485.1" cy="89.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="515.5" cy="88.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="552.4" cy="83.7" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="353.0" cy="116.5" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="381.6" cy="120.0" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="414.8" cy="119.8" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="448.6" cy="121.1" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="479.9" cy="121.7" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="511.8" cy="120.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="551.6" cy="122.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="352.3" cy="226.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="380.7" cy="228.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="415.5" cy="225.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="446.2" cy="224.8" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="483.4" cy="230.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="513.1" cy="227.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="547.7" cy="226.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="352.9" cy="270.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="387.5" cy="269.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="418.0" cy="271.4" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="447.9" cy="269.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="481.4" cy="272.4" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="513.1" cy="272.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="545.6" cy="269.5" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="352.0" cy="312.7" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="383.3" cy="316.7" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="419.6" cy="314.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="452.9" cy="315.2" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="486.0" cy="314.6" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="516.7" cy="317.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="547.7" cy="315.4" r="5" style="fill: var(--q5); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="351.4" cy="361.9" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="386.2" cy="355.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="414.5" cy="359.1" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="452.1" cy="362.9" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="483.9" cy="361.7" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="516.5" cy="357.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="551.6" cy="360.4" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="354.9" cy="404.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="387.0" cy="400.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="413.3" cy="399.7" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="451.8" cy="406.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="482.6" cy="404.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="513.9" cy="400.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="59.8" cy="291.6" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="86.2" cy="294.4" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="105.1" cy="293.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="130.0" cy="291.8" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="152.9" cy="290.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="173.7" cy="292.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="199.7" cy="292.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="222.0" cy="289.2" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="242.7" cy="295.6" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="271.5" cy="291.5" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="58.3" cy="318.8" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="83.5" cy="314.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="108.0" cy="313.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="132.5" cy="317.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="153.9" cy="318.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="173.9" cy="312.9" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="196.0" cy="314.4" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="223.8" cy="316.7" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="241.7" cy="315.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="266.8" cy="318.9" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="59.1" cy="344.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="82.6" cy="340.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="111.0" cy="341.9" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="133.0" cy="338.9" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="155.5" cy="340.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="176.9" cy="340.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="203.4" cy="342.5" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="223.6" cy="341.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="244.6" cy="343.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="271.5" cy="339.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="61.8" cy="367.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="87.4" cy="366.1" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="105.8" cy="368.3" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="128.7" cy="365.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="155.4" cy="366.3" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="179.3" cy="367.8" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="199.3" cy="361.2" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="225.6" cy="366.0" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="245.0" cy="365.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="268.6" cy="360.9" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="58.3" cy="385.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="87.1" cy="391.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="104.2" cy="385.0" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="132.1" cy="386.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="154.5" cy="392.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="175.3" cy="385.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="197.4" cy="388.6" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="220.6" cy="390.5" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="245.4" cy="389.5" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="270.8" cy="390.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="58.4" cy="409.4" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="83.2" cy="410.8" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="638.3" cy="88.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="661.9" cy="88.7" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="693.8" cy="89.9" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="718.3" cy="89.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="746.5" cy="84.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="777.6" cy="90.5" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="806.8" cy="91.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="832.8" cy="87.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="632.0" cy="124.7" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="660.2" cy="123.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="692.3" cy="120.1" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="720.8" cy="124.5" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="753.0" cy="123.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="774.5" cy="121.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="809.0" cy="120.5" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="835.3" cy="120.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="634.4" cy="155.0" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="659.8" cy="154.6" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="689.6" cy="157.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="721.6" cy="157.4" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="746.6" cy="161.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="776.9" cy="155.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="809.0" cy="157.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="833.6" cy="157.5" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="637.3" cy="191.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="661.1" cy="192.5" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="693.2" cy="189.0" r="5" style="fill: var(--q4); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="722.7" cy="193.8" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="745.8" cy="193.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="778.0" cy="192.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="806.5" cy="193.1" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="638.1" cy="294.2" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="666.8" cy="297.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="705.6" cy="296.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="738.2" cy="297.8" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="768.4" cy="298.1" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="800.5" cy="300.2" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="835.3" cy="298.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="639.1" cy="334.2" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="672.6" cy="330.9" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="702.0" cy="335.8" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="735.9" cy="337.2" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="771.7" cy="338.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="803.2" cy="338.0" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="830.8" cy="331.1" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="632.7" cy="370.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="670.7" cy="372.8" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="704.9" cy="370.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="736.2" cy="368.6" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="766.9" cy="372.4" r="5" style="fill: var(--q1); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="797.8" cy="368.5" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="832.6" cy="371.7" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="635.7" cy="409.2" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="665.4" cy="408.3" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="700.2" cy="407.6" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="734.7" cy="405.9" r="5" style="fill: var(--q3); stroke: var(--bg)" stroke-width="1"></circle>
+
+<circle cx="768.9" cy="405.4" r="5" style="fill: var(--q2); stroke: var(--bg)" stroke-width="1"></circle>
+
+</svg>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--bd); background: var(--sf)">
+<span style="color: var(--mu)">Clique em um habitante para acompanhar a vida dele</span>
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="lab">Renda</span><span style="color: var(--mu)">menor</span>
+<span aria-hidden="true" style="display: flex; gap: 2px"><span style="width: 14px; height: 10px; background: var(--q1)"></span><span style="width: 14px; height: 10px; background: var(--q2)"></span><span style="width: 14px; height: 10px; background: var(--q3)"></span><span style="width: 14px; height: 10px; background: var(--q4)"></span><span style="width: 14px; height: 10px; background: var(--q5)"></span></span>
+<span style="color: var(--mu)">maior</span>
+</div>
+</div>
+</div>
+</section>
+
+<aside aria-label="Leitura" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; background: var(--sf); border: 1px solid var(--bd); border-radius: 10px; overflow: hidden">
+<div role="tablist" aria-label="Painel" style="display: flex; border-bottom: 1px solid var(--bd)">
+
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mu); font-weight: 500">Resumo</button>
+
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mu); font-weight: 500">Nota</button>
+
+<button type="button" role="tab" aria-selected="true" style="flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid var(--ac); background: transparent; color: var(--tx); font-weight: 600">Crônica</button>
+
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mu); font-weight: 500">Pessoas</button>
+
+</div>
+
+
+
+
+
+
+<ol style="list-style: none; margin: 0; padding: 6px 18px 18px; display: flex; flex-direction: column">
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 205</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><span>Seca, segundo ano seguido</span></li>
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 204</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><span>Seca</span></li>
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 193</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><span>Seca, até o Ano 194</span></li>
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 189</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><span>Crise econômica durante uma seca</span></li>
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 180</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><span>Crise econômica durante uma seca</span></li>
+<li style="display: grid; grid-template-columns: 64px 16px 1fr; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bd)"><span class="num" style="color: var(--mu)">Ano 135</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><span>Pandemia</span></li>
+<li style="padding: 12px 0; color: var(--mu)">A crônica fala só ao pausar. Eventos pessoais ficam na aba Pessoas.</li>
+</ol>
+
+
+
+</aside>
+</main>
+
+<footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 20px; background: var(--sf); border-top: 1px solid var(--bd)">
+<button type="button" aria-label="Reproduzir" style="width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--ac); color: var(--on)">
+
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 1.5 12 7l-8.5 5.5z" fill="currentColor"></path></svg>
+</button>
+<div role="group" aria-label="Velocidade" style="display: flex; padding: 3px; background: var(--sr); border-radius: 6px">
+<button type="button" class="num" style="min-width: 40px; min-height: 30px; border: 0; border-radius: 4px; background: transparent; color: var(--mu)">1×</button>
+<button type="button" class="num" aria-pressed="true" style="min-width: 40px; min-height: 30px; border: 0; border-radius: 4px; background: var(--sf); color: var(--tx); box-shadow: 0 0 0 1px var(--bd)">5×</button>
+<button type="button" class="num" style="min-width: 40px; min-height: 30px; border: 0; border-radius: 4px; background: transparent; color: var(--mu)">20×</button>
+</div>
+<div style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="position: relative; height: 16px">
+<svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 1.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 5.0%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 6.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 8.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 8.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 11.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 13.0%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 14.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 21.0%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 25.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 25.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 35.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 37.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 38.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 38.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 40.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 48.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 54.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 56.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 59.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 59.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 60.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 62.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 63.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 63.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 70.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 74.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 75.6%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 75.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 81.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 81.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 84.8%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 90.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 90.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 92.2%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 92.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 97.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 8px; left: 99.4%; margin-left: -4px"><path d="M6 1 11 11H1z" style="fill: var(--warn)"></path></svg>
+<svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 2.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 3.2%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 4.2%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 5.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 6.4%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 7.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 8.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 14.2%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 15.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 15.4%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 16.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 24.8%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 25.8%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 30.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 31.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 32.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 33.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 36.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 37.8%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 51.6%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 53.4%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 61.8%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 70.4%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 79.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 87.0%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg><svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" style="position: absolute; top: 0; left: 99.8%; margin-left: -4px"><path d="M6 1 11 6 6 11 1 6z" style="fill: var(--bad)"></path></svg>
+<svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 6.2%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 6.4%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 18.0%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 27.0%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 57.8%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg><svg aria-hidden="true" width="8" height="8" viewBox="0 0 12 12" style="position: absolute; top: 4px; left: 67.8%; margin-left: -4px"><circle cx="6" cy="6" r="5" style="fill: var(--mu)"></circle></svg>
+</div>
+<div role="slider" tabindex="0" aria-label="Ano" aria-valuemin="0" aria-valuemax="500" aria-valuenow="212" style="position: relative; height: 18px; border-radius: 4px; background: var(--sr); overflow: visible">
+<div style="position: absolute; inset: 0 57.6% 0 0; border-radius: 4px 0 0 4px; background: var(--ac); opacity: .28"></div>
+<span style="position: absolute; left: 8px; top: 1px; font-size: 11px; color: var(--tx)">Democracia liberal · sem troca de regime</span>
+<div style="position: absolute; left: 42.4%; top: -5px; width: 3px; height: 28px; margin-left: -1px; border-radius: 2px; background: var(--tx)"></div>
+</div>
+<div class="num" style="display: flex; justify-content: space-between; font-size: 11px; color: var(--mu)"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<span class="num" style="font-size: 18px; font-weight: 500">Ano 212 <span style="color: var(--mu); font-size: 13px">de 500</span></span>
+<span style="font-size: 12px; color: var(--warn)">Revendo o passado</span>
+</div>
+<button type="button" aria-label="Mais controles de tempo" style="width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--bd); border-radius: 6px; background: transparent; color: var(--tx)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><circle cx="3" cy="8" r="1.5" fill="currentColor"></circle><circle cx="8" cy="8" r="1.5" fill="currentColor"></circle><circle cx="13" cy="8" r="1.5" fill="currentColor"></circle></svg></button>
+</footer>
+</div>
+</body></html>

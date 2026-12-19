@@ -1,7 +1,7 @@
-import { getCityEnvironment } from './environments';
 import type {
   DecreeDefinition,
   DecreeId,
+  GovernmentModule,
   PolicyPatch,
   SimulationEvent,
   SimulationState,
@@ -54,9 +54,62 @@ export const DECREE_CATALOG: Record<DecreeId, DecreeDefinition> = {
   },
 };
 
+/**
+ * M-04: a decree or reform changes the policy baseline by the same amount it changes the active
+ * government, so later elections move policy around the decreed level instead of undoing it.
+ */
+function carryPolicyChangeToBaseline(
+  state: SimulationState,
+  before: GovernmentModule
+): void {
+  const baseline = state.policyBaseline;
+  if (!baseline) return;
+  const after = state.activeGovernment as unknown as Record<string, unknown>;
+  const prev = before as unknown as Record<string, unknown>;
+  const base = baseline as unknown as Record<string, unknown>;
+  for (const key of Object.keys(after)) {
+    const a = after[key];
+    const b = prev[key];
+    if (typeof a === 'number' && typeof b === 'number' && typeof base[key] === 'number' && a !== b) {
+      base[key] = Number(((base[key] as number) + (a - b)).toFixed(4));
+    }
+  }
+}
+
+/** M-20: the same decree cannot be repeated within this many years. */
+export const DECREE_MIN_INTERVAL_YEARS = 10;
+/** M-20: one-off cost of a decree, as a share of last year's GDP, paid from the treasury. */
+export const DECREE_COST_SHARE_OF_GDP = 0.04;
+
+/** M-20: year from which the decree can be applied again, or null when it is available now. */
+export function decreeAvailableFromYear(state: SimulationState, decreeId: DecreeId): number | null {
+  const last = [...state.appliedDecrees].reverse().find((d) => d.decreeId === decreeId);
+  if (!last) return null;
+  const nextYear = last.year + DECREE_MIN_INTERVAL_YEARS;
+  return state.year < nextYear ? nextYear : null;
+}
+
 export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): SimulationEvent {
   const def = DECREE_CATALOG[decreeId];
+  const blockedUntil = decreeAvailableFromYear(state, decreeId);
+  if (blockedUntil !== null) {
+    const refused: SimulationEvent = {
+      year: state.year,
+      type: 'decree',
+      descriptionPt: `Decreto recusado: ${def.namePt} só pode ser repetido a partir do Ano ${blockedUntil}.`,
+      metadata: { decreeId, refused: true, availableFromYear: blockedUntil },
+    };
+    state.events.push(refused);
+    return refused;
+  }
+  // M-20: the one-off part of a decree (beds, seats, land, cleanup) is paid from the treasury;
+  // with a short treasury it is delivered in proportion to what was paid.
+  const lastGdp = state.metrics[state.metrics.length - 1]?.gdp ?? 0;
+  const cost = DECREE_COST_SHARE_OF_GDP * lastGdp;
+  const funded = cost > 0 ? clamp(state.city.treasury / cost, 0, 1) : 1;
+  if (cost > 0) state.city.treasury = Math.max(0, state.city.treasury - funded * cost);
   const gov = state.activeGovernment;
+  const govBefore = { ...gov };
   const econ = state.activeEconomy;
   const rel = state.activeReligionPolicy;
 
@@ -67,30 +120,30 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
       break;
     }
     case 'agrarian_reform': {
-      const envPreset = getCityEnvironment(state.city.environmentId);
-      state.city.foodPerFarmerBase *= 1.12;
-      state.city.jobs.agriculture += 6;
-      state.city.soilFertility = clamp(
-        Number((state.city.soilFertility + 0.06).toFixed(3)),
-        0.55,
-        envPreset.maxSoilFertility
-      );
+      // M-20: productivity gains add up to at most 1.5x; the soil gain is a stock (soilBonus),
+      // since soil fertility is recomputed from the environment every year.
+      const boostBefore = state.city.agrarianDecreeBoost ?? 1;
+      const boostAfter = Math.min(1.5, boostBefore * (1 + 0.12 * funded));
+      state.city.foodPerFarmerBase *= boostAfter / boostBefore;
+      state.city.agrarianDecreeBoost = boostAfter;
+      state.city.jobs.agriculture += Math.round(6 * funded);
+      state.city.soilBonus = Math.min(0.15, (state.city.soilBonus ?? 0) + 0.06 * funded);
       break;
     }
     case 'emergency_health_investment': {
       gov.healthSpending = clamp(Number((gov.healthSpending + 0.2).toFixed(3)), 0, 1);
-      state.city.healthBeds += 10;
+      state.city.healthBeds += Math.round(10 * funded);
       break;
     }
     case 'education_expansion': {
       gov.educationSpending = clamp(Number((gov.educationSpending + 0.2).toFixed(3)), 0, 1);
-      state.city.schoolSeats += 12;
+      state.city.schoolSeats += Math.round(12 * funded);
       break;
     }
     case 'green_transition': {
       gov.infraSpending = clamp(Number((gov.infraSpending + 0.15).toFixed(3)), 0, 1);
       econ.innovationIncentive = clamp(Number((econ.innovationIncentive + 0.1).toFixed(3)), 0, 1);
-      state.city.environmentHealth = clamp(state.city.environmentHealth + 14, 10, 100);
+      state.city.environmentHealth = clamp(state.city.environmentHealth + 14 * funded, 0, 100);
       break;
     }
     case 'religious_freedom_act': {
@@ -120,6 +173,7 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
     }
   }
 
+  carryPolicyChangeToBaseline(state, govBefore);
   state.appliedDecrees.push({ year: state.year, decreeId });
   const event: SimulationEvent = {
     year: state.year,
@@ -133,7 +187,9 @@ export function applyDecreeToState(state: SimulationState, decreeId: DecreeId): 
 
 export function applyPolicyPatchToState(state: SimulationState, patch: PolicyPatch): SimulationEvent {
   if (patch.government) {
+    const govBefore = { ...state.activeGovernment };
     Object.assign(state.activeGovernment, patch.government);
+    carryPolicyChangeToBaseline(state, govBefore);
   }
   if (patch.economy) {
     Object.assign(state.activeEconomy, patch.economy);

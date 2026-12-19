@@ -9,6 +9,7 @@ import type {
   GlobalEventType,
   GovernmentModule,
   Person,
+  ReligiousPolicyModule,
   ResidentialDistrictId,
   ScheduledEvent,
   SimulationEvent,
@@ -38,6 +39,8 @@ export interface EventAggregatedEffects {
   productionMultiplier: number;
   unemploymentShock: number;
   stressAdd: number;
+  /** M-20: annual chance of direct death from an impact (sheltered people face 30% of it). */
+  directDeathRisk?: number;
 }
 
 function triggerSingleEvent(
@@ -133,13 +136,13 @@ function triggerSingleEvent(
 
     case 'medical_advance': {
       city.medicalMortalityMultiplier = Math.max(
-        0.35,
+        0.3,
         city.medicalMortalityMultiplier * (1 - cfg.medicalAdvanceMortalityReduction)
       );
       logs.push({
         year,
         type: 'global_event',
-        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu permanentemente a mortalidade base em 5%.`,
+        descriptionPt: `${EVENT_NAMES_PT[type]} reduziu em 5% a mortalidade sensível à medicina (ponderada por idade e acesso).`,
         metadata: {
           eventType: type,
           medicalMortalityMultiplier: Number(city.medicalMortalityMultiplier.toFixed(3)),
@@ -153,7 +156,7 @@ function triggerSingleEvent(
       const d = city.districts[targetDistrict];
       const housingLoss = Math.max(1, Math.floor(d.housingCapacity * cfg.naturalDisasterHousingLossRatio));
       d.housingCapacity = Math.max(2, d.housingCapacity - housingLoss);
-      city.capital = Math.max(10000, city.capital * (1 - cfg.naturalDisasterCapitalLoss));
+      city.capital = Math.max(0, city.capital * (1 - cfg.naturalDisasterCapitalLoss));
       logs.push({
         year,
         type: 'global_event',
@@ -188,6 +191,35 @@ function triggerSingleEvent(
   }
 }
 
+export function computeMedicalAdvanceProbability(
+  baseProb: number,
+  city: CityState,
+  persons: Person[],
+  gov: GovernmentModule
+): number {
+  if (baseProb <= 0 || city.healthBeds <= 0 || gov.healthSpending <= 0) return 0;
+  const living = persons.filter((p) => p.alive);
+  const livingCount = living.length;
+  if (livingCount < 25) return 0;
+
+  const avgEdu = living.reduce((s, p) => s + p.education, 0) / livingCount;
+  if (avgEdu <= 0) return 0;
+
+  const popCriticalMass = Math.max(0.05, Math.min(1, livingCount / 60));
+  const hospitalCoverage = Math.min(1.2, city.healthBeds / Math.max(1, livingCount * 0.14));
+  const techFactor = Math.max(0, Math.min(2.2, city.technology));
+  const eduFactor = Math.max(0, Math.min(1.4, avgEdu / 2.2));
+  const healthSpendingFactor = Math.max(0, Math.min(1.6, gov.healthSpending / 0.5));
+  return (
+    baseProb *
+    popCriticalMass *
+    hospitalCoverage *
+    techFactor *
+    eduFactor *
+    healthSpendingFactor
+  );
+}
+
 /**
  * Step 1 of Annual Cycle: expires finished multi-year events, runs scheduled manual events,
  * and rolls stochastic global events (with environmental feedback increasing drought risk).
@@ -202,7 +234,8 @@ export function processGlobalEvents(
   gov: GovernmentModule,
   lastLegitimacy: number,
   logs: SimulationEvent[],
-  prng: SeededPRNG
+  prng: SeededPRNG,
+  relPolicy?: ReligiousPolicyModule
 ): ActiveGlobalEvent[] {
   const stillActive: ActiveGlobalEvent[] = [];
   for (const ev of activeEvents) {
@@ -211,7 +244,7 @@ export function processGlobalEvents(
     }
   }
 
-  for (const sched of scheduledEvents) {
+  scheduledEvents.forEach((sched, idx) => {
     if (sched.year === year) {
       triggerSingleEvent(
         year,
@@ -220,11 +253,11 @@ export function processGlobalEvents(
         persons,
         stillActive,
         logs,
-        prng,
+        prng.fork(`evento-agendado:${sched.type}`, year * 64 + (idx % 64)),
         sched.targetDistrict
       );
     }
-  }
+  });
 
   if (year >= 1) {
     const envCfg = SIMULATION_CONFIG.environment;
@@ -256,23 +289,56 @@ export function processGlobalEvents(
       if (evType === 'tech_boom') {
         p *= popTechCriticalMass * humanCapitalTechFactor;
       }
+      if (evType === 'medical_advance') {
+        p = computeMedicalAdvanceProbability(p, city, persons, gov);
+      }
       if (evType === 'drought' && p > 0) {
         p = Math.min(0.4, p + envDroughtExtra);
       }
-      if (p > 0 && prng.chance(p)) {
-        triggerSingleEvent(year, evType, city, persons, stillActive, logs, prng);
+      // M-22: one substream per exogenous event type, always one uniform draw per year, so the
+      // same seed yields the same droughts, pandemics and crises regardless of the regime.
+      const typeStream = prng.fork(`evento:${evType}`, year);
+      const roll = typeStream.next();
+      if (p > 0 && roll < p) {
+        triggerSingleEvent(year, evType, city, persons, stillActive, logs, typeStream);
       }
     }
 
     if (lastLegitimacy < 0.4 && gov.repression >= 0.4) {
       const conflictProb = Math.min(0.28, (0.4 - lastLegitimacy) * 0.4 + gov.repression * 0.12);
-      if (prng.chance(conflictProb)) {
-        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, prng);
+      const conflictStream = prng.fork('evento:internal_conflict', year);
+      if (conflictStream.chance(conflictProb)) {
+        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, conflictStream);
+      }
+    }
+
+    // M-19: persecuted religious minorities raise the risk of internal conflict.
+    const persecution = religiousPersecutionPressure(persons, relPolicy);
+    if (persecution > 0 && !stillActive.some((e) => e.type === 'internal_conflict')) {
+      const sectarianStream = prng.fork('evento:conflito_religioso', year);
+      if (sectarianStream.chance(persecution)) {
+        triggerSingleEvent(year, 'internal_conflict', city, persons, stillActive, logs, sectarianStream);
       }
     }
   }
 
   return stillActive;
+}
+
+/** M-19: annual chance of sectarian conflict from a persecuted minority (0 when tolerant). */
+export function religiousPersecutionPressure(persons: Person[], relPolicy?: ReligiousPolicyModule): number {
+  if (!relPolicy || !relPolicy.officialReligion || relPolicy.tolerance >= 0.4) return 0;
+  let living = 0;
+  let minority = 0;
+  for (const p of persons) {
+    if (!p.alive) continue;
+    living += 1;
+    if (p.religion !== relPolicy.officialReligion || (p.privateReligion && p.privateReligion !== p.religion)) {
+      minority += 1;
+    }
+  }
+  if (living === 0) return 0;
+  return Math.min(0.15, (minority / living) * (0.4 - relPolicy.tolerance) * 0.5);
 }
 
 export function aggregateEventEffects(activeEvents: ActiveGlobalEvent[]): EventAggregatedEffects {

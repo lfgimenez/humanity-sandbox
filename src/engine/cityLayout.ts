@@ -102,9 +102,12 @@ export function assignHouseholdTile(
   const maxY = b.yMax - 1;
 
   if (prng) {
+    // M-22: cosmetic placement draws from its own substream and never consumes the caller's
+    // stream, so map positions cannot shift births, deaths or any other module's draws.
+    const layout = prng.fork('layout', householdId);
     return {
-      tileX: prng.int(minX, maxX),
-      tileY: prng.int(minY, maxY),
+      tileX: layout.int(minX, maxX),
+      tileY: layout.int(minY, maxY),
     };
   }
 

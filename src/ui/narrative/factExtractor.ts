@@ -109,6 +109,7 @@ export interface ScenarioSummaryFacts {
   endYear: number;
   durationYears: number;
   civilizationEnded: boolean;
+  endCause?: string | null;
   governmentStartPt: string;
   governmentEndPt: string;
   economyStartPt: string;
@@ -397,6 +398,7 @@ export function extractScenarioSummaryFacts(params: {
   metrics: YearMetrics[];
   events: SimulationEvent[];
   civilizationEnded: boolean;
+  endCause?: string | null;
   lineageReport: LineageReport | null;
   decreesAppliedCount: number;
 }): ScenarioSummaryFacts | null {
@@ -407,6 +409,7 @@ export function extractScenarioSummaryFacts(params: {
     metrics,
     events,
     civilizationEnded,
+    endCause = null,
     lineageReport,
     decreesAppliedCount,
   } = params;
@@ -464,6 +467,7 @@ export function extractScenarioSummaryFacts(params: {
     endYear: last.year,
     durationYears: scenario.durationYears,
     civilizationEnded,
+    endCause,
     governmentStartPt: scenario.government.namePt,
     governmentEndPt: activeGovernmentNamePt,
     economyStartPt: scenario.economy.namePt,

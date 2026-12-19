@@ -1,6 +1,5 @@
 import { Award, Check, Columns2, Copy, Download, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useAccessibleModal } from '../../hooks/useAccessibleModal';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import {
   type ComparatorFullReport,
@@ -10,6 +9,8 @@ import {
 import { formatNum } from '../../utils/format';
 import { triggerFileDownload } from '../../utils/scenarioIO';
 import { GeminiKeyPanel } from './GeminiKeyPanel';
+import { Modal } from '../../primitives';
+import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
 
 interface ComparatorReportModalProps {
   open: boolean;
@@ -28,8 +29,6 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   colorA,
   colorB,
 }) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-  useAccessibleModal(open, modalRef, onClose);
 
   const [tab, setTab] = useState<'report' | 'gemini'>('report');
   const [copied, setCopied] = useState(false);
@@ -77,29 +76,19 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-5 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="comparator-report-title"
-    >
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-800 dark:bg-slate-900"
-      >
+    <Modal open={open} onClose={onClose} labelledBy="comparator-report-title" size="5xl" tall>
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <Columns2 className="h-4 w-4 text-sky-500" />
+            <Columns2 className="h-4 w-4 text-accent" />
             <div>
               <h2
                 id="comparator-report-title"
-                className="text-sm font-bold text-slate-900 dark:text-white"
+                className="text-sm font-bold text-ink"
               >
                 Relatório Comparativo & Análise IA
               </h2>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              <p className="text-[13px] text-muted">
                 Semente {report.seed} · {report.sideA.label} vs {report.sideB.label}
               </p>
             </div>
@@ -109,17 +98,17 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
             <div
               role="tablist"
               aria-label="Seções do relatório comparativo"
-              className="flex items-center rounded-lg border border-slate-300 p-0.5 text-xs dark:border-slate-700"
+              className="flex items-center rounded-lg border border-border p-0.5 text-[13px]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={tab === 'report'}
                 onClick={() => setTab('report')}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   tab === 'report'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-accent text-on-accent'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 Relatório Comparativo
@@ -129,15 +118,15 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                 role="tab"
                 aria-selected={tab === 'gemini'}
                 onClick={() => setTab('gemini')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold transition ${
                   tab === 'gemini'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-accent text-on-accent'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
                 <span>Configurar Gemini API</span>
-                {narrative.hasApiKey && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                {narrative.hasApiKey && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
               </button>
             </div>
 
@@ -145,7 +134,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar relatório comparativo"
-              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -153,33 +142,34 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-[13px]">
           {tab === 'report' && (
             <>
-              {/* Score Geral A vs B Banner */}
-              <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60 md:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: colorA }}>
+              <p className="m-0 text-[12px] text-muted">{TOY_MODEL_NOTE_PT}</p>
+              {/* Nota do cenário A vs B Banner */}
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-raised p-4 md:grid-cols-3">
+                <div className="rounded-lg border border-border bg-surface p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: colorA }}>
                     Cenário A · Ano {report.sideA.finalYear}
                   </div>
                   <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-                    <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                    <span className="text-2xl font-extrabold text-ink">
                       {formatNum(report.sideA.score.overall, 2)}
                     </span>
-                    <span className="text-xs text-slate-500">/ 10,00</span>
+                    <span className="text-[13px] text-muted">/ 10,00</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <div className="mt-0.5 text-[13px] font-semibold text-muted">
                     {report.sideA.score.gradeLabelPt}
                   </div>
-                  <div className="mt-1 truncate text-[10px] text-slate-500">{report.sideA.label}</div>
+                  <div className="mt-1 truncate text-[13px] text-muted">{report.sideA.label}</div>
                 </div>
 
-                <div className="flex flex-col items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-center">
-                  <Award className="h-5 w-5 text-sky-500" />
-                  <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
+                <div className="flex flex-col items-center justify-center rounded-lg border border-accent/30 bg-accent/10 p-3 text-center">
+                  <Award className="h-5 w-5 text-accent" />
+                  <div className="mt-1 text-[13px] font-bold text-ink">
                     {report.winnerLabelPt}
                   </div>
-                  <div className="mt-1 tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
+                  <div className="mt-1 tabular-nums text-[13px] text-muted">
                     Δ (B − A):{' '}
                     <strong>
                       {report.scoreDelta >= 0 ? '+' : '−'}
@@ -188,36 +178,36 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: colorB }}>
+                <div className="rounded-lg border border-border bg-surface p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: colorB }}>
                     Cenário B · Ano {report.sideB.finalYear}
                   </div>
                   <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-                    <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                    <span className="text-2xl font-extrabold text-ink">
                       {formatNum(report.sideB.score.overall, 2)}
                     </span>
-                    <span className="text-xs text-slate-500">/ 10,00</span>
+                    <span className="text-[13px] text-muted">/ 10,00</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <div className="mt-0.5 text-[13px] font-semibold text-muted">
                     {report.sideB.score.gradeLabelPt}
                   </div>
-                  <div className="mt-1 truncate text-[10px] text-slate-500">{report.sideB.label}</div>
+                  <div className="mt-1 truncate text-[13px] text-muted">{report.sideB.label}</div>
                 </div>
               </div>
 
               {/* Narrative Synthesis */}
-              <section className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
                       Análise Comparativa (Templates / IA)
                     </h3>
                     {activeResult && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                           activeResult.source === 'gemini'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            ? 'bg-good/15 text-good'
+                            : 'bg-border text-ink'
                         }`}
                       >
                         {activeResult.source === 'gemini'
@@ -229,13 +219,13 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                 </div>
 
                 {activeResult && (
-                  <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-[13px] leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                  <div className="rounded-lg border border-border bg-surface p-3.5 text-[13px] leading-relaxed text-ink">
                     {activeResult.text}
                   </div>
                 )}
 
                 {activeResult?.fallbackReason && (
-                  <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[13px] text-warn">
                     {activeResult.fallbackReason}
                   </p>
                 )}
@@ -250,7 +240,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                         forceRefresh: true,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {isLoading ? 'Analisando com Gemini...' : 'Gerar análise com Gemini'}
@@ -260,7 +250,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setTab('gemini')}
-                      className="text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                      className="text-[13px] font-medium text-accent hover:underline"
                     >
                       Inserir chave Gemini na aba de configuração
                     </button>
@@ -276,7 +266,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                           forceRefresh: true,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Usar templates locais
@@ -287,15 +277,15 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
                       {copied ? 'Copiado' : 'Copiar (.md)'}
                     </button>
                     <button
                       type="button"
                       onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Baixar (.md)
@@ -305,43 +295,43 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
               </section>
 
               {/* 6 Pillars Comparison */}
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Decomposição do Score por Pilares (0–10)
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Decomposição da Nota do cenário por pilares (0–10)
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {report.pillarComparisons.map((p) => (
                     <div
                       key={p.key}
-                      className="rounded-lg border border-slate-200 p-2.5 tabular-nums dark:border-slate-800"
+                      className="rounded-lg border border-border p-2.5 tabular-nums"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {p.labelPt} <span className="text-slate-400">({p.weightPct}%)</span>
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="font-semibold text-ink">
+                          {p.labelPt} <span className="text-muted">({p.weightPct}%)</span>
                         </span>
                         <span
                           className={`font-bold ${
                             Math.abs(p.delta) < 0.05
-                              ? 'text-slate-400'
+                              ? 'text-muted'
                               : p.delta > 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-good'
+                                : 'text-bad'
                           }`}
                         >
                           {p.delta >= 0 ? `+${formatNum(p.delta, 2)}` : `−${formatNum(Math.abs(p.delta), 2)}`}
                         </span>
                       </div>
-                      <div className="mt-1.5 space-y-1 text-[10px]">
+                      <div className="mt-1.5 space-y-1 text-[13px]">
                         <div className="flex items-center gap-2">
                           <span className="w-6 font-bold" style={{ color: colorA }}>A</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
                             <div className="h-full rounded-full" style={{ width: `${p.scoreA * 10}%`, backgroundColor: colorA }} />
                           </div>
                           <span className="w-8 text-right font-semibold">{formatNum(p.scoreA, 2)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="w-6 font-bold" style={{ color: colorB }}>B</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
                             <div className="h-full rounded-full" style={{ width: `${p.scoreB * 10}%`, backgroundColor: colorB }} />
                           </div>
                           <span className="w-8 text-right font-semibold">{formatNum(p.scoreB, 2)}</span>
@@ -353,14 +343,14 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
               </div>
 
               {/* Deep Statistical Table */}
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                   Estatísticas Completas (Final, Média Histórica, Pico e Mínimo)
                 </h4>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left tabular-nums text-[11px]">
+                  <table className="w-full text-left tabular-nums text-[13px]">
                     <thead>
-                      <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+                      <tr className="border-b border-border text-muted">
                         <th className="py-1.5 font-medium">Indicador</th>
                         <th className="py-1.5 text-right font-medium" style={{ color: colorA }}>Final A</th>
                         <th className="py-1.5 text-right font-medium" style={{ color: colorB }}>Final B</th>
@@ -375,20 +365,20 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                       {report.metricComparisons.map((r) => {
                         const tone =
                           r.deltaTone === 'positive'
-                            ? 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-good'
                             : r.deltaTone === 'negative'
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-slate-500';
+                              ? 'text-bad'
+                              : 'text-muted';
                         return (
-                          <tr key={r.label} className="border-b border-slate-100 last:border-0 dark:border-slate-900">
-                            <td className="py-1.5 font-medium text-slate-800 dark:text-slate-200">{r.label}</td>
+                          <tr key={r.label} className="border-b border-border last:border-0">
+                            <td className="py-1.5 font-medium text-ink">{r.label}</td>
                             <td className="py-1.5 text-right whitespace-nowrap">{r.finalA}</td>
                             <td className="py-1.5 text-right whitespace-nowrap">{r.finalB}</td>
                             <td className={`py-1.5 text-right whitespace-nowrap font-semibold ${tone}`}>{r.deltaText}</td>
-                            <td className="py-1.5 text-right whitespace-nowrap text-slate-500">{r.meanA}</td>
-                            <td className="py-1.5 text-right whitespace-nowrap text-slate-500">{r.meanB}</td>
-                            <td className="py-1.5 text-right whitespace-nowrap text-slate-500">{r.peakA}</td>
-                            <td className="py-1.5 text-right whitespace-nowrap text-slate-500">{r.peakB}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap text-muted">{r.meanA}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap text-muted">{r.meanB}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap text-muted">{r.peakA}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap text-muted">{r.peakB}</td>
                           </tr>
                         );
                       })}
@@ -407,7 +397,6 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
             />
           )}
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 };

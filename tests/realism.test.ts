@@ -125,6 +125,7 @@ describe('Realistic Sandbox Features (Phase 1.5)', () => {
         government: GOVERNMENT_PRESETS.central_planning,
         economy: ECONOMY_PRESETS.central_planning,
         religiousPolicy: RELIGIOUS_POLICY_PRESETS.state_atheism,
+        regimeLocked: true,
       }),
       100
     );
