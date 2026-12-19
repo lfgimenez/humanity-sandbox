@@ -222,6 +222,13 @@ export const SIMULATION_CONFIG = {
     hazardYouthDecayYears: 12,
     hazardRepressionShield: 0.6,
     hazardMax: 0.5,
+    /** M-21: succession crisis shock, successor affinity and transition costs. */
+    hazardSuccessionShock: 1.5,
+    successorAffinityBeta: 4,
+    collapseAnarchyWeight: 3,
+    policyCarryoverShare: 0.3,
+    transitionConflictProductionMultiplier: 0.9,
+    transitionCapitalLoss: 0.05,
     /** M-03: state formation from anarchy. */
     stateFormationBase: 0.01,
     stateFormationAuthority: 0.1,

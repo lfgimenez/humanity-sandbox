@@ -1,3 +1,4 @@
+import { SIMULATION_CONFIG } from './config';
 import { loadInitialCohort } from '../data/loader';
 import type { RawHumanityData } from '../data/rawTypes';
 import {
@@ -467,6 +468,11 @@ export function stepYear(
     logs: yearLogs,
   });
   state.activeChallenges = challengeResult.activeChallenges;
+  // M-21: a violent transition destroys part of the capital stock (booked as a disaster loss).
+  if ((state.pendingTransitionCapitalLoss ?? 0) > 0) {
+    state.city.capital *= 1 - (state.pendingTransitionCapitalLoss ?? 0);
+    state.pendingTransitionCapitalLoss = 0;
+  }
   const capitalDisasterLoss = Math.max(0, capitalStart - state.city.capital);
   if (capitalDisasterLoss > 0 && capitalStart > 0) {
     const capRatioAfterDisaster = Math.max(0, Math.min(1, state.city.capital / capitalStart));
@@ -482,7 +488,8 @@ export function stepYear(
     mortalityMultiplier:
       rawEffects.mortalityMultiplier * challengeResult.effects.mortalityMultiplier,
     productionMultiplier:
-      rawEffects.productionMultiplier * challengeResult.effects.productionMultiplier,
+      rawEffects.productionMultiplier *
+      challengeResult.effects.productionMultiplier,
     unemploymentShock: rawEffects.unemploymentShock + challengeResult.effects.unemploymentShock,
     stressAdd: rawEffects.stressAdd + challengeResult.effects.stressAdd,
   };
@@ -783,11 +790,24 @@ export function stepYear(
       economicCrisis: state.activeEvents.some((e) => e.type === 'economic_crisis'),
       challengeLost: yearLogs.some((e) => e.metadata?.outcome === 'catastrophe'),
       security: state.city.security,
+      successionCrisis: rulerUpdate.contestedSuccession ?? false,
     }
   );
   state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
   if (stabilityResult.changed && !state.scenario.regimeLocked) {
     state.regimeSinceYear = nextYear;
+    if (stabilityResult.violent) {
+      // M-21: coups and revolutions open an internal conflict of 1 to 3 years (active from next year).
+      const conflictYears = stabilityResult.conflictYears ?? 1;
+      state.activeEvents.push({
+        type: 'internal_conflict',
+        namePt: 'Conflito interno',
+        startYear: nextYear,
+        remainingYears: conflictYears + 1,
+        productionMultiplier: SIMULATION_CONFIG.politics.transitionConflictProductionMultiplier,
+      });
+      state.pendingTransitionCapitalLoss = SIMULATION_CONFIG.politics.transitionCapitalLoss;
+    }
     state.policyBaseline = cloneGovernment(stabilityResult.newGovernment);
     state.activeGovernment = stabilityResult.newGovernment;
     state.activeEconomy = stabilityResult.newEconomy;

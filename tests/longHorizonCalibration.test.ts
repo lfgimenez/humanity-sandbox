@@ -387,7 +387,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     // 2) Oligarquia & Capitalismo de Compadrio — bounded capital return + corruption drag
     const olig = runAndSummarize(
       'oligarchy',
-      createScenario({ ...SCENARIO_PRESETS.oligarchy_extractivist!, durationYears: 1000, seed: 42 })
+      createScenario({ ...SCENARIO_PRESETS.oligarchy_extractivist!, durationYears: 1000, seed: 42, regimeLocked: true })
     );
     expect(olig.last.gdpPerCapita).toBeLessThan(techBal.last.gdpPerCapita * 1.1);
     expect(olig.lastWhileRegime.legitimacy).toBeLessThan(0.6);

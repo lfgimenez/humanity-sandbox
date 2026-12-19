@@ -925,6 +925,7 @@ export function maintainActiveRuler(
   event?: SimulationEvent;
   legitimacyBonus: number;
   polarizationBoost: number;
+  contestedSuccession?: boolean;
 } {
   if (isStatelessRegime(gov.id)) {
     return { ruler: null, legitimacyBonus: 0, polarizationBoost: 0 };
@@ -937,6 +938,7 @@ export function maintainActiveRuler(
 
   let active = { ...currentRuler, termYears: Math.max(0, year - currentRuler.tookOfficeYear) };
   let event: SimulationEvent | undefined;
+  let contestedSuccession = false;
   const currentPerson = livingPersons.find((p) => p.id === active.personId);
 
   if (!currentPerson) {
@@ -945,21 +947,18 @@ export function maintainActiveRuler(
     let successor: Person | null = null;
 
     if (isMonarchyRegime(gov.id) && deceased) {
-      // 1. Direct living child (oldest first)
-      const livingChildren = deceased.childrenIds
-        .map((id) => livingById.get(id))
-        .filter((p): p is Person => Boolean(p))
-        .sort((a, b) => a.birthYear - b.birthYear);
-      if (livingChildren.length > 0) {
-        successor = livingChildren[0]!;
-      } else if (active.dynastyFounderId !== undefined) {
-        // 2. Collateral descendant in same dynasty
-        const clan = livingPersons
-          .filter((p) => p.ancestorFounderIds.includes(active.dynastyFounderId!))
-          .sort((a, b) => a.birthYear - b.birthYear);
-        if (clan.length > 0) successor = clan[0]!;
+      // M-21: 1. closest living descendant of the deceased, walking childrenIds generation by generation
+      const allById = new Map(allPersons.map((p) => [p.id, p]));
+      successor = findClosestLivingDescendant(deceased, allById, livingById);
+      // 2. otherwise the closest living descendant of the dynasty founder (collateral line)
+      if (!successor && active.dynastyFounderId !== undefined) {
+        const founder = allById.get(active.dynastyFounderId);
+        if (founder) successor = findClosestLivingDescendant(founder, allById, livingById);
       }
     }
+    // M-21: a hereditary or personalist regime whose ruler dies without a recognised heir
+    // faces a contested succession.
+    contestedSuccession = !successor && gov.repression >= 0.5;
 
     if (!successor) {
       successor = pickBestRulerCandidate(year, livingPersons, leaders, gov);
@@ -970,7 +969,11 @@ export function maintainActiveRuler(
         ? active.dynastyFounderId ?? successor.id
         : undefined;
       active = buildActiveRulerFromPerson(year, successor, gov, econ, undefined, nextDynastyId);
-      const causeLabel = isMonarchyRegime(gov.id) ? 'Sucessão dinástica' : 'Sucessão no poder';
+      const causeLabel = contestedSuccession
+        ? 'Sucessão contestada'
+        : isMonarchyRegime(gov.id)
+          ? 'Sucessão dinástica'
+          : 'Sucessão no poder';
       const actionLabel = isMonarchyRegime(gov.id) ? 'assumiu o trono' : 'assumiu a liderança';
       event = {
         year,
@@ -982,6 +985,7 @@ export function maintainActiveRuler(
           subtype: 'succession',
           fromRulerId: currentRuler.personId,
           toRulerId: successor.id,
+          contested: contestedSuccession,
         },
       };
     } else {
@@ -1004,7 +1008,36 @@ export function maintainActiveRuler(
     polarizationBoost = 0.005;
   }
 
-  return { ruler: active, event, legitimacyBonus, polarizationBoost };
+  return { ruler: active, event, legitimacyBonus, polarizationBoost, contestedSuccession };
+}
+
+/**
+ * M-21: breadth-first search over childrenIds; within a generation the eldest living adult wins,
+ * then the eldest living minor.
+ */
+export function findClosestLivingDescendant(
+  root: Person,
+  allById: Map<number, Person>,
+  livingById: Map<number, Person>
+): Person | null {
+  let generation = root.childrenIds.slice();
+  const seen = new Set<number>([root.id]);
+  for (let depth = 0; depth < 6 && generation.length > 0; depth++) {
+    const living = generation
+      .map((id) => livingById.get(id))
+      .filter((p): p is Person => Boolean(p))
+      .sort((a, b) => a.birthYear - b.birthYear || a.id - b.id);
+    if (living.length > 0) return living[0]!;
+    const next: number[] = [];
+    for (const id of generation) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const p = allById.get(id);
+      if (p) next.push(...p.childrenIds);
+    }
+    generation = next;
+  }
+  return null;
 }
 
 export interface ElectionOptions {
@@ -1323,50 +1356,64 @@ const REGIME_SUCCESSORS: Record<
   ],
 };
 
-function scoreSuccessorByValues(
-  candidate: GovernmentPresetId,
+const VIOLENT_TRANSITION_MARKERS = ['golpe', 'revolu', 'junta', 'intervenção armada', 'tomada', 'colapso', 'fechamento', 'endurecimento', 'revolta'];
+
+/** M-21: coups, revolutions and armed takeovers are violent; reforms and pacts are not. */
+export function isViolentTransition(transitionType: string): boolean {
+  const t = transitionType.toLowerCase();
+  return VIOLENT_TRANSITION_MARKERS.some((m) => t.includes(m));
+}
+
+/**
+ * M-21: values a regime embodies, derived from its parameters (no regime id).
+ */
+export function regimeValueProfile(gov: GovernmentModule): { authority: number; collectivism: number; tradition: number } {
+  return {
+    authority: clamp((gov.repression - gov.civilLiberty) * 1.1, -1, 1),
+    collectivism: clamp((gov.redistribution - 0.35) * 2, -1, 1),
+    tradition: clamp((gov.religiousInfluence - 0.3) * 2, -1, 1),
+  };
+}
+
+/**
+ * M-21: affinity (0..1) between what the population demands and what a candidate regime embodies.
+ * Inequality raises the demand for redistribution; religiosity raises the demand for tradition.
+ */
+export function computeSuccessorAffinity(
+  candidate: GovernmentModule,
   meanValues: ValuesAxes,
   meanReligiosity: number,
   incomeGini: number
 ): number {
-  let score = 1.0;
-  if (
-    candidate === 'social_democracy' ||
-    candidate === 'central_planning' ||
-    candidate === 'left_populism' ||
-    candidate === 'utopian_communism' ||
-    candidate === 'eco_democracy'
-  ) {
-    score += Math.max(0, meanValues.collectivism) * 1.4 + (incomeGini > 0.45 ? 0.6 : 0);
+  const demand = {
+    authority: clamp(meanValues.authority, -1, 1),
+    collectivism: clamp(meanValues.collectivism + Math.max(0, incomeGini - 0.45) * 2, -1, 1),
+    tradition: clamp(meanValues.tradition + (meanReligiosity - 0.5) * 0.6, -1, 1),
+  };
+  const prof = regimeValueProfile(candidate);
+  const dist =
+    Math.abs(demand.authority - prof.authority) * 0.4 +
+    Math.abs(demand.collectivism - prof.collectivism) * 0.35 +
+    Math.abs(demand.tradition - prof.tradition) * 0.25;
+  return clamp(1 - dist / 2, 0, 1);
+}
+
+/** M-21: share of the previous fiscal policy that survives a regime change. */
+const POLICY_CARRYOVER_KEYS = [
+  'taxRate',
+  'redistribution',
+  'healthSpending',
+  'educationSpending',
+  'securitySpending',
+  'infraSpending',
+] as const;
+
+export function inheritPolicies(next: GovernmentModule, previous: GovernmentModule, share: number): GovernmentModule {
+  const out = cloneGovernment(next);
+  for (const key of POLICY_CARRYOVER_KEYS) {
+    out[key] = Number((next[key] * (1 - share) + previous[key] * share).toFixed(3));
   }
-  if (candidate === 'liberal_democracy' || candidate === 'minarchy') {
-    score += Math.max(0, -meanValues.authority) * 1.2 + Math.max(0, -meanValues.tradition) * 0.6;
-  }
-  if (candidate === 'constitutional_monarchy') {
-    score += Math.max(0, -meanValues.authority) * 0.6 + Math.max(0, meanValues.tradition) * 0.8;
-  }
-  if (candidate === 'oligarchy') {
-    score += Math.max(0, incomeGini - 0.45) * 2.5 + Math.max(0, meanValues.authority) * 0.8;
-  }
-  if (
-    candidate === 'autocracy' ||
-    candidate === 'military_dictatorship' ||
-    candidate === 'totalitarian_dictatorship' ||
-    candidate === 'right_populism' ||
-    candidate === 'absolute_monarchy'
-  ) {
-    score += Math.max(0, meanValues.authority) * 1.3 + Math.max(0, meanValues.nationalism) * 0.6;
-  }
-  if (candidate === 'theocracy' || candidate === 'absolute_monarchy') {
-    score += meanReligiosity * 1.2 + Math.max(0, meanValues.tradition) * 1.0;
-  }
-  if (candidate === 'technocracy') {
-    score += meanValues.pragmatism * 1.2;
-  }
-  if (candidate === 'communitarianism' || candidate === 'anarchy' || candidate === 'utopian_communism') {
-    score += Math.max(0, -meanValues.authority) * 1.1;
-  }
-  return Math.max(0.2, score);
+  return out;
 }
 
 export interface RegimeHazardContext {
@@ -1378,6 +1425,8 @@ export interface RegimeHazardContext {
   challengeLost?: boolean;
   /** City security index (0..1), used by M-03 state formation. */
   security?: number;
+  /** M-21: the ruler died this year without a recognised heir. */
+  successionCrisis?: boolean;
 }
 
 /**
@@ -1403,6 +1452,7 @@ export interface RegimeHazardInput {
   regimeAgeYears: number;
   economicCrisis: boolean;
   challengeLost: boolean;
+  successionCrisis?: boolean;
 }
 
 /**
@@ -1424,7 +1474,8 @@ export function computeRegimeHazard(input: RegimeHazardInput): {
     cfg.hazardFamineShock * famine +
     cfg.hazardInequalityShock * inequality +
     (input.economicCrisis ? cfg.hazardEconomicCrisisShock : 0) +
-    (input.challengeLost ? cfg.hazardChallengeShock : 0);
+    (input.challengeLost ? cfg.hazardChallengeShock : 0) +
+    (input.successionCrisis ? cfg.hazardSuccessionShock : 0);
   const youth = 1 + cfg.hazardYouthBoost * Math.exp(-Math.max(0, input.regimeAgeYears) / cfg.hazardYouthDecayYears);
   const repressionShield = 1 - cfg.hazardRepressionShield * clamp(gov.repression, 0, 1) * clamp(gov.stateCapacity, 0, 1);
   const raw =
@@ -1440,6 +1491,7 @@ export function computeRegimeHazard(input: RegimeHazardInput): {
   if (inequality > 0.15) causesPt.push(`desigualdade alta (Gini ${incomeGini.toFixed(2)})`);
   if (input.economicCrisis) causesPt.push('crise econômica');
   if (input.challengeLost) causesPt.push('desafio coletivo fracassado');
+  if (input.successionCrisis) causesPt.push('sucessão contestada');
   if (youth > 1.5) causesPt.push('regime recém-instalado');
   if (causesPt.length === 1 && legitimacy >= cfg.referenceLegitimacy) causesPt.push('choque político imprevisto');
   return { probability, shock, causesPt };
@@ -1450,6 +1502,10 @@ export interface RegimeTransitionResult {
   newLowLegitimacyYears: number;
   /** M-01: annual rupture probability evaluated this year. */
   hazard?: number;
+  /** M-21: coup, revolution or armed takeover. */
+  violent?: boolean;
+  /** M-21: years of internal conflict after a violent transition (production x0,85). */
+  conflictYears?: number;
   newGovernment: GovernmentModule;
   newEconomy: EconomicSystemModule;
   newReligiousPolicy: ReligiousPolicyModule;
@@ -1569,6 +1625,7 @@ export function evaluatePoliticalStability(
     regimeAgeYears: context.regimeAgeYears ?? 1000,
     economicCrisis: context.economicCrisis ?? false,
     challengeLost: context.challengeLost ?? false,
+    successionCrisis: context.successionCrisis ?? false,
   });
   const nextLowYears =
     legitimacy < cfg.referenceLegitimacy ? lowLegitimacyYears + 1 : Math.max(0, lowLegitimacyYears - 1);
@@ -1598,15 +1655,23 @@ export function evaluatePoliticalStability(
       ]
     : hazard.causesPt;
 
-  const candidates = REGIME_SUCCESSORS[currentGov.id];
-  const totalCollapse =
-    (legitimacy < 0.14 &&
-      (currentGov.corruption >= 0.65 || currentGov.stateCapacity <= 0.35 || meanHunger > 0.18)) ||
-    (legitimacy < cfg.referenceLegitimacy && meanHunger >= 0.22);
+  const severeCollapse =
+    legitimacy < 0.14 && (currentGov.corruption >= 0.65 || currentGov.stateCapacity <= 0.35 || meanHunger > 0.18);
+  const totalCollapse = severeCollapse || (legitimacy < cfg.referenceLegitimacy && meanHunger >= 0.22);
+  // M-21: the deeper the famine under a failing state, the likelier the state dissolves.
+  const anarchyBoost =
+    severeCollapse || (legitimacy < 0.3 && meanHunger >= 0.25) ? cfg.collapseAnarchyWeight : 1;
+  // M-21: anarchy is a universal candidate in a total collapse.
+  const candidates = [...REGIME_SUCCESSORS[currentGov.id]];
+  if (totalCollapse && currentGov.id !== 'anarchy' && !candidates.some((c) => c.next === 'anarchy')) {
+    candidates.push({ next: 'anarchy', transitionType: 'colapso do Estado' });
+  }
+  // M-21: successor weight exp(β · affinity) with the population's values.
+  const beta = cfg.successorAffinityBeta;
   const weights = candidates.map((c) => {
-    const baseW = scoreSuccessorByValues(c.next, meanValues, meanReligiosity, incomeGini);
-    if (!totalCollapse) return baseW;
-    return c.next === 'anarchy' ? baseW * 8.0 : baseW * 0.15;
+    const affinity = computeSuccessorAffinity(GOVERNMENT_PRESETS[c.next], meanValues, meanReligiosity, incomeGini);
+    const collapseBoost = totalCollapse && c.next === 'anarchy' ? anarchyBoost : 1;
+    return Math.exp(beta * affinity) * collapseBoost;
   });
   const totalW = weights.reduce((s, w) => s + w, 0);
   let r = prng.range(0, totalW);
@@ -1619,7 +1684,10 @@ export function evaluatePoliticalStability(
     }
   }
 
-  const newGov = cloneGovernment(GOVERNMENT_PRESETS[chosen.next]);
+  // M-21: the new regime keeps part of the previous fiscal policy.
+  const newGov = inheritPolicies(GOVERNMENT_PRESETS[chosen.next], currentGov, cfg.policyCarryoverShare);
+  const violent = isViolentTransition(chosen.transitionType);
+  const conflictYears = violent ? prng.int(1, 3) : 0;
 
   const newEcon = alignEconomyForGovernment(newGov.id, currentEcon);
 
@@ -1667,6 +1735,8 @@ export function evaluatePoliticalStability(
       from: currentGov.id,
       to: newGov.id,
       transitionType: chosen.transitionType,
+      violent,
+      conflictYears,
       hazard: Number(ruptureProbability.toFixed(4)),
       causes: causesPt.join('; '),
     },
@@ -1676,6 +1746,8 @@ export function evaluatePoliticalStability(
     changed: true,
     newLowLegitimacyYears: 0,
     hazard: ruptureProbability,
+    violent,
+    conflictYears,
     newGovernment: newGov,
     newEconomy: newEcon,
     newReligiousPolicy: newRel,

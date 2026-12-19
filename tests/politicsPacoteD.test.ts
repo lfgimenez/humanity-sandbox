@@ -8,6 +8,11 @@ import { SIMULATION_CONFIG } from '../src/engine/config';
 import {
   computeRegimeHazard,
   computeStateFormationProbability,
+  evaluatePoliticalStability,
+  findClosestLivingDescendant,
+  inheritPolicies,
+  isViolentTransition,
+  regimeValueProfile,
   GOVERNMENT_PRESETS,
   RELIGIOUS_POLICY_PRESETS,
 } from '../src/engine/institutions';
@@ -278,4 +283,95 @@ describe('Pacote D — M-04: eleições com disputa real', () => {
     expect(distinct.size).toBeGreaterThan(3);
     expect(st.populistYearsInPower ?? 0).toBeGreaterThan(8);
   }, 30_000);
+});
+
+describe('Pacote D — M-21: custo de transição e sucessão', () => {
+  function successorAuthority(authority: number, draws: number): number {
+    const sim = createSimulation(
+      cohortData,
+      createScenario({ ...SCENARIO_PRESETS.military_dictatorship!, seed: 42 })
+    );
+    const living = sim.persons.filter((p) => p.alive);
+    for (const p of living) p.values.authority = authority;
+    let sum = 0;
+    let n = 0;
+    for (let s = 1; s <= draws; s++) {
+      const res = evaluatePoliticalStability(
+        50,
+        0.05,
+        10,
+        GOVERNMENT_PRESETS.autocracy,
+        sim.activeEconomy,
+        sim.activeReligionPolicy,
+        living,
+        0.4,
+        [],
+        new SeededPRNG(s)
+      );
+      if (!res.changed) continue;
+      sum += regimeValueProfile(res.newGovernment).authority;
+      n++;
+    }
+    expect(n).toBeGreaterThan(draws / 4);
+    return sum / n;
+  }
+
+  it('o sucessor acompanha os valores médios da população', () => {
+    const authoritarian = successorAuthority(0.7, 200);
+    const liberal = successorAuthority(-0.7, 200);
+    expect(authoritarian - liberal).toBeGreaterThan(0.2);
+  }, 30_000);
+
+  it('golpe e revolução são violentos; transição negociada não é', () => {
+    expect(isViolentTransition('golpe militar')).toBe(true);
+    expect(isViolentTransition('revolução cívica')).toBe(true);
+    expect(isViolentTransition('transição democrática')).toBe(false);
+    expect(isViolentTransition('restauração parlamentar')).toBe(false);
+  });
+
+  it('o novo governo herda 30% das políticas fiscais anteriores', () => {
+    const next = GOVERNMENT_PRESETS.liberal_democracy;
+    const prev = GOVERNMENT_PRESETS.military_dictatorship;
+    const out = inheritPolicies(next, prev, SIMULATION_CONFIG.politics.policyCarryoverShare);
+    expect(SIMULATION_CONFIG.politics.policyCarryoverShare).toBeCloseTo(0.3, 5);
+    expect(out.securitySpending).toBeCloseTo(next.securitySpending * 0.7 + prev.securitySpending * 0.3, 2);
+    expect(out.civilLiberty).toBe(next.civilLiberty);
+  });
+
+  it('transição violenta abre conflito de 1 a 3 anos e destrói capital', () => {
+    let violentSeen = 0;
+    for (let seed = 1; seed <= 6 && violentSeen < 2; seed++) {
+      const st = createSimulation(
+        cohortData,
+        createScenario({ ...SCENARIO_PRESETS.autocracy!, seed, durationYears: 200 })
+      );
+      for (let y = 0; y < 200 && violentSeen < 2; y++) {
+        stepYear(st);
+        const change = st.events.find(
+          (e) => e.type === 'regime_change' && e.year === st.year && e.metadata?.violent === true
+        );
+        if (!change) continue;
+        violentSeen++;
+        const conflict = st.activeEvents.find((e) => e.type === 'internal_conflict' && e.startYear >= change.year);
+        expect(conflict).toBeDefined();
+        expect(conflict!.productionMultiplier).toBe(SIMULATION_CONFIG.politics.transitionConflictProductionMultiplier);
+        expect(conflict!.productionMultiplier!).toBeLessThan(1);
+        expect(conflict!.remainingYears - 1).toBeGreaterThanOrEqual(1);
+        expect(conflict!.remainingYears - 1).toBeLessThanOrEqual(3);
+        expect(st.pendingTransitionCapitalLoss ?? 0).toBeCloseTo(0.05, 5);
+      }
+    }
+    expect(violentSeen).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('a sucessão dinástica percorre childrenIds até netos nascidos na simulação', () => {
+    const sim = createSimulation(cohortData, createScenario({ ...SCENARIO_PRESETS.absolute_monarchy!, seed: 42 }));
+    const [root, child, grandchild] = sim.persons.slice(0, 3).map((p) => ({ ...p }));
+    root!.childrenIds = [child!.id];
+    child!.childrenIds = [grandchild!.id];
+    grandchild!.childrenIds = [];
+    const all = new Map([root!, child!, grandchild!].map((p) => [p.id, p]));
+    const livingOnlyGrandchild = new Map([[grandchild!.id, grandchild!]]);
+    expect(findClosestLivingDescendant(root!, all, livingOnlyGrandchild)?.id).toBe(grandchild!.id);
+  });
 });

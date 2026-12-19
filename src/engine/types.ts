@@ -844,6 +844,8 @@ export interface SimulationState {
   policyBaseline?: GovernmentModule;
   /** M-04: consecutive years with a populist ruler; reelection does not reset it. */
   populistYearsInPower?: number;
+  /** M-21: capital share destroyed at the start of next year by a violent transition. */
+  pendingTransitionCapitalLoss?: number;
   lastElectionYear: number;
   nextPersonId: number;
   nextHouseholdId: number;

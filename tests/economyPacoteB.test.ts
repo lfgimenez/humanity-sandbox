@@ -310,6 +310,7 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
         id: 'tax_1pct_sliders_max',
         seed: 42,
         durationYears: 50,
+        regimeLocked: true,
         government: {
           ...SCENARIO_PRESETS.social_democracy!.government,
           taxRate: 0.01,
@@ -330,6 +331,7 @@ describe('Pacote B — M-13: gasto público depende do dinheiro arrecadado', () 
         id: 'tax_40pct_sliders_mid',
         seed: 42,
         durationYears: 50,
+        regimeLocked: true,
         government: {
           ...SCENARIO_PRESETS.social_democracy!.government,
           taxRate: 0.4,
