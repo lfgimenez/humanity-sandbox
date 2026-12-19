@@ -23,7 +23,7 @@ import type {
 } from '../../../engine/types';
 import { SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
-import { DISTRICT_LABELS } from '../../utils/format';
+import { DISTRICT_LABELS, formatNum } from '../../utils/format';
 import { MAX_IMPORT_JSON_BYTES, parseImportedScenarioJson } from '../../utils/scenarioIO';
 import { Modal } from '../../primitives';
 
@@ -768,7 +768,7 @@ const ParamSlider: React.FC<{
     <div className="mb-1 flex justify-between text-[11px]">
       <span className="text-ink">{label}</span>
       <span className="font-bold tabular-nums text-ink">
-        {isMultiplier ? `${value.toFixed(2)}×` : `${Math.round(value * 100)}%`}
+        {isMultiplier ? `${formatNum(value, 2)}×` : `${Math.round(value * 100)}%`}
       </span>
     </div>
     <input

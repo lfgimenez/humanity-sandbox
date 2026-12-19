@@ -21,7 +21,7 @@ import { SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
-import { formatNum, formatUsd } from '../../utils/format';
+import { formatNum, formatUsd, roundTo } from '../../utils/format';
 import { MonteCarloReportModal } from './MonteCarloReportModal';
 import { CHART } from '../../theme/chartColors';
 
@@ -43,7 +43,7 @@ function formatDuration(ms: number): string {
   const safeMs = Math.max(0, ms);
   const totalSec = safeMs / 1000;
   if (totalSec < 60) {
-    return `${totalSec.toFixed(1).replace('.', ',')}s`;
+    return `${formatNum(totalSec, 1)}s`;
   }
   const mins = Math.floor(totalSec / 60);
   const secs = Math.round(totalSec % 60);
@@ -374,7 +374,7 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
                   Score Composto (0–10)
                 </div>
                 <div className="mt-1 text-base font-bold text-ink">
-                  Média: {result.summary.overallScore.mean.toFixed(2)}/10
+                  Média: {formatNum(result.summary.overallScore.mean, 2)}/10
                 </div>
                 <div className="mt-1 flex justify-between text-[11px] text-muted">
                   <span>p10: {formatNum(result.summary.overallScore.p10, 2)}</span>
@@ -414,14 +414,14 @@ export const MonteCarloView: React.FC<MonteCarloViewProps> = ({
               <BandSummaryCard
                 title={`Gini Renda (Ano ${result.years})`}
                 pt={finalGini}
-                fmt={(v) => v.toFixed(3)}
+                fmt={(v) => formatNum(v, 3)}
               />
             )}
             {finalHap && (
               <BandSummaryCard
                 title={`Felicidade (Ano ${result.years})`}
                 pt={finalHap}
-                fmt={(v) => v.toFixed(1)}
+                fmt={(v) => formatNum(v, 1)}
               />
             )}
           </div>
@@ -481,7 +481,7 @@ const BandChart: React.FC<{
       points.map((p) => ({
         year: p.year,
         baseP10: p.p10,
-        bandSpan: Number(Math.max(0, p.p90 - p.p10).toFixed(3)),
+        bandSpan: roundTo(Math.max(0, p.p90 - p.p10), 3),
         p10: p.p10,
         p50: p.p50,
         mean: p.mean,

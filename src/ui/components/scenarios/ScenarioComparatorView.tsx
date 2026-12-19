@@ -27,7 +27,7 @@ import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
-import { formatNum, formatPct, formatUsd } from '../../utils/format';
+import { formatNum, formatPct, formatUsd, roundTo } from '../../utils/format';
 import { LruCache } from '../../utils/lruCache';
 import { CivilizationStage, type StageViewMode } from '../views/CivilizationStage';
 import { ComparatorReportModal } from './ComparatorReportModal';
@@ -295,7 +295,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       clientARef.current = null;
       clientBRef.current = null;
     };
-  }, [initialForkSpec]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialForkSpec]); // dependências parciais de propósito
 
   const sideAYear = Math.max(0, sideA.metrics.length - 1);
   const sideBYear = Math.max(0, sideB.metrics.length - 1);
@@ -514,16 +514,16 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         popB: b?.population ?? null,
         gdpA: a ? Math.round(a.gdpPerCapita) : null,
         gdpB: b ? Math.round(b.gdpPerCapita) : null,
-        giniA: a ? Number(a.incomeGini.toFixed(3)) : null,
-        giniB: b ? Number(b.incomeGini.toFixed(3)) : null,
-        hapA: a ? Number(a.avgHappiness.toFixed(1)) : null,
-        hapB: b ? Number(b.avgHappiness.toFixed(1)) : null,
-        tfrA: a ? Number(a.totalFertilityRate.toFixed(2)) : null,
-        tfrB: b ? Number(b.totalFertilityRate.toFixed(2)) : null,
-        legA: a ? Number((a.legitimacy * 100).toFixed(1)) : null,
-        legB: b ? Number((b.legitimacy * 100).toFixed(1)) : null,
-        envA: a ? Number(a.environmentHealth.toFixed(1)) : null,
-        envB: b ? Number(b.environmentHealth.toFixed(1)) : null,
+        giniA: a ? roundTo(a.incomeGini, 3) : null,
+        giniB: b ? roundTo(b.incomeGini, 3) : null,
+        hapA: a ? roundTo(a.avgHappiness, 1) : null,
+        hapB: b ? roundTo(b.avgHappiness, 1) : null,
+        tfrA: a ? roundTo(a.totalFertilityRate, 2) : null,
+        tfrB: b ? roundTo(b.totalFertilityRate, 2) : null,
+        legA: a ? roundTo((a.legitimacy * 100), 1) : null,
+        legB: b ? roundTo((b.legitimacy * 100), 1) : null,
+        envA: a ? roundTo(a.environmentHealth, 1) : null,
+        envB: b ? roundTo(b.environmentHealth, 1) : null,
       });
     }
     return rows;

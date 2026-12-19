@@ -791,7 +791,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
       {/* Subtle footer caption */}
       {!compact && currentMetrics && (
         <div className="pointer-events-none absolute bottom-2 left-3 rounded-md bg-surface/75 px-2 py-0.5 text-[10px] text-ink backdrop-blur-xs">
-          Tecnologia {currentMetrics.technology.toFixed(2)}× · Saúde Ambiental{' '}
+          Tecnologia {formatNum(currentMetrics.technology, 2)}× · Saúde Ambiental{' '}
           {Math.round(currentMetrics.environmentHealth)}% · Clique em uma ilha ou personagem
         </div>
       )}

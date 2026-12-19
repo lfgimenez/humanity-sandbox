@@ -85,3 +85,13 @@ export function formatNum(value: number, digits = 1): string {
   if (!Number.isFinite(value)) return '0';
   return value.toFixed(digits).replace('.', ',');
 }
+
+/** Arredonda para `decimals` casas e devolve número (para dados de gráfico). */
+export function roundTo(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
+}
+
+/** Texto numérico com ponto decimal, para chaves de cache, caminhos SVG e cores CSS. Não é para exibir. */
+export function fixedKey(value: number, decimals: number): string {
+  return value.toFixed(decimals);
+}

@@ -13,6 +13,7 @@ import type {
   SocietyChallengeType,
 } from '../../../engine/types';
 import { Modal } from '../../primitives';
+import { formatNum } from '../../utils/format';
 
 interface ChallengesModalProps {
   open: boolean;
@@ -331,7 +332,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                           <span className="text-[11px] tabular-nums text-muted">
                             Alvo: Ano {sc.targetYear}
                             {sc.durationYears > 1 ? `–${sc.targetYear + sc.durationYears - 1}` : ''} ·{' '}
-                            {sc.severity.toFixed(1).replace('.', ',')}×
+                            {formatNum(sc.severity, 1)}×
                           </span>
                         </div>
 
@@ -355,10 +356,10 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                               <span className="inline-flex items-center gap-1 text-muted">
                                 <Shield className="h-3 w-3 text-accent" />
                                 {meta.projectNamePt}:{' '}
-                                <strong>{st.collectiveProgress.toFixed(1).replace('.', ',')}%</strong>
+                                <strong>{formatNum(st.collectiveProgress, 1)}%</strong>
                                 {(phase === 'active' || phase === 'resolved') && (
                                   <span className="text-[10px] text-muted">
-                                    (pré-impacto: {preImpact.toFixed(1).replace('.', ',')}%)
+                                    (pré-impacto: {formatNum(preImpact, 1)}%)
                                   </span>
                                 )}
                               </span>
@@ -390,7 +391,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                                       key={item.key}
                                       className={item.colorCls.split(' ')[0]}
                                       style={{ width: `${pct}%` }}
-                                      title={`${item.labelPt}: ${count} (${pct.toFixed(0)}%)`}
+                                      title={`${item.labelPt}: ${count} (${formatNum(pct, 0)}%)`}
                                     />
                                   );
                                 })}

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { SimulationEvent, YearMetrics } from '../../../engine/types';
 import { RELIGION_COLORS_UI } from '../../utils/colors';
-import { formatNum, formatUsd } from '../../utils/format';
+import { fixedKey, formatNum, formatUsd } from '../../utils/format';
 import { CHART } from '../../theme/chartColors';
 
 interface CivilizationRiverViewProps {
@@ -309,11 +309,11 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
       }
 
       const dTop = topCoords
-        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+        .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${fixedKey(x, 1)} ${fixedKey(y, 1)}`)
         .join(' ');
       const dBot = [...botCoords]
         .reverse()
-        .map(([x, y]) => `L ${x.toFixed(1)} ${y.toFixed(1)}`)
+        .map(([x, y]) => `L ${fixedKey(x, 1)} ${fixedKey(y, 1)}`)
         .join(' ');
       paths.push({ meta: seriesMeta[s]!, d: `${dTop} ${dBot} Z` });
     }

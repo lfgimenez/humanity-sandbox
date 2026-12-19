@@ -21,7 +21,7 @@ import {
   MAP_COLOR_MODE_LABELS,
   type MapColorMode,
 } from '../utils/colors';
-import { DISTRICT_LABELS, formatUsd, SECTOR_LABELS } from '../utils/format';
+import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsd, roundTo } from '../utils/format';
 import { SCENE } from '../theme/scenePalette';
 
 interface CityMapCanvasProps {
@@ -345,7 +345,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       (c) => c.type === 'solar_winter' && c.phase === 'active'
     );
     const hasDrought = activeEventTypes.includes('drought');
-    const staticKey = `${physW}x${physH}@${dpr}:${zoom.toFixed(2)}:${pan.x.toFixed(1)},${pan.y.toFixed(1)}:${darkTheme ? 1 : 0}:${techTier}:${envTier}:${hasWinter ? 1 : 0}:${hasDrought ? 1 : 0}`;
+    const staticKey = `${physW}x${physH}@${dpr}:${fixedKey(zoom, 2)}:${fixedKey(pan.x, 1)},${fixedKey(pan.y, 1)}:${darkTheme ? 1 : 0}:${techTier}:${envTier}:${hasWinter ? 1 : 0}:${hasDrought ? 1 : 0}`;
     if (!staticCanvasRef.current) {
       staticCanvasRef.current = document.createElement('canvas');
     }
@@ -778,7 +778,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         if (!d.residential) continue;
         const rc = city?.districts[d.id]?.residentsCount ?? 0;
         const alpha = 0.04 + Math.min(0.2, (rc / maxResPop) * 0.18);
-        ctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(56, 189, 248, ${fixedKey(alpha, 2)})`;
         ctx.fillRect(
           toScreenX(d.xMin),
           toScreenY(d.yMin),
@@ -1236,7 +1236,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       const newDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
       const nextZoom = Math.max(
         0.75,
-        Math.min(3.5, Number((pinchRef.current.zoom * (newDist / pinchRef.current.dist)).toFixed(2)))
+        Math.min(3.5, roundTo((pinchRef.current.zoom * (newDist / pinchRef.current.dist)), 2))
       );
       setZoom(nextZoom);
       setHovered(null);
@@ -1298,7 +1298,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.max(0.75, Math.min(3.5, Number((z * factor).toFixed(2)))));
+    setZoom((z) => Math.max(0.75, Math.min(3.5, roundTo((z * factor), 2))));
   };
 
   const legendItems = useMemo(
@@ -1379,7 +1379,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           )}
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(3.5, Number((z * 1.2).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.min(3.5, roundTo((z * 1.2), 2)))}
             className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Aumentar zoom"
           >
@@ -1387,7 +1387,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.75, Number((z * 0.83).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.max(0.75, roundTo((z * 0.83), 2)))}
             className="rounded border border-border p-1 text-muted hover:bg-raised"
             aria-label="Reduzir zoom"
           >
@@ -1418,10 +1418,10 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           onKeyDown={(e) => {
             if (e.key === '+' || e.key === '=') {
               e.preventDefault();
-              setZoom((z) => Math.min(3.5, Number((z * 1.2).toFixed(2))));
+              setZoom((z) => Math.min(3.5, roundTo((z * 1.2), 2)));
             } else if (e.key === '-') {
               e.preventDefault();
-              setZoom((z) => Math.max(0.75, Number((z * 0.83).toFixed(2))));
+              setZoom((z) => Math.max(0.75, roundTo((z * 0.83), 2)));
             } else if (e.key === '0') {
               e.preventDefault();
               setZoom(1);
@@ -1457,7 +1457,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <div className="mt-1 flex items-center justify-between text-[10px] text-muted">
               <span>Preparação coletiva</span>
               <span className="font-bold tabular-nums text-accent">
-                {primaryChallenge.collectiveProgress.toFixed(0)}%
+                {fixedKey(primaryChallenge.collectiveProgress, 0)}%
               </span>
             </div>
             <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-raised">

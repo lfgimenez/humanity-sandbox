@@ -6,7 +6,7 @@ import type {
   GovernmentModule,
   ReligiousPolicyModule,
 } from '../../engine/types';
-import { formatPct } from '../utils/format';
+import { formatNum, formatPct } from '../utils/format';
 import { Modal } from '../primitives';
 
 interface AssumptionsModalProps {
@@ -77,7 +77,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
                   {economy.namePt}
                 </div>
                 <div className="mt-1 space-y-0.5 tabular-nums text-[11px] text-muted">
-                  <div>Eficiência: {economy.productiveEfficiency.toFixed(2)}×</div>
+                  <div>Eficiência: {formatNum(economy.productiveEfficiency, 2)}×</div>
                   <div>Mercado: {formatPct(economy.market, 0)}</div>
                   <div>Planejamento: {formatPct(economy.planning, 0)}</div>
                   <div>Inovação: {formatPct(economy.innovationIncentive, 0)}</div>

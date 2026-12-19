@@ -19,7 +19,7 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import { formatNum, formatUsd } from '../../utils/format';
+import { formatNum, formatUsd, roundTo } from '../../utils/format';
 import {
   extractChartMilestones,
   type MilestoneFilterMode,
@@ -100,11 +100,11 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
         m.povertyCounts.high,
       ]);
 
-      const unemploymentPct = Number((m.unemploymentRate * 100).toFixed(1));
-      const informalPct = Number((m.informalShare * 100).toFixed(1));
-      const priceIndex = Number(m.priceIndex.toFixed(2));
-      const avgHungerPct = Number((m.avgHunger * 100).toFixed(1));
-      const technology = Number(m.technology.toFixed(2));
+      const unemploymentPct = roundTo((m.unemploymentRate * 100), 1);
+      const informalPct = roundTo((m.informalShare * 100), 1);
+      const priceIndex = roundTo(m.priceIndex, 2);
+      const avgHungerPct = roundTo((m.avgHunger * 100), 1);
+      const technology = roundTo(m.technology, 2);
 
       if (unemploymentPct > maxUnempOrInf) maxUnempOrInf = unemploymentPct;
       if (informalPct > maxUnempOrInf) maxUnempOrInf = informalPct;
@@ -123,12 +123,12 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
           m.meanAgeAtDeath !== null && m.meanAgeAtDeath !== undefined
             ? Math.round(m.meanAgeAtDeath * 10) / 10
             : null,
-        tfr: Number(m.totalFertilityRate.toFixed(2)),
+        tfr: roundTo(m.totalFertilityRate, 2),
         infantMortalityRate: Math.round(m.infantMortalityRate * 10) / 10,
         gdpPerCapita: Math.round(m.gdpPerCapita),
         priceIndex,
-        incomeGini: Number(m.incomeGini.toFixed(3)),
-        wealthGini: Number(m.wealthGini.toFixed(3)),
+        incomeGini: roundTo(m.incomeGini, 3),
+        wealthGini: roundTo(m.wealthGini, 3),
         povExtremePct: povShares[0]!,
         povModeratePct: povShares[1]!,
         povMiddlePct: povShares[2]!,
@@ -136,28 +136,28 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
         unemploymentPct,
         informalPct,
         technology,
-        environmentHealth: Number(m.environmentHealth.toFixed(1)),
-        soilFertilityPct: Number((m.soilFertility * 100).toFixed(1)),
-        avgHealth: Number(m.avgHealth.toFixed(1)),
-        avgHappiness: Number(m.avgHappiness.toFixed(1)),
-        avgEducation: Number(m.avgEducation.toFixed(2)),
+        environmentHealth: roundTo(m.environmentHealth, 1),
+        soilFertilityPct: roundTo((m.soilFertility * 100), 1),
+        avgHealth: roundTo(m.avgHealth, 1),
+        avgHappiness: roundTo(m.avgHappiness, 1),
+        avgEducation: roundTo(m.avgEducation, 2),
         avgHungerPct,
         homelessCount: m.homelessCount,
-        legitimacyPct: Number((m.legitimacy * 100).toFixed(1)),
+        legitimacyPct: roundTo((m.legitimacy * 100), 1),
         relCrist: relShares[0]!,
         relIslam: relShares[1]!,
         relHindu: relShares[2]!,
         relBud: relShares[3]!,
         relNone: relShares[4]!,
         relOther: relShares[5]!,
-        valAuthority: Number(m.meanValues.authority.toFixed(2)),
-        valTradition: Number(m.meanValues.tradition.toFixed(2)),
-        valCollectivism: Number(m.meanValues.collectivism.toFixed(2)),
-        valNationalism: Number(m.meanValues.nationalism.toFixed(2)),
-        valPragmatism: Number(m.meanValues.pragmatism.toFixed(2)),
-        meanReligiosityPct: Number((m.meanReligiosity * 100).toFixed(1)),
-        popEconAxis: Number(m.politicalSpectrum.populationEconomicMean.toFixed(2)),
-        govEconAxis: Number(m.politicalSpectrum.governmentEconomicAxis.toFixed(2)),
+        valAuthority: roundTo(m.meanValues.authority, 2),
+        valTradition: roundTo(m.meanValues.tradition, 2),
+        valCollectivism: roundTo(m.meanValues.collectivism, 2),
+        valNationalism: roundTo(m.meanValues.nationalism, 2),
+        valPragmatism: roundTo(m.meanValues.pragmatism, 2),
+        meanReligiosityPct: roundTo((m.meanReligiosity * 100), 1),
+        popEconAxis: roundTo(m.politicalSpectrum.populationEconomicMean, 2),
+        govEconAxis: roundTo(m.politicalSpectrum.governmentEconomicAxis, 2),
         polarizationPct: Math.round(m.politicalSpectrum.polarizationIndex * 100),
       };
     });
@@ -165,9 +165,9 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     return {
       series: rows,
       unempDomainMax: Math.min(100, Math.max(20, Math.ceil((maxUnempOrInf + 4) / 5) * 5)),
-      priceDomainMax: Number((Math.ceil((maxPrice + 0.15) * 4) / 4).toFixed(2)),
+      priceDomainMax: roundTo((Math.ceil((maxPrice + 0.15) * 4) / 4), 2),
       hungerDomainMax: Math.min(100, Math.max(20, Math.ceil((maxHunger + 4) / 20) * 20)),
-      techDomainMax: Number((Math.ceil((maxTech + 0.25) * 2) / 2).toFixed(1)),
+      techDomainMax: roundTo((Math.ceil((maxTech + 0.25) * 2) / 2), 1),
     };
   }, [metrics]);
 

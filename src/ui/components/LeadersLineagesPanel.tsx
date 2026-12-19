@@ -1,7 +1,7 @@
 import { Crown, Landmark, Search, Users } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ActiveRuler, LineageReport, YearMetrics } from '../../engine/types';
-import { DISTRICT_LABELS, formatNum, formatUsd, INCOME_BRACKET_LABELS } from '../utils/format';
+import { DISTRICT_LABELS, INCOME_BRACKET_LABELS, formatNum, formatUsd } from '../utils/format';
 
 interface LeadersLineagesPanelProps {
   currentMetrics: YearMetrics | null;
@@ -153,7 +153,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                 <div className="text-right tabular-nums">
                   <div className="text-[10px] text-muted">Influência</div>
                   <div className="font-bold text-warn">
-                    {l.influenceScore.toFixed(1)}
+                    {formatNum(l.influenceScore, 1)}
                   </div>
                 </div>
               </button>

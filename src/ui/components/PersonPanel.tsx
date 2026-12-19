@@ -36,14 +36,7 @@ import {
 import type { SelectedPersonDetails } from '../hooks/useSimulation';
 import { extractBiographyFacts, extractDiaryFacts } from '../narrative/factExtractor';
 import { generateTemplateBiography, generateTemplateDiary } from '../narrative/templateNarrator';
-import {
-  DISTRICT_LABELS,
-  EDUCATION_LABELS,
-  formatUsd,
-  MARITAL_LABELS,
-  SECTOR_LABELS,
-  TIE_CATEGORY_LABELS,
-} from '../utils/format';
+import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, TIE_CATEGORY_LABELS, formatNum, formatUsd } from '../utils/format';
 import { CHART } from '../theme/chartColors';
 
 interface PersonPanelProps {
@@ -723,7 +716,7 @@ export const PersonPanel: React.FC<PersonPanelProps> = ({
                           className="rounded border border-border bg-raised px-1.5 py-0.5 text-[10px] text-ink hover:bg-raised"
                         >
                           {personsMetaMap.get(t.targetId)?.firstName ?? `#${t.targetId}`} ·{' '}
-                          {TIE_CATEGORY_LABELS[t.category]} ({t.strength.toFixed(1)})
+                          {TIE_CATEGORY_LABELS[t.category]} ({formatNum(t.strength, 1)})
                         </button>
                       ))}
                     </div>
@@ -768,7 +761,7 @@ const ValueChip: React.FC<{ label: string; v: number }> = ({ label, v }) => (
   <div className="rounded border border-border bg-raised py-1">
     <div className="text-muted">{label}</div>
     <div className="font-semibold text-ink">
-      {v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1)}
+      {v >= 0 ? `+${formatNum(v, 1)}` : formatNum(v, 1)}
     </div>
   </div>
 );
