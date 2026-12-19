@@ -61,3 +61,15 @@ describe('Pacote F — S-01: uma variável, um pilar', () => {
     expect(plain.overall).toBeGreaterThanOrEqual(normative.overall);
   });
 });
+
+describe('Pacote F — S-02: estado final como média de 20 anos', () => {
+  it('uma seca no último ano quase não move a nota do cenário', () => {
+    const st = baselineRun(80);
+    const base = computeScenarioScore(st.metrics, st.events).overall;
+    const shocked = st.metrics.map((m, i) =>
+      i === st.metrics.length - 1 ? { ...m, avgHunger: 0.35, avgHappiness: m.avgHappiness * 0.7, gdpPerCapita: m.gdpPerCapita * 0.6 } : m
+    );
+    const after = computeScenarioScore(shocked, st.events).overall;
+    expect(Math.abs(base - after)).toBeLessThan(0.15);
+  });
+});

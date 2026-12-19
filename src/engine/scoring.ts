@@ -240,6 +240,9 @@ export function aggregatePillars(pillars: ScorePillarBreakdown[]): number {
   return Math.exp(logSum);
 }
 
+/** S-02: years averaged to form the "final state" of a scenario. */
+export const FINAL_WINDOW_YEARS = 20;
+
 export interface ScoreOptions {
   /** S-01: apply the overall cap when perceived freedom is very low (off by default). */
   normativeFreedomPenalty?: boolean;
@@ -288,6 +291,17 @@ export function computeScenarioScore(
   };
   let trajOverallSum = 0;
   let trajFreedomSum = 0;
+  // S-02: the final state is the mean of the last FINAL_WINDOW_YEARS years, not one year.
+  const finalWindowStart = Math.max(startIdx, metrics.length - FINAL_WINDOW_YEARS);
+  const finalPillarSums: Record<ScorePillarKey, number> = {
+    wellbeing: 0,
+    prosperity: 0,
+    equity: 0,
+    institutions: 0,
+    environment: 0,
+    demography: 0,
+  };
+  let finalFreedomSum = 0;
 
   for (let i = startIdx; i < metrics.length; i++) {
     const m = metrics[i]!;
@@ -297,12 +311,15 @@ export function computeScenarioScore(
     trajFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
     for (const p of snap.pillars) {
       pillarSums[p.key] += p.score;
+      if (i >= finalWindowStart) finalPillarSums[p.key] += p.score;
     }
+    if (i >= finalWindowStart) finalFreedomSum += clamp(m.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
   }
+  const finalWindowLength = Math.max(1, metrics.length - finalWindowStart);
 
   const n = Math.max(1, metrics.length - startIdx);
   const trajectoryAverageScore = round2(trajOverallSum / n);
-  const finalFreedom = clamp(last.causalBreakdown.legitimacy.freedomContrib / 0.2, 0, 1);
+  const finalFreedom = finalFreedomSum / finalWindowLength;
   const blendedFreedom = 0.6 * finalFreedom + 0.4 * (trajFreedomSum / n);
 
   const initialPop = metrics[0]!.population;
@@ -321,8 +338,10 @@ export function computeScenarioScore(
 
   const blendedPillars: ScorePillarBreakdown[] = finalSnapBlended.pillars.map((fp) => {
     const avgPillar = pillarSums[fp.key] / n;
+    const finalPillar =
+      metrics.length > startIdx ? finalPillarSums[fp.key] / finalWindowLength : fp.score;
     const rawBlended =
-      0.6 * fp.score + 0.4 * avgPillar - (fp.key === 'demography' ? contractionPenalty : 0);
+      0.6 * finalPillar + 0.4 * avgPillar - (fp.key === 'demography' ? contractionPenalty : 0);
     return {
       ...fp,
       score: round2(rawBlended),
