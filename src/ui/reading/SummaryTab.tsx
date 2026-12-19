@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Religion, ScenarioConfig, SimulationEvent, YearMetrics } from '../../engine/types';
 import { questionFor } from '../copy/presetQuestions';
-import { EVENT_EXPLANATIONS_PT } from '../copy/eventExplanations';
+import { explainEvent } from '../copy/eventExplanations';
 import { Button } from '../primitives/Button';
 import { RELIGION_COLORS } from '../theme/chartPalette';
 import { classifyEvent } from '../utils/eventMarks';
@@ -168,7 +168,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ scenario, metrics, curre
             >
               Por que isso aconteceu
             </Button>
-            {whyOpen && <p className="m-0 text-[13px] text-muted">{EVENT_EXPLANATIONS_PT[lastEvent.info.kind]}</p>}
+            {whyOpen && <WhyEvent explanation={explainEvent(lastEvent.event, lastEvent.info.kind)} />}
           </>
         ) : (
           <p className="m-0 text-muted">Ainda não houve seca, crise, pandemia nem troca de regime.</p>
@@ -177,3 +177,21 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ scenario, metrics, curre
     </div>
   );
 };
+
+const WhyEvent: React.FC<{ explanation: ReturnType<typeof explainEvent> }> = ({ explanation }) => (
+  <div className="flex flex-col gap-1.5 text-[13px] text-muted">
+    <p className="m-0">{explanation.general}</p>
+    {explanation.causes.length > 0 && (
+      <div>
+        <span className="text-ink">Causas neste caso</span>
+        <ul className="m-0 mt-0.5 list-disc pl-4">
+          {explanation.causes.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {explanation.transition && <p className="m-0">{explanation.transition}</p>}
+    {explanation.hazard && <p className="m-0 num">{explanation.hazard}</p>}
+  </div>
+);

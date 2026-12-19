@@ -157,3 +157,8 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 
 ### M-16. "Índice de escassez"
 - O rótulo "Índice de preços" saiu do gráfico de estatísticas (título e série em `statsCharts.ts`) e da linha do relatório (`reportBuilder.ts`). O campo continua `priceIndex` no motor. Teste: `tests/uiRotulos.test.ts`.
+
+### F-02. "Por que isso aconteceu" com os dados do evento (resolve `TODO(motor)` 4 do pacote H)
+- `explainEvent(evento, tipo)` em `src/ui/copy/eventExplanations.ts`. Na troca de regime com `metadata`, o botão mostra o texto geral, as causas (`metadata.causes`, separadas por ponto e vírgula), o tipo de transição (`transitionType`, violenta ou pacífica, com `conflictYears`) e o risco de ruptura (`hazard`). Sem `metadata` ou em outros tipos, o texto geral de antes.
+- **Diferença do prompt J:** o prompt fala em `causalBreakdown` com três fatores e valor. O evento do motor não traz esse campo; traz `causes` como texto. A interface mostra as causas como lista, sem valor numérico separado. Os números vêm embutidos no texto do motor ("legitimidade 18%").
+- Teste: `tests/uiEventExplanations.test.ts`.
