@@ -16,6 +16,7 @@ import { type AppViewMode, TopBar } from './components/TopBar';
 import { CivilizationStage, type StageViewMode } from './components/views/CivilizationStage';
 import { useNarrative } from './hooks/useNarrative';
 import { useSimulation } from './hooks/useSimulation';
+import { useTheme } from './theme/useTheme';
 import type { HeatmapMode, MapColorMode } from './utils/colors';
 
 const ScenarioComparatorView = lazy(() =>
@@ -41,7 +42,7 @@ export const App: React.FC = () => {
   const [appMode, setAppMode] = useState<AppViewMode>('simulation');
   const [comparatorMounted, setComparatorMounted] = useState(false);
   const [stageView, setStageView] = useState<StageViewMode>('diorama');
-  const [darkTheme, setDarkTheme] = useState(true);
+  const { darkTheme, toggleTheme } = useTheme();
   const [rightTab, setRightTab] = useState<RightTab>('person');
   const [colorMode, setColorMode] = useState<MapColorMode>('income');
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('none');
@@ -151,8 +152,8 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className={darkTheme ? 'dark min-h-screen lg:h-screen' : 'min-h-screen lg:h-screen'}>
-      <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 lg:h-screen lg:overflow-hidden">
+    <div className="min-h-screen lg:h-screen">
+      <div className="flex min-h-screen flex-col bg-bg text-ink lg:h-screen lg:overflow-hidden">
         <TopBar
           appMode={appMode}
           onChangeAppMode={(m) => {
@@ -169,7 +170,7 @@ export const App: React.FC = () => {
           viewYear={sim.viewYear}
           maxYear={sim.maxYear}
           darkTheme={darkTheme}
-          onToggleTheme={() => setDarkTheme((d) => !d)}
+          onToggleTheme={toggleTheme}
           onSelectPreset={(id) => {
             setNarrativeRunNonce((n) => n + 1);
             void sim.selectScenarioPreset(id);
