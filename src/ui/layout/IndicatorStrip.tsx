@@ -25,6 +25,8 @@ interface Spec {
   delta: (now: number, before: number) => { text: string; diff: number; stable: boolean };
   higherIsGood: boolean;
   wide?: boolean;
+  /** Largura da célula no celular, onde a faixa rola na horizontal. */
+  basis?: string;
 }
 
 const SPECS: Spec[] = [
@@ -48,6 +50,7 @@ const SPECS: Spec[] = [
       return { text: `${formatSigned(pct, 0)}%`, diff: pct, stable: Math.abs(pct) < 0.5 };
     },
     higherIsGood: true,
+    basis: 'basis-[176px]',
   },
   {
     key: 'gini',
@@ -112,7 +115,7 @@ export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
     const from = Math.max(0, viewYear - 40);
     const slice = metrics.slice(from, viewYear + 1);
     const step = Math.max(1, Math.ceil(slice.length / SPARK_POINTS));
-    return SPECS.map((spec): StatProps & { key: string; wide?: boolean } => {
+    return SPECS.map((spec): StatProps & { key: string; wide?: boolean; basis?: string } => {
       const now = spec.pick(currentMetrics);
       const then = spec.pick(before);
       const d = spec.delta(now, then);
@@ -130,6 +133,7 @@ export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
         series: slice.filter((_, i) => i % step === 0 || i === slice.length - 1).map(spec.pick),
         title: spec.title,
         wide: spec.wide,
+        basis: spec.basis,
       };
     });
   }, [metrics, currentMetrics, viewYear]);
@@ -139,10 +143,10 @@ export const IndicatorStrip: React.FC<IndicatorStripProps> = ({
   return (
     <section
       aria-label="Indicadores da sociedade"
-      className="grid grid-cols-2 gap-px border-b border-border bg-border md:grid-cols-[repeat(3,1fr)_200px] xl:grid-cols-[repeat(6,1fr)_200px] 2xl:grid-cols-[repeat(7,1fr)_200px]"
+      className="flex gap-px overflow-x-auto border-b border-border bg-border md:grid md:grid-cols-[repeat(3,1fr)_200px] xl:grid-cols-[repeat(6,1fr)_200px] 2xl:grid-cols-[repeat(7,1fr)_200px]"
     >
-      {stats.map(({ key, wide, ...p }) => (
-        <Stat key={key} {...p} className={wide ? 'hidden 2xl:flex' : 'flex'} />
+      {stats.map(({ key, wide, basis, ...p }) => (
+        <Stat key={key} {...p} className={`${wide ? 'hidden 2xl:flex' : 'flex'} flex-none ${basis ?? 'basis-[140px]'} md:basis-auto`} />
       ))}
       <ScoreBadge overall={score.overall} viewYear={viewYear} pillars={score.pillars} onOpen={onOpenScore} />
     </section>

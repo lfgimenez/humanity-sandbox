@@ -6,6 +6,7 @@ import type {
   PersonYearSnapshot,
   ResidentialDistrictId,
 } from '../../engine/types';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { type IncomeColorContext, type MapColorMode, personColor } from '../utils/colors';
 import { DISTRICT_LABELS } from '../utils/format';
 import { dotCenter, packDots, pickDotPeople } from './districtLayout';
@@ -35,6 +36,20 @@ const COLUMNS: Array<Array<{ id: DistrictId; weight: number; h: number }>> = [
   ],
   [
     { id: 'industrial', weight: 195, h: 195 },
+    { id: 'agricultural', weight: 200, h: 200 },
+  ],
+];
+
+/** Celular: duas colunas de altura parecida, para os cartões não encolherem a ponto de ilegíveis. */
+const COLUMNS_PHONE: typeof COLUMNS = [
+  [
+    { id: 'upscale', weight: 195, h: 195 },
+    { id: 'popular', weight: 200, h: 200 },
+    { id: 'industrial', weight: 195, h: 195 },
+  ],
+  [
+    { id: 'institutional', weight: 120, h: 120 },
+    { id: 'center', weight: 275, h: 275 },
     { id: 'agricultural', weight: 200, h: 200 },
   ],
 ];
@@ -69,19 +84,20 @@ export const DistrictMap: React.FC<DistrictMapProps> = ({
   }, [snapshots]);
 
   const total = useMemo(() => snapshots.filter((s) => s.alive).length, [snapshots]);
+  const phone = useMediaQuery('(max-width: 639px)');
 
   if (!city) {
     return <div className="flex h-full items-center justify-center text-[13px] text-muted">Carregando a cidade...</div>;
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col justify-center overflow-auto bg-bg p-3">
+    <div className="flex h-full min-h-0 flex-col overflow-auto bg-bg p-3">
       <div
         role="group"
         aria-label={`Mapa da cidade no ano ${viewYear}: ${total} habitantes em seis distritos, coloridos pela lente escolhida`}
-        className="mx-auto flex w-full max-w-[920px] gap-3.5"
+        className="mx-auto my-auto flex w-full max-w-[920px] gap-3.5"
       >
-        {COLUMNS.map((col, ci) => (
+        {(phone ? COLUMNS_PHONE : COLUMNS).map((col, ci) => (
           <div key={ci} className="flex min-w-0 flex-1 flex-col gap-3.5">
             {col.map((d) => {
               const list = d.id === 'institutional' ? [] : (byDistrict.get(d.id as ResidentialDistrictId) ?? []);

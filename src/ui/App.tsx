@@ -217,7 +217,7 @@ export const App: React.FC = () => {
           <>
             {/* Main Civilization Stage + Contextual Inspector */}
             <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 pb-[84px] lg:grid-cols-12 lg:pb-3">
-              <section className="min-h-[340px] lg:col-span-7 xl:col-span-8">
+              <section className="h-[62dvh] min-h-[320px] sm:h-[55dvh] lg:h-auto lg:min-h-[340px] lg:col-span-7 xl:col-span-8">
                 <ErrorBoundary regionLabel="palco">
                   <CivilizationStage
                     activeView={stageView}
@@ -255,7 +255,7 @@ export const App: React.FC = () => {
                 </ErrorBoundary>
               </section>
 
-              <div className="flex min-h-[480px] min-w-0 flex-col lg:col-span-5 lg:min-h-0 xl:col-span-4">
+              <div className="-mt-3.5 flex h-[460px] min-w-0 flex-col lg:col-span-5 lg:mt-0 lg:h-auto lg:min-h-0 xl:col-span-4">
                 <ErrorBoundary regionLabel="painel">
                   <ReadingPanel
                     tab={readingTab}

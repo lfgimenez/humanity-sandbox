@@ -1,9 +1,23 @@
-import { ChevronDown, Flame, GitFork, Info, Moon, ScrollText, Settings, SlidersHorizontal, Sun } from 'lucide-react';
+import {
+  BarChart3,
+  ChevronDown,
+  FileText,
+  Flame,
+  GitFork,
+  Info,
+  Menu as MenuIcon,
+  Moon,
+  PlayCircle,
+  ScrollText,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
 import React from 'react';
 import type { ScenarioConfig } from '../../engine/types';
 import { SCENARIO_PRESETS } from '../../scenarios/presets';
 import { Button } from '../primitives/Button';
-import { Menu } from '../primitives/Menu';
+import { Menu, type MenuItemSpec } from '../primitives/Menu';
 import { Popover } from '../primitives/Popover';
 import { ScenarioSelect } from '../primitives/ScenarioSelect';
 
@@ -65,13 +79,113 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const isPreset = Boolean(SCENARIO_PRESETS[scenario.id]);
 
+  /** Celular: um menu só com modos, intervenções, relatório e suposições (celular.html). */
+  const phoneItems: Array<MenuItemSpec | 'separator'> = [
+    {
+      key: 'm-sim',
+      label: 'Simular',
+      icon: <PlayCircle className="h-4 w-4" />,
+      onSelect: () => onChangeMode('simulation'),
+    },
+    { key: 'm-cmp', label: 'Comparar', icon: <BarChart3 className="h-4 w-4" />, onSelect: () => onChangeMode('compare') },
+    { key: 'm-new', label: 'Novo experimento', icon: <SlidersHorizontal className="h-4 w-4" />, onSelect: onOpenConfig },
+    'separator',
+    ...(mode === 'simulation'
+      ? ([
+          { key: 'm-dec', label: 'Decretos', icon: <ScrollText className="h-4 w-4" />, onSelect: onOpenDecrees },
+          {
+            key: 'm-chal',
+            label: challengesCount > 0 ? `Desafios (${challengesCount})` : 'Desafios',
+            icon: <Flame className="h-4 w-4" />,
+            onSelect: onOpenChallenges,
+          },
+          {
+            key: 'm-fork',
+            label: `Bifurcar a partir do ano ${forkYear}`,
+            icon: <GitFork className="h-4 w-4" />,
+            onSelect: onOpenFork,
+          },
+          'separator',
+        ] as Array<MenuItemSpec | 'separator'>)
+      : []),
+    { key: 'm-rep', label: 'Relatório', icon: <FileText className="h-4 w-4" />, onSelect: onOpenReport },
+    { key: 'm-ass', label: 'Suposições do modelo', icon: <Info className="h-4 w-4" />, onSelect: onOpenAssumptions },
+  ];
+
   return (
-    <header className="relative z-30 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-surface px-5 py-2.5">
+    <>
+    <header className="relative z-30 flex h-14 items-center gap-1 border-b border-border bg-surface pl-4 pr-2 sm:hidden">
+      <Logo />
+      <Popover
+        label="Cenário"
+        align="start"
+        className="min-w-0 flex-1 px-2"
+        panelClassName="w-[calc(100vw-24px)] max-w-80"
+        trigger={(tp) => (
+          <button
+            type="button"
+            {...tp}
+            aria-label={`Cenário: ${scenario.namePt}. Trocar de cenário`}
+            className="flex min-h-11 w-full min-w-0 flex-col justify-center text-left"
+          >
+            <span className="truncate text-[14px] font-semibold text-ink">{scenario.namePt}</span>
+            <span className="num truncate text-[12px] text-muted">
+              semente {scenario.seed} · {scenario.durationYears} anos
+            </span>
+          </button>
+        )}
+      >
+        {(close) => (
+          <div className="space-y-3">
+            <label className="block space-y-1">
+              <span className="label text-muted">Cenário pronto</span>
+              <ScenarioSelect
+                className="w-full"
+                aria-label="Selecionar cenário"
+                value={isPreset ? scenario.id : '__custom__'}
+                extraOptions={isPreset ? [] : [{ value: '__custom__', label: scenario.namePt }]}
+                onChange={(e) => {
+                  if (e.target.value !== '__custom__') {
+                    onSelectPreset(e.target.value);
+                    close();
+                  }
+                }}
+              />
+            </label>
+          </div>
+        )}
+      </Popover>
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        aria-label="Alternar tema claro e escuro"
+        className="grid h-11 w-11 shrink-0 place-items-center text-ink"
+      >
+        {darkTheme ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
+      </button>
+      <Menu
+        label="Menu"
+        align="end"
+        items={phoneItems}
+        trigger={(tp) => (
+          <button
+            type="button"
+            {...tp}
+            aria-label="Menu: comparar, intervir, relatório"
+            className="grid h-11 w-11 shrink-0 place-items-center text-ink"
+          >
+            <MenuIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+      />
+    </header>
+
+    <header className="relative z-30 hidden flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-surface px-5 py-2.5 sm:flex">
       {/* Esquerda: marca e cenário */}
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex items-center gap-2">
           <Logo />
-          <span className="whitespace-nowrap text-[15px] font-semibold text-ink">Sandbox da Humanidade</span>
+          <span className="whitespace-nowrap text-[15px] font-semibold text-ink max-lg:sr-only">Sandbox da Humanidade</span>
         </div>
 
         <Popover
@@ -83,7 +197,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               type="button"
               {...tp}
               title="Trocar de cenário ou montar um novo experimento"
-              className="flex min-h-9 min-w-0 max-w-[260px] items-center gap-2 rounded-control border border-border bg-raised px-3 text-left transition hover:brightness-95"
+              className="flex min-h-9 min-w-0 max-w-[260px] items-center max-lg:max-w-[180px] gap-2 rounded-control border border-border bg-raised px-3 text-left transition hover:brightness-95"
             >
               <span className="truncate text-[13px] font-medium text-ink">{scenario.namePt}</span>
               <span className="num hidden whitespace-nowrap text-[12px] text-muted sm:inline">
@@ -218,6 +332,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         />
       </div>
     </header>
+    </>
   );
 };
 

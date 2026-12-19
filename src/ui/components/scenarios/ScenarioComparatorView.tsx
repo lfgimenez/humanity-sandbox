@@ -598,27 +598,27 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       )}
       {/* Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorA }} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
+          <label className="flex min-w-0 items-center gap-1.5 max-sm:w-full">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorA }} />
             <span className="font-semibold">A:</span>
             <select
               value={presetAId}
               onChange={(e) => setPresetAId(e.target.value)}
-              className="rounded border border-border bg-raised px-2 py-1"
+              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
             >
               <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
               <ScenarioPresetOptions />
             </select>
           </label>
 
-          <label className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorB }} />
+          <label className="flex min-w-0 items-center gap-1.5 max-sm:w-full">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorB }} />
             <span className="font-semibold">B:</span>
             <select
               value={presetBId}
               onChange={(e) => setPresetBId(e.target.value)}
-              className="rounded border border-border bg-raised px-2 py-1"
+              className="min-w-0 flex-1 rounded border border-border bg-raised px-2 py-1"
             >
               <ScenarioPresetOptions />
             </select>

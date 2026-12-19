@@ -40,3 +40,61 @@ Regra desta trilha: o resultado da simulação não muda. Nenhum arquivo de `src
 ### G-05/G-06. Primitivos
 - `Modal` troca as nove cascas. Cada modal mantém o próprio cabeçalho (`ModalHeader` está disponível e será usado nos novos). No celular o `Modal` ocupa a tela inteira.
 - `ScenarioPresetOptions` é a lista única de modelos prontos; `ScenarioSelect` a usa.
+
+## Pacote H
+
+Cada decisão traz o motivo e a alternativa descartada.
+
+### H1. Casca, rotas e barra superior (D-01, D-06)
+- **Rotas por hash:** `#/simular`, `#/comparar` e `#/novo`. Motivo: o botão Voltar do navegador funciona e a tela Novo experimento tem endereço. Alternativa descartada: estado local em `App`, que perdia a tela ao recarregar.
+- **Preferências é um menu de engrenagem com o tema dentro.** Motivo: a barra fica com três grupos e o tema não ocupa um botão próprio. No celular o tema volta a ser um botão de 44 px, como no `celular.html`.
+- **Só Reproduzir é botão cheio.** Relatório só vira botão principal quando a simulação chega ao horizonte. Motivo: um único destaque por tela.
+- **Na tela Novo experimento nenhum dos dois modos fica marcado.** Motivo: a tela não pertence a Simular nem a Comparar.
+
+### H2. Palco e painel de leitura (D-03, D-04, D-05)
+- **"Cidade" mostra o mapa de distritos por padrão.** O Diorama 2.5D continua como alternativa, com o nome "Vista 3D", ao lado de "Distritos" e "Mapa". Decisão dada pelo dono.
+- **As abas Estatísticas, Linhagens e Eventos saem do painel direito.** Linhagens vira uma aba interna de Pessoas, Eventos vira a Crônica e as estatísticas ficam na visão Gráficos do palco.
+- **A nota da faixa e a da aba Nota vêm de `computeScenarioScore`.** Motivo: um número só em todo o app. A aba Nota diz "uma história possível" e leva ao Comparar até existir `scoreAcrossSeeds` (ver lista de `TODO(motor)`).
+- **Glossário omitido.** Motivo: o texto do glossário não existe no repositório e inventá-lo seria criar conteúdo de domínio. Fica para o dono.
+- **`EventsHighlightsPanel` apagado.** A Crônica cobre o mesmo conteúdo.
+
+### H3. Novo experimento (D-08)
+- **Tela inteira no lugar do modal `ScenarioConfigModal`**, que foi apagado. Seis perguntas prontas, seis controles principais e "Mais ajustes" com os outros 16.
+- **O horizonte é uma lista (100, 200, 500, 1000 e o valor atual).** Motivo: o limite de 2.000 anos do comparador e o de 1.000 do modal eram um aviso a menos para o leitor. Alternativa: campo livre, que repetia a divergência.
+- **Desafios só são contados na tela Novo experimento e entram pelo menu Intervir.**
+- **Nome do cenário:** "Cenário próprio, N controles alterados". Mudar só semente ou horizonte não renomeia. Motivo: D-08.
+- **Trocar de cenário com anos simulados pede confirmação** ("Recomeçar do ano 0?").
+
+### H4. Comparar (D-09)
+- **O Monte Carlo foi absorvido por "Ranking por sementes".** `MonteCarloView` foi apagado e suas faixas ficam no detalhe de cada cenário.
+- **O ranking é montado na interface, cenário a cenário, com `runMonteCarloSim`.** Sementes 1 a N, as mesmas para todos os cenários. Motivo: o motor não tem `scoreAcrossSeeds`. Marcado `TODO(motor)`.
+- **Empate técnico:** a mediana de cada cenário cai dentro da faixa mínimo–máximo do outro. Regra E, não OU. Motivo: com OU uma cadeia de cinco cenários virava empate.
+- **"Depende da semente"** quando máximo menos mínimo é pelo menos 2,5 pontos. Limite escolhido pela dispersão vista nas rodadas de teste; vira parâmetro (`SPREAD_THRESHOLD`).
+- **Perfis de peso:** só "Equilibrado" está ativo. Os outros aparecem desligados. Motivo: o motor tem um perfil só. `TODO(motor)`.
+- **Resultados do ranking vivem em `CompareScreen`**, para não se perderem ao trocar de aba.
+- **Comparador lado a lado:** um seletor de visão acima dos dois palcos, diferenças em p.p. (taxas) e em % (renda), eixos em pt-BR e sem animação.
+
+### H5. Celular e tablet (D-10, D-11)
+- **Abaixo de 640 px o cabeçalho é outro:** 56 px, nome do cenário com semente e horizonte, tema e um menu único (modos, Novo experimento, Intervir, Relatório, Suposições). Motivo: copiar `celular.html`. Entre 640 e 1023 px vale o cabeçalho de desktop, sem o nome do produto.
+- **Palco com 62dvh no celular e 55dvh no tablet**, não 55dvh nos dois. Motivo: com 55dvh o mapa de distritos ficava pequeno demais no celular, depois das duas barras de controle. O painel de leitura vem abaixo, com 460 px de altura e cantos arredondados, e a página rola.
+- **A folha inferior não tem estados recolhido e expandido.** O painel fica sempre aberto abaixo do palco e a página rola. Alternativa: folha arrastável, que exige gestos e foco em ordem. Não foi feita.
+- **No celular a faixa de indicadores rola na horizontal**, com a nota primeiro. No tablet vale a grade de desktop.
+- **O mapa de distritos usa duas colunas no celular** (`COLUMNS_PHONE`), para os cartões não encolherem a 35% do tamanho.
+- **O botão de velocidade fica no menu "mais" do celular.** O `celular.html` tem um botão de 5×, que não coube junto com a linha do tempo em 375 px. Alternativa: esconder o ano.
+- **Alvos de toque de 44 px** no cabeçalho, na barra de tempo, nas abas do painel e nos controles do palco no celular.
+
+### D-07 e D-12 nas telas tocadas
+- **Expectativa de vida e mortalidade infantil não ganham segunda média móvel.** O motor já entrega as duas suavizadas (M-08, M-10). Só "Filhos por mulher" (TFR) mostra a média de 10 anos com o valor anual em linha fina.
+- **Texto:** "Renda por pessoa" (não "PIB per capita"), "Relatório", "Horizonte", "Lente", títulos em caixa de frase.
+
+### Lista de `TODO(motor)` do pacote H
+1. `scoreAcrossSeeds` e a faixa provável da nota: hoje o ranking roda `runMonteCarloSim` cenário a cenário.
+2. Perfis de peso da nota (Bem-estar, Liberdade, Sustentabilidade).
+3. `questionPt` nos presets: hoje `PRESET_QUESTIONS` em `src/ui/copy/presetQuestions.ts` guarda as perguntas.
+4. Causa da mudança de regime: a coluna "Troca de regime" só conta ocorrências.
+5. Aba Nota: a faixa de 20 sementes não aparece na própria aba. O botão "Ver a faixa em 20 sementes" abre o Comparar e roda o ranking.
+
+### Fora do escopo, anotado para depois
+- Limpar o parâmetro legado `colorblind` das funções de cor.
+- As cores do canvas (`SCENE`) não são semânticas: seguem por constante em `theme/`.
+- O glossário dentro de Suposições depende de texto do dono.

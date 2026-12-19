@@ -115,16 +115,16 @@ export const Transport: React.FC<TransportProps> = ({
   return (
     <footer
       aria-label="Controle do tempo"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface px-3 py-2 lg:static lg:z-auto lg:px-5"
+      className="fixed inset-x-0 bottom-0 z-40 h-[76px] border-t border-border bg-surface px-4 lg:static lg:z-auto lg:h-auto lg:px-5 lg:py-2"
     >
-      <div className="flex min-h-[60px] flex-nowrap items-center gap-3">
+      <div className="flex h-full min-w-0 flex-nowrap items-center gap-3 lg:min-h-[60px]">
         <button
           type="button"
           onClick={onTogglePlay}
           disabled={!canAdvanceOrReplay}
           aria-label={isPlaying ? 'Pausar' : 'Reproduzir'}
           title={isPlaying ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-accent text-on-accent transition hover:brightness-110 disabled:opacity-50"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-accent text-on-accent lg:h-11 lg:w-11 transition hover:brightness-110 disabled:opacity-50"
         >
           {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 translate-x-px" />}
         </button>

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
 import type { RankEntry } from './rankingModel';
 
+/**
+ * TODO(motor): `scoreAcrossSeeds(scenarios, seeds, profile)` no motor. Hoje o ranking roda `runMonteCarloSim`
+ * cenário a cenário e lê `summary.overallScore`.
+ */
 export type RunMonteCarlo = (
   scenario: ScenarioConfig,
   runs: number,

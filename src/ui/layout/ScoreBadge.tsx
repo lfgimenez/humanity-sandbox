@@ -43,7 +43,7 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({ overall, viewYear, pilla
   );
 
   const cell =
-    'col-span-2 flex min-w-0 md:col-span-1 md:col-start-4 md:row-span-2 md:row-start-1 xl:col-start-7 xl:row-span-1 2xl:col-start-8';
+    'order-first flex min-w-0 flex-none basis-[150px] md:order-none md:basis-auto md:col-span-1 md:col-start-4 md:row-span-2 md:row-start-1 xl:col-start-7 xl:row-span-1 2xl:col-start-8';
   if (onOpen) return <div className={cell}>{body()}</div>;
 
   return (

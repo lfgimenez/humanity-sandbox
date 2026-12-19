@@ -10,6 +10,7 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { panelId, Tabs, tabId } from '../../primitives/Tabs';
 import { DistrictMap } from '../../stage/DistrictMap';
 import {
@@ -122,6 +123,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
 }) => {
   const base = useId();
   const [legendOpen, setLegendOpen] = useState(false);
+  const phone = useMediaQuery('(max-width: 639px)');
   const [cityModeState, setCityModeState] = useState<CityViewMode>('districts');
   const cityMode = cityModeProp ?? cityModeState;
   const setCityMode = onChangeCityMode ?? setCityModeState;
@@ -145,11 +147,12 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
           idBase={base}
           ariaLabel="Visões do palco"
           variant="pill"
+          size={phone ? 'touch' : 'md'}
           value={view}
           onChange={onChangeView}
           items={tabs.map((t) => ({ id: t.id, label: t.label }))}
         />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full max-sm:flex-nowrap max-sm:justify-between">
           {view === 'city' && (
             <div role="group" aria-label="Vista da cidade" className="flex rounded-control border border-border p-0.5">
               {CITY_MODES.map((m) => (
@@ -159,7 +162,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
                   aria-pressed={cityMode === m.id}
                   title={m.hint}
                   onClick={() => setCityMode(m.id)}
-                  className={`min-h-8 rounded-[4px] px-2.5 text-[12px] transition ${
+                  className={`min-h-8 rounded-[4px] px-2.5 text-[12px] transition max-sm:min-h-11 ${
                     cityMode === m.id ? 'bg-raised font-semibold text-ink' : 'text-muted hover:text-ink'
                   }`}
                 >
@@ -170,11 +173,11 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
           )}
           {showLens && (
             <label className="flex items-center gap-2">
-              <span className="label">Lente</span>
+              <span className="label max-sm:sr-only">Lente</span>
               <select
                 value={colorMode}
                 onChange={(e) => onChangeColorMode(e.target.value as MapColorMode)}
-                className="min-h-8 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+                className="min-h-8 rounded-control border border-border bg-surface px-2 text-[13px] text-ink max-sm:min-h-11"
               >
                 {(Object.keys(MAP_COLOR_MODE_LABELS) as MapColorMode[]).map((m) => (
                   <option key={m} value={m}>
@@ -311,11 +314,11 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
 
       {showFooter && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface px-3.5 py-2 text-[13px]">
-          <span className="text-muted">{FOOTER_HINTS[view]}</span>
+          <span className="hidden text-muted sm:inline">{FOOTER_HINTS[view]}</span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="label">{MAP_COLOR_MODE_LABELS[colorMode]}</span>
             {legendItems.map((item) => (
-              <span key={item.label} className="inline-flex items-center gap-1.5 text-muted">
+              <span key={item.label} className="hidden items-center gap-1.5 text-muted sm:inline-flex">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 rounded-pill"
@@ -332,7 +335,7 @@ export const CivilizationStage: React.FC<CivilizationStageProps> = ({
               onClick={() => setLegendOpen((v) => !v)}
               aria-pressed={legendOpen}
               title="Guia de símbolos, cores e balões"
-              className="inline-flex min-h-8 items-center gap-1 rounded-control px-1.5 text-muted transition hover:bg-raised hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-1 rounded-control px-1.5 text-muted transition hover:bg-raised hover:text-ink sm:min-h-8"
             >
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Guia
