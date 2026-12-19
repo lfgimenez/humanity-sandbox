@@ -244,6 +244,10 @@ export interface CityEnvironmentPreset {
   foodMultiplier: number;
   fertilityMultiplier: number;
   eventProbMultipliers: Partial<Record<keyof EventProbabilities, number>>;
+  /** M-28: the city starts with the cohort's own conditions (no environment overrides). */
+  usesCohortBaseline?: boolean;
+  /** M-28: floor of the environmental policy multiplier (default 0.44). */
+  minEcoPolicyMultiplier?: number;
 }
 
 export type PoliticalAlignment =
@@ -334,7 +338,33 @@ export interface GovernmentModule {
   infraSpending: number;
   religiousInfluence: number;
   politicalParticipation: number;
+  /** M-28: no state apparatus (no taxes, no formal rule of law). */
+  stateless?: boolean;
+  /** M-28: horizontal assemblies govern; communal cohesion raises welfare. */
+  horizontalAssemblies?: boolean;
+  /** M-28: solidarity scales production with the population's collectivism. */
+  solidarityProduction?: boolean;
+  /** M-28: elites receive private shelters first in a collective crisis. */
+  eliteShelters?: boolean;
+  /** M-28: multiplier on environmental pressure from industry and GDP (default 1). */
+  envPressureMultiplier?: number;
+  /** M-28: environmental recovery from regulation, in points (default 0). */
+  envRecoveryBonus?: number;
+  /** M-28: environmental damage from neglect, in points (default 0). */
+  envNeglectPenalty?: number;
+  /** M-28: extra annual polarization pushed by the regime (default 0). */
+  regimePolarization?: number;
+  /** M-28: how the regime mobilizes against a collective challenge. */
+  crisisStrategy?: CrisisStrategy;
 }
+
+export type CrisisStrategy =
+  | 'state_engineering'
+  | 'compulsory_mobilization'
+  | 'elite_protection'
+  | 'community_assemblies'
+  | 'populist_campaign'
+  | 'mixed_consortium';
 
 export type EconomicPresetId =
   | 'free_market'
@@ -358,6 +388,30 @@ export interface EconomicSystemModule {
   naturalInequality: number;
   /** Administrative wage compression (0..0.85) with efficiency trade-off (M-17) */
   wageCompression?: number;
+  /** M-28: monetized market exchange; it breaks down without a state. */
+  marketExchange?: boolean;
+  /** M-28: solidarity scales production with the population's collectivism. */
+  solidarityProduction?: boolean;
+  /** M-28: multiplier on environmental pressure from industry and GDP (default 1). */
+  envPressureMultiplier?: number;
+  /** M-28: environmental recovery from green production, in points (default 0). */
+  envRecoveryBonus?: number;
+  /** M-28: environmental damage from extraction, in points (default 0). */
+  envNeglectPenalty?: number;
+  /** M-28: share of clean technology adopted (default 0.6 if planning > 0.7, else 1). */
+  cleanTechAdoption?: number;
+  /** M-28: circular economy (green dividend, lower population pressure, slower effective tech). */
+  circularEconomy?: boolean;
+  /** M-28: share of capital income that counts as productive contribution (default 1). */
+  capitalContributionShare?: number;
+  /** M-28: formal jobs withheld by rent extraction, as a share of the workforce (default 0). */
+  jobRationing?: number;
+  /** M-28: base share of income pooled and shared equally (communal economies). */
+  communalPoolBase?: number;
+  /** M-28: extra pooled share that grows with security (gift economy). */
+  communalPoolCohesion?: number;
+  /** M-28: guaranteed jobs as a share of the workforce (overrides the formal market). */
+  guaranteedJobRatio?: number;
 }
 
 export type ReligiousPolicyPresetId =
@@ -376,6 +430,8 @@ export interface ReligiousPolicyModule {
   laicity: number;
   templeFunding: number;
   religiousEducation: number;
+  /** M-28: the state suppresses religion (atheism of state). */
+  stateAtheism?: boolean;
 }
 
 export type GlobalEventType =

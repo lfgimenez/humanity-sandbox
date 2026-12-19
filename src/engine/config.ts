@@ -269,11 +269,23 @@ export const SIMULATION_CONFIG = {
   },
 } as const;
 
-export function computeEffectiveEconomyTech(
-  technology: number,
-  econId?: EconomicPresetId
-): number {
-  if (econId === 'green_economy' && technology > 1.5) {
+/** M-28: economy reference used by the cost and technology helpers (module or preset id). */
+export type EconomyRef = EconomicPresetId | { circularEconomy?: boolean };
+
+/** M-28: preset ids with a circular economy, registered by institutions.ts from the presets. */
+const circularEconomyIds = new Set<string>();
+
+export function registerCircularEconomy(id: string): void {
+  circularEconomyIds.add(id);
+}
+
+function isCircularEconomy(econ?: EconomyRef): boolean {
+  if (econ === undefined) return false;
+  return typeof econ === 'string' ? circularEconomyIds.has(econ) : Boolean(econ.circularEconomy);
+}
+
+export function computeEffectiveEconomyTech(technology: number, econ?: EconomyRef): number {
+  if (isCircularEconomy(econ) && technology > 1.5) {
     return 1.5 + Math.pow(technology - 1.5, 0.65);
   }
   return technology;
@@ -282,9 +294,9 @@ export function computeEffectiveEconomyTech(
 export function computeLivingCostIndex(
   technology: number,
   priceIndex: number,
-  econId?: EconomicPresetId
+  econ?: EconomyRef
 ): number {
-  const effectiveTech = computeEffectiveEconomyTech(technology, econId);
+  const effectiveTech = computeEffectiveEconomyTech(technology, econ);
   const livingStandardScale =
     1 + Math.max(0, effectiveTech - 1) * SIMULATION_CONFIG.economy.subsistenceTechElasticity;
   return Math.max(0.5, priceIndex * livingStandardScale);

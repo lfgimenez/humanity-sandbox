@@ -212,40 +212,32 @@ function describeRegimeStrategy(gov: GovernmentModule, mobilizeShare: number): {
   extraStress: number;
   strategyPt: string;
 } {
-  switch (gov.id) {
-    case 'technocracy':
-    case 'social_democracy':
-    case 'eco_democracy':
+  switch (gov.crisisStrategy ?? 'mixed_consortium') {
+    case 'state_engineering':
       return {
         multiplier: 1.25,
         extraStress: 0,
         strategyPt: 'Engenharia pública e mobilização coordenada do Estado',
       };
-    case 'totalitarian_dictatorship':
-    case 'military_dictatorship':
-    case 'central_planning':
+    case 'compulsory_mobilization':
       return {
         multiplier: 1.2,
         extraStress: 2.0,
         strategyPt: 'Mobilização compulsória e racionamento estatal de recursos',
       };
-    case 'oligarchy':
-    case 'absolute_monarchy':
+    case 'elite_protection':
       return {
         multiplier: 0.8,
         extraStress: 1.2,
         strategyPt: 'Prioridade de proteção à elite e distritos centrais',
       };
-    case 'utopian_communism':
-    case 'communitarianism':
-    case 'anarchy':
+    case 'community_assemblies':
       return {
         multiplier: 0.65 + mobilizeShare * 1.15,
         extraStress: 0,
         strategyPt: 'Mutirão voluntário e assembleias comunitárias',
       };
-    case 'left_populism':
-    case 'right_populism':
+    case 'populist_campaign':
       return {
         multiplier: 0.94,
         extraStress: 1.4,
@@ -452,7 +444,7 @@ export function processChallengesStep(params: {
     }
 
     // Oligarchy & Absolute Monarchy prioritize upscale elites with shelters
-    if (gov.id === 'oligarchy' || gov.id === 'absolute_monarchy') {
+    if (gov.eliteShelters) {
       for (const p of living) {
         if (p.district === 'upscale' && !p.hasPrivateShelter) {
           p.hasPrivateShelter = true;

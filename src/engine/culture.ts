@@ -301,14 +301,14 @@ export function runCultureAndBeliefsStep(
     }
 
     const baseInstReligTarget =
-      relPolicy.id === 'state_atheism'
+      relPolicy.stateAtheism
         ? 0.08
         : clamp(0.25 + 0.45 * relPolicy.templeFunding + 0.3 * relPolicy.religiousEducation, 0.1, 0.95);
     const effectiveInstReligTarget =
       p.religion === 'sem religião' &&
       relPolicy.officialReligion === null
         ? Math.min(0.06, baseInstReligTarget * 0.2)
-        : relPolicy.id === 'state_atheism' && p.religion !== 'sem religião'
+        : relPolicy.stateAtheism && p.religion !== 'sem religião'
           ? Math.max(0.28, baseInstReligTarget)
           : baseInstReligTarget;
     relig = lerp(relig, effectiveInstReligTarget, instWeight * 0.7);
@@ -360,7 +360,7 @@ export function runCultureAndBeliefsStep(
     const secularShare = religionCounts['sem religião'] / Math.max(1, living.length);
     const totalBelievers = living.length - religionCounts['sem religião'];
     const minBelieverFloor =
-      relPolicy.id === 'state_atheism' ? Math.max(4, Math.ceil(living.length * 0.07)) : 0;
+      relPolicy.stateAtheism ? Math.max(4, Math.ceil(living.length * 0.07)) : 0;
     const minMinorityGroupSize = Math.max(3, Math.floor(living.length * 0.04));
     const pluralismCap = 0.64;
     const canDisaffiliateToSecular =
@@ -382,10 +382,10 @@ export function runCultureAndBeliefsStep(
     const policyRevivalMult = 0.6 + 0.8 * relPolicy.tolerance;
     const revivalCapBoost = secularShare > 0.54 ? 1 + (secularShare - 0.54) * 3.0 : 1;
     const belowStateAtheismFloor =
-      relPolicy.id === 'state_atheism' && totalBelievers < minBelieverFloor;
+      relPolicy.stateAtheism && totalBelievers < minBelieverFloor;
     const secularRevivalBoost =
       p.religion === 'sem religião' &&
-      (relPolicy.id !== 'state_atheism' || belowStateAtheismFloor)
+      (!relPolicy.stateAtheism || belowStateAtheismFloor)
         ? (belowStateAtheismFloor ? 0.015 : inSpiritualCrisis ? 0.012 : 0.0025) *
           policyRevivalMult *
           revivalCapBoost
@@ -407,7 +407,7 @@ export function runCultureAndBeliefsStep(
       const isLowReligSecularCity = relPolicy.laicity > 0.6 && meanRelig < 0.25;
       if (relPolicy.officialReligion && prng.chance(0.65)) {
         if (
-          relPolicy.id === 'state_atheism' &&
+          relPolicy.stateAtheism &&
           p.religion !== 'sem religião' &&
           totalBelievers <= minBelieverFloor
         ) {
@@ -424,7 +424,7 @@ export function runCultureAndBeliefsStep(
         targetReligion = partner.religion;
       } else if (p.religion === 'sem religião') {
         if (
-          (relPolicy.id !== 'state_atheism' || totalBelievers < minBelieverFloor) &&
+          (!relPolicy.stateAtheism || totalBelievers < minBelieverFloor) &&
           (!isLowReligSecularCity ||
             inSpiritualCrisis ||
             secularShare > 0.46 ||
@@ -446,7 +446,7 @@ export function runCultureAndBeliefsStep(
       }
 
       if (
-        relPolicy.id === 'state_atheism' &&
+        relPolicy.stateAtheism &&
         p.religion !== 'sem religião' &&
         targetReligion === 'sem religião' &&
         totalBelievers <= minBelieverFloor
@@ -590,7 +590,7 @@ export function runHappinessStep(
     let religiousFit = 0.85;
     if (relPolicy.officialReligion && p.religion !== relPolicy.officialReligion) {
       religiousFit = clamp(0.25 + 0.75 * relPolicy.tolerance, 0.15, 1);
-    } else if (relPolicy.id === 'state_atheism' && p.religion !== 'sem religião') {
+    } else if (relPolicy.stateAtheism && p.religion !== 'sem religião') {
       religiousFit = clamp(0.2 + 0.7 * relPolicy.tolerance, 0.15, 1);
     }
 

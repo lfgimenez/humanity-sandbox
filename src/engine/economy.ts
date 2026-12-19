@@ -58,7 +58,7 @@ function computeTargetSectorJobs(
   const institutionalModernization = clamp(gov.stateCapacity * 1.45, 0.08, 1);
   const modernShare = clamp((city.technology - 1) / 8, 0, 1) * institutionalModernization;
   const desiredAgriShare =
-    gov.id === 'anarchy' && !statelessMarket ? 0.65 : 0.42 - 0.22 * modernShare;
+    gov.stateless && !statelessMarket ? 0.65 : 0.42 - 0.22 * modernShare;
   const targetAgri = Math.max(
     minAgri,
     Math.round(maxFormalJobs * desiredAgriShare)
@@ -330,13 +330,8 @@ function isStatelessMarketBreakdown(
   city: CityState
 ): boolean {
   const statelessOrCollapsed =
-    gov.id === 'anarchy' || (gov.stateCapacity < 0.2 && city.security < 0.55);
-  const marketOrExtractive =
-    econ.id === 'free_market' ||
-    econ.id === 'mixed_economy' ||
-    econ.id === 'state_capitalism' ||
-    econ.id === 'crony_extractivism' ||
-    econ.id === 'green_economy';
+    Boolean(gov.stateless) || (gov.stateCapacity < 0.2 && city.security < 0.55);
+  const marketOrExtractive = Boolean(econ.marketExchange);
   return statelessOrCollapsed && marketOrExtractive;
 }
 
@@ -368,7 +363,7 @@ export function runProductionStep(
       : 1;
 
   let utopianSolidarityFactor = 1;
-  if (gov.id === 'utopian_communism' || econ.id === 'utopian_common') {
+  if (gov.solidarityProduction || econ.solidarityProduction) {
     let sumColl = 0;
     let countColl = 0;
     for (const p of persons) {
@@ -390,7 +385,7 @@ export function runProductionStep(
     econ.privateProperty > 0.15
       ? econ.privateProperty * econ.naturalInequality * (statelessMarket ? 0.55 : 1)
       : 0;
-  const targetCapContributionShare = econ.id === 'crony_extractivism' ? 0 : 1;
+  const targetCapContributionShare = econ.capitalContributionShare ?? 1;
 
   const targetNaturalInequality = econ.naturalInequality;
   const targetPrivateProperty = econ.privateProperty;
@@ -652,10 +647,10 @@ export function runProductionStep(
     const envCfg = SIMULATION_CONFIG.environment;
     const industryShare = livingCount > 0 ? industryWorkerCount / livingCount : 0;
     const rawEcoPolicyMult =
-      (econ.id === 'green_economy' ? 0.55 : econ.id === 'crony_extractivism' ? 1.3 : 1) *
-      (gov.id === 'eco_democracy' ? 0.8 : 1) *
+      (econ.envPressureMultiplier ?? 1) *
+      (gov.envPressureMultiplier ?? 1) *
       envPreset.envDegradationMultiplier;
-    const minEcoPolicyMult = envPreset.id === 'arid_climate' ? 0.72 : 0.44;
+    const minEcoPolicyMult = envPreset.minEcoPolicyMultiplier ?? 0.44;
     const ecoPolicyMult = Math.min(1.65, Math.max(minEcoPolicyMult, rawEcoPolicyMult));
     const gdpRatio = gdp / (100 * 11000);
     const techDecoupling = 1 / (1 + Math.max(0, city.technology - 2.5) * 0.08);
@@ -664,7 +659,7 @@ export function runProductionStep(
     const infraMitigation = gov.infraSpending * gov.stateCapacity;
 
     const envBase = 72 + (envPreset.initialEnvironmentHealth - 82) * 0.55;
-    const circularGreenPopFactor = econ.id === 'green_economy' ? 1 - cleanTechShare * 0.48 : 1;
+    const circularGreenPopFactor = econ.circularEconomy ? 1 - cleanTechShare * 0.48 : 1;
     const popStress =
       Math.log1p(Math.max(0, livingCount / 100 - 0.4)) *
       7.5 *
@@ -677,15 +672,14 @@ export function runProductionStep(
     const cleanTechRecovery =
       cleanTechShare *
       14 *
-      (econ.id === 'crony_extractivism' ? 0.35 : econ.planning > 0.7 ? 0.6 : 1);
+      (econ.cleanTechAdoption ?? (econ.planning > 0.7 ? 0.6 : 1));
     const infraRecovery = infraMitigation * 14;
     const positiveGreenBonus = Math.min(
       20,
-      (econ.id === 'green_economy' ? 16 : 0) + (gov.id === 'eco_democracy' ? 10 : 0)
+      (econ.envRecoveryBonus ?? 0) + (gov.envRecoveryBonus ?? 0)
     );
     const negativePolicyEnv =
-      (econ.id === 'crony_extractivism' ? 10 : 0) +
-      (gov.id === 'totalitarian_dictatorship' || gov.id === 'central_planning' ? 10 : 0);
+      (econ.envNeglectPenalty ?? 0) + (gov.envNeglectPenalty ?? 0);
     const rawPositiveMitigation = positiveGreenBonus + infraRecovery + cleanTechRecovery;
     const effectivePositiveMitigation =
       rawPositiveMitigation <= 24
@@ -897,18 +891,9 @@ export function runTaxationAndBudgetStep(
   }
 
   // Gift economy, utopian common, and worker cooperatives share collective surplus
-  if (
-    econ.id === 'gift_economy' ||
-    econ.id === 'utopian_common' ||
-    econ.id === 'cooperativism'
-  ) {
+  if (econ.communalPoolBase !== undefined) {
     const giftCohesion = clamp((city.security - 0.15) / 0.55, 0, 1);
-    const poolShare =
-      econ.id === 'utopian_common'
-        ? 0.85
-        : econ.id === 'cooperativism'
-          ? 0.34
-          : 0.25 + 0.4 * giftCohesion;
+    const poolShare = econ.communalPoolBase + (econ.communalPoolCohesion ?? 0) * giftCohesion;
     const totalPostTax = living.reduce((s, p) => s + p.annualIncome, 0);
     const pool = totalPostTax * poolShare;
     const equalShare = pool / pop;
@@ -1015,7 +1000,7 @@ export function runTaxationAndBudgetStep(
       return age >= 18 && age < 65 && !p.employed;
     }).length / Math.max(1, pop);
   const isHorizontalCommunal =
-    gov.id === 'utopian_communism' || gov.id === 'communitarianism';
+    Boolean(gov.horizontalAssemblies);
   const communalCohesionBonus = isHorizontalCommunal
     ? clamp(
         0.14 +
@@ -1173,15 +1158,15 @@ export function runCapitalAndInfrastructureStep(
   const lowCapDrag = Math.max(0, 0.72 - instEff) * 0.35;
   const targetJobRatio = statelessMarket
     ? clamp(0.48 + 0.14 * city.security, 0.46, 0.62)
-    : econ.id === 'utopian_common'
-      ? 1.05
+    : econ.guaranteedJobRatio !== undefined
+      ? econ.guaranteedJobRatio
       : econ.planning > 0.7
         ? clamp(0.9 - excessCorruption * 0.25, 0.76, 0.92)
         : clamp(
             1.05 -
               excessCorruption * 0.42 -
               lowCapDrag -
-              (econ.id === 'crony_extractivism' ? 0.1 : 0),
+              (econ.jobRationing ?? 0),
             0.8,
             1.05
           );

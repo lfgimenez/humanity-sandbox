@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import rawData from '../humanidade_100.json';
+import type { RawHumanityData } from '../src/data/rawTypes';
+import { cloneEconomy, cloneGovernment, ECONOMY_PRESETS, GOVERNMENT_PRESETS } from '../src/engine/institutions';
+import { runSimulation } from '../src/engine/simulation';
+import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
+import type { EconomicSystemModule, GovernmentModule } from '../src/engine/types';
+
+const cohortData = rawData as RawHumanityData;
+
+describe('Pacote E — M-28: comportamento por parâmetro, não por id', () => {
+  it('não compara id de módulo com texto fixo em src/engine fora de institutions.ts', () => {
+    const dir = join(process.cwd(), 'src', 'engine');
+    const offenders: string[] = [];
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith('.ts') || file === 'institutions.ts') continue;
+      const src = readFileSync(join(dir, file), 'utf8');
+      src.split('\n').forEach((line, i) => {
+        if (/\.id\s*[!=]==\s*'/.test(line) || /switch\s*\(\s*\w+\.id\s*\)/.test(line)) {
+          offenders.push(`${file}:${i + 1}`);
+        }
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('um módulo personalizado recebe o efeito do campo, sem depender do id', () => {
+    const base = SCENARIO_PRESETS.baseline!;
+    const run = (econ: EconomicSystemModule) =>
+      runSimulation(
+        cohortData,
+        createScenario({ ...base, seed: 42, durationYears: 60, economy: econ, regimeLocked: true }),
+        60,
+        { lightMode: true }
+      );
+    const plain = run(cloneEconomy(ECONOMY_PRESETS.mixed_economy));
+    const regulated = run({ ...cloneEconomy(ECONOMY_PRESETS.mixed_economy), envRecoveryBonus: 16 });
+    expect(regulated.city.environmentHealth).toBeGreaterThan(plain.city.environmentHealth + 1);
+  }, 60_000);
+
+  it('um módulo salvo antes de M-28 recebe os traços do preset de origem', () => {
+    const { envRecoveryBonus: _b, envPressureMultiplier: _m, crisisStrategy: _c, ...legacy } =
+      GOVERNMENT_PRESETS.eco_democracy as GovernmentModule;
+    const restored = cloneGovernment(legacy as GovernmentModule);
+    expect(restored.envRecoveryBonus).toBe(10);
+    expect(restored.envPressureMultiplier).toBe(0.8);
+    const explicitZero = cloneGovernment({ ...GOVERNMENT_PRESETS.eco_democracy, envRecoveryBonus: 0 });
+    expect(explicitZero.envRecoveryBonus).toBe(0);
+  });
+});

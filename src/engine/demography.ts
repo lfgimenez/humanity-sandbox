@@ -446,7 +446,7 @@ export function runHealthStep(
       : 0;
   const envPenaltyBase = envBaseLinear + envCollapseExtra;
   const greenStressDividend =
-    econ.id === 'green_economy'
+    econ.circularEconomy
       ? clamp(Math.log1p(Math.max(0, city.technology - 1)) * 3.8, 0, 10)
       : 0;
 
@@ -972,10 +972,9 @@ export function runReproductionStep(
   const fCfg = SIMULATION_CONFIG.fertility;
   const living = persons.filter((p) => p.alive);
   const careAccessRatio = clamp(city.healthBeds / Math.max(1, living.length * 0.14), 0.15, 1.0);
-  const econId: EconomicPresetId = typeof econOrId === 'string' ? econOrId : econOrId.id;
   const econMarket = typeof econOrId === 'string' ? 0.5 : econOrId.market;
   const hasPublicContext = typeof econOrId !== 'string';
-  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, econId);
+  const costIndex = computeLivingCostIndex(city.technology, city.priceIndex, econOrId);
   const publicHealthAccess = hasPublicContext
     ? computePublicHealthAccess(living.length, city, gov, healthBudgetPerCapita, costIndex)
     : careAccessRatio;

@@ -222,7 +222,7 @@ export function createSimulation(
 
   const envPreset = getCityEnvironment(scenario.environmentId);
   loaded.city.environmentId = envPreset.id;
-  if (envPreset.id !== 'balanced') {
+  if (!envPreset.usesCohortBaseline) {
     loaded.city.environmentHealth = envPreset.initialEnvironmentHealth;
     loaded.city.technology = envPreset.initialTechnology;
     if (envPreset.initialCapitalMultiplier !== 1) {
@@ -652,10 +652,7 @@ export function stepYear(
   const extraPolarization =
     state.activeRuler?.style === 'populist_left' || state.activeRuler?.style === 'populist_right'
       ? 0.012
-      : state.activeGovernment.id === 'military_dictatorship' ||
-          state.activeGovernment.id === 'totalitarian_dictatorship'
-        ? 0.005
-        : 0;
+      : (state.activeGovernment.regimePolarization ?? 0);
   runCultureAndBeliefsStep(
     nextYear,
     state.persons,

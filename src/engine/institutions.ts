@@ -1,4 +1,4 @@
-import { SIMULATION_CONFIG } from './config';
+import { registerCircularEconomy, SIMULATION_CONFIG } from './config';
 import type { SeededPRNG } from './prng';
 import type {
   ActiveRuler,
@@ -38,6 +38,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.5,
     religiousInfluence: 0.15,
     politicalParticipation: 0.85,
+    crisisStrategy: 'mixed_consortium',
   },
   social_democracy: {
     id: 'social_democracy',
@@ -54,6 +55,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.65,
     religiousInfluence: 0.1,
     politicalParticipation: 0.9,
+    crisisStrategy: 'state_engineering',
   },
   autocracy: {
     id: 'autocracy',
@@ -70,6 +72,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.45,
     religiousInfluence: 0.25,
     politicalParticipation: 0.15,
+    crisisStrategy: 'mixed_consortium',
   },
   theocracy: {
     id: 'theocracy',
@@ -86,6 +89,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.35,
     religiousInfluence: 0.9,
     politicalParticipation: 0.2,
+    crisisStrategy: 'mixed_consortium',
   },
   central_planning: {
     id: 'central_planning',
@@ -102,6 +106,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.7,
     religiousInfluence: 0.05,
     politicalParticipation: 0.25,
+    envNeglectPenalty: 10,
+    crisisStrategy: 'compulsory_mobilization',
   },
   technocracy: {
     id: 'technocracy',
@@ -118,6 +124,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.8,
     religiousInfluence: 0.05,
     politicalParticipation: 0.4,
+    crisisStrategy: 'state_engineering',
   },
   communitarianism: {
     id: 'communitarianism',
@@ -134,6 +141,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.45,
     religiousInfluence: 0.25,
     politicalParticipation: 0.95,
+    horizontalAssemblies: true,
+    crisisStrategy: 'community_assemblies',
   },
   anarchy: {
     id: 'anarchy',
@@ -150,6 +159,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0,
     religiousInfluence: 0,
     politicalParticipation: 0.5,
+    stateless: true,
+    crisisStrategy: 'community_assemblies',
   },
   utopian_communism: {
     id: 'utopian_communism',
@@ -166,6 +177,9 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.6,
     religiousInfluence: 0,
     politicalParticipation: 1.0,
+    horizontalAssemblies: true,
+    solidarityProduction: true,
+    crisisStrategy: 'community_assemblies',
   },
   left_populism: {
     id: 'left_populism',
@@ -182,6 +196,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.45,
     religiousInfluence: 0.15,
     politicalParticipation: 0.72,
+    crisisStrategy: 'populist_campaign',
   },
   right_populism: {
     id: 'right_populism',
@@ -198,6 +213,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.5,
     religiousInfluence: 0.55,
     politicalParticipation: 0.7,
+    crisisStrategy: 'populist_campaign',
   },
   military_dictatorship: {
     id: 'military_dictatorship',
@@ -214,6 +230,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.65,
     religiousInfluence: 0.4,
     politicalParticipation: 0.05,
+    regimePolarization: 0.005,
+    crisisStrategy: 'compulsory_mobilization',
   },
   totalitarian_dictatorship: {
     id: 'totalitarian_dictatorship',
@@ -230,6 +248,9 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.72,
     religiousInfluence: 0,
     politicalParticipation: 0.05,
+    envNeglectPenalty: 10,
+    regimePolarization: 0.005,
+    crisisStrategy: 'compulsory_mobilization',
   },
   absolute_monarchy: {
     id: 'absolute_monarchy',
@@ -246,6 +267,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.55,
     religiousInfluence: 0.7,
     politicalParticipation: 0.08,
+    eliteShelters: true,
+    crisisStrategy: 'elite_protection',
   },
   constitutional_monarchy: {
     id: 'constitutional_monarchy',
@@ -262,6 +285,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.65,
     religiousInfluence: 0.3,
     politicalParticipation: 0.82,
+    crisisStrategy: 'mixed_consortium',
   },
   minarchy: {
     id: 'minarchy',
@@ -278,6 +302,7 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.25,
     religiousInfluence: 0.05,
     politicalParticipation: 0.8,
+    crisisStrategy: 'mixed_consortium',
   },
   oligarchy: {
     id: 'oligarchy',
@@ -294,6 +319,8 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.45,
     religiousInfluence: 0.2,
     politicalParticipation: 0.22,
+    eliteShelters: true,
+    crisisStrategy: 'elite_protection',
   },
   eco_democracy: {
     id: 'eco_democracy',
@@ -310,6 +337,9 @@ export const GOVERNMENT_PRESETS: Record<GovernmentPresetId, GovernmentModule> = 
     infraSpending: 0.8,
     religiousInfluence: 0.05,
     politicalParticipation: 0.92,
+    envPressureMultiplier: 0.8,
+    envRecoveryBonus: 10,
+    crisisStrategy: 'state_engineering',
   },
 };
 
@@ -324,6 +354,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.9,
     naturalInequality: 0.85,
     wageCompression: 0,
+    marketExchange: true,
   },
   mixed_economy: {
     id: 'mixed_economy',
@@ -335,6 +366,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.65,
     naturalInequality: 0.5,
     wageCompression: 0.06,
+    marketExchange: true,
   },
   central_planning: {
     id: 'central_planning',
@@ -357,6 +389,8 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.5,
     naturalInequality: 0.25,
     wageCompression: 0.38,
+    communalPoolBase: 0.34,
+    communalPoolCohesion: 0,
   },
   gift_economy: {
     id: 'gift_economy',
@@ -368,6 +402,8 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.3,
     naturalInequality: 0.1,
     wageCompression: 0.5,
+    communalPoolBase: 0.25,
+    communalPoolCohesion: 0.4,
   },
   utopian_common: {
     id: 'utopian_common',
@@ -379,6 +415,10 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.45,
     naturalInequality: 0.05,
     wageCompression: 0.6,
+    solidarityProduction: true,
+    communalPoolBase: 0.85,
+    communalPoolCohesion: 0,
+    guaranteedJobRatio: 1.05,
   },
   state_capitalism: {
     id: 'state_capitalism',
@@ -390,6 +430,7 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.78,
     naturalInequality: 0.6,
     wageCompression: 0.08,
+    marketExchange: true,
   },
   green_economy: {
     id: 'green_economy',
@@ -401,6 +442,10 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.68,
     naturalInequality: 0.32,
     wageCompression: 0.22,
+    marketExchange: true,
+    envPressureMultiplier: 0.55,
+    envRecoveryBonus: 16,
+    circularEconomy: true,
   },
   crony_extractivism: {
     id: 'crony_extractivism',
@@ -412,8 +457,18 @@ export const ECONOMY_PRESETS: Record<EconomicPresetId, EconomicSystemModule> = {
     innovationIncentive: 0.4,
     naturalInequality: 0.95,
     wageCompression: 0,
+    marketExchange: true,
+    envPressureMultiplier: 1.3,
+    envNeglectPenalty: 10,
+    cleanTechAdoption: 0.35,
+    capitalContributionShare: 0,
+    jobRationing: 0.1,
   },
 };
+
+for (const econ of Object.values(ECONOMY_PRESETS)) {
+  if (econ.circularEconomy) registerCircularEconomy(econ.id);
+}
 
 export const RELIGIOUS_POLICY_PRESETS: Record<ReligiousPolicyPresetId, ReligiousPolicyModule> = {
   secular: {
@@ -469,19 +524,62 @@ export const RELIGIOUS_POLICY_PRESETS: Record<ReligiousPolicyPresetId, Religious
     laicity: 1.0,
     templeFunding: 0,
     religiousEducation: 0,
+    stateAtheism: true,
   },
 };
 
+/**
+ * M-28: behavioral traits live in module fields. A module saved before M-28 has none of them;
+ * cloning fills each missing trait from the preset it was built from, so old scenarios keep
+ * their behavior. A trait set explicitly (even to 0 or false) is kept.
+ */
+const GOVERNMENT_TRAIT_KEYS = [
+  'stateless',
+  'horizontalAssemblies',
+  'solidarityProduction',
+  'eliteShelters',
+  'envPressureMultiplier',
+  'envRecoveryBonus',
+  'envNeglectPenalty',
+  'regimePolarization',
+  'crisisStrategy',
+] as const;
+const ECONOMY_TRAIT_KEYS = [
+  'marketExchange',
+  'solidarityProduction',
+  'envPressureMultiplier',
+  'envRecoveryBonus',
+  'envNeglectPenalty',
+  'cleanTechAdoption',
+  'circularEconomy',
+  'capitalContributionShare',
+  'jobRationing',
+  'communalPoolBase',
+  'communalPoolCohesion',
+  'guaranteedJobRatio',
+] as const;
+const RELIGIOUS_TRAIT_KEYS = ['stateAtheism'] as const;
+
+function fillMissingTraits<T extends object>(module: T, preset: T | undefined, keys: readonly string[]): T {
+  const out = { ...module } as Record<string, unknown>;
+  if (!preset) return out as T;
+  const source = preset as Record<string, unknown>;
+  for (const key of keys) {
+    if (!(key in out) && source[key] !== undefined) out[key] = source[key];
+  }
+  return out as T;
+}
+
 export function cloneGovernment(g: GovernmentModule): GovernmentModule {
-  return { ...g };
+  return fillMissingTraits(g, GOVERNMENT_PRESETS[g.id], GOVERNMENT_TRAIT_KEYS);
 }
 
 export function cloneEconomy(e: EconomicSystemModule): EconomicSystemModule {
-  return { ...e };
+  return fillMissingTraits(e, ECONOMY_PRESETS[e.id], ECONOMY_TRAIT_KEYS);
 }
 
 export function cloneReligiousPolicy(r: ReligiousPolicyModule): ReligiousPolicyModule {
-  return { ...r };
+  return fillMissingTraits(r, RELIGIOUS_POLICY_PRESETS[r.id], RELIGIOUS_TRAIT_KEYS);
 }
 
 export function computeInstitutionalEfficiency(
