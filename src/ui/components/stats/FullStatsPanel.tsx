@@ -1,4 +1,3 @@
-import { Maximize2, X } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
 import type {
   PersonStaticMeta,
@@ -6,18 +5,18 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../../engine/types';
-import { roundTo } from '../../utils/format';
 import {
   extractChartMilestones,
   type MilestoneFilterMode,
-  normalizeSharesTo100,
 } from '../../utils/statsHelpers';
 import { AgePyramidChart } from './AgePyramidChart';
 import { CausalXRayCard } from './CausalXRayCard';
 import { GroupComparisonPanel } from './GroupComparisonPanel';
 import { PoliticalCompassCard } from './PoliticalCompassCard';
-import { Modal } from '../../primitives';
-import { type MetricChartConfig, MetricLineChart, type StatsRow } from './MetricLineChart';
+import { ExpandedStatsModal } from './ExpandedStatsModal';
+import { buildStatsRows } from './statsSeries';
+import { StatsTabs, type StatsSubTab } from './StatsTabs';
+import { type MetricChartConfig, MetricLineChart } from './MetricLineChart';
 import {
   CULTURE_CHARTS,
   DEMOGRAPHY_CHARTS,
@@ -34,8 +33,6 @@ interface FullStatsPanelProps {
   viewYear: number;
   onSeekYear: (year: number) => void;
 }
-
-type StatsSubTab = 'demography' | 'economy' | 'culture' | 'groups';
 
 type WindowYears = 50 | 100 | 0;
 
@@ -58,84 +55,7 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     [events, milestoneMode]
   );
 
-  const series = useMemo((): StatsRow[] => {
-    const rows = metrics.map((m) => {
-      const relShares = normalizeSharesTo100([
-        m.religionCounts.cristianismo,
-        m.religionCounts.islamismo,
-        m.religionCounts['hinduísmo'],
-        m.religionCounts.budismo,
-        m.religionCounts['sem religião'],
-        m.religionCounts.outras,
-      ]);
-
-      const povShares = normalizeSharesTo100([
-        m.povertyCounts.extreme,
-        m.povertyCounts.moderate,
-        m.povertyCounts.middle,
-        m.povertyCounts.high,
-      ]);
-
-      const unemploymentPct = roundTo((m.unemploymentRate * 100), 1);
-      const informalPct = roundTo((m.informalShare * 100), 1);
-      const priceIndex = roundTo(m.priceIndex, 2);
-      const avgHungerPct = roundTo((m.avgHunger * 100), 1);
-      const technology = roundTo(m.technology, 2);
-
-      return {
-        year: m.year,
-        population: m.population,
-        householdsCount: m.householdsCount,
-        births: m.births,
-        deaths: m.deaths,
-        lifeExpectancy: Math.round(m.lifeExpectancy * 10) / 10,
-        meanAgeAtDeath:
-          m.meanAgeAtDeath !== null && m.meanAgeAtDeath !== undefined
-            ? Math.round(m.meanAgeAtDeath * 10) / 10
-            : null,
-        tfr: roundTo(m.totalFertilityRate, 2),
-        infantMortalityRate: Math.round(m.infantMortalityRate * 10) / 10,
-        prematureDeaths: m.prematureDeaths ?? null,
-        dependencyPer100: m.dependencyRatio != null ? roundTo(m.dependencyRatio * 100, 0) : null,
-        gdpPerCapita: Math.round(m.gdpPerCapita),
-        priceIndex,
-        incomeGini: roundTo(m.incomeGini, 3),
-        wealthGini: roundTo(m.wealthGini, 3),
-        povExtremePct: povShares[0]!,
-        povModeratePct: povShares[1]!,
-        povMiddlePct: povShares[2]!,
-        povHighPct: povShares[3]!,
-        unemploymentPct,
-        informalPct,
-        technology,
-        environmentHealth: roundTo(m.environmentHealth, 1),
-        soilFertilityPct: roundTo((m.soilFertility * 100), 1),
-        avgHealth: roundTo(m.avgHealth, 1),
-        avgHappiness: roundTo(m.avgHappiness, 1),
-        avgEducation: roundTo(m.avgEducation, 2),
-        avgHungerPct,
-        homelessCount: m.homelessCount,
-        legitimacyPct: roundTo((m.legitimacy * 100), 1),
-        relCrist: relShares[0]!,
-        relIslam: relShares[1]!,
-        relHindu: relShares[2]!,
-        relBud: relShares[3]!,
-        relNone: relShares[4]!,
-        relOther: relShares[5]!,
-        valAuthority: roundTo(m.meanValues.authority, 2),
-        valTradition: roundTo(m.meanValues.tradition, 2),
-        valCollectivism: roundTo(m.meanValues.collectivism, 2),
-        valNationalism: roundTo(m.meanValues.nationalism, 2),
-        valPragmatism: roundTo(m.meanValues.pragmatism, 2),
-        meanReligiosityPct: roundTo((m.meanReligiosity * 100), 1),
-        popEconAxis: roundTo(m.politicalSpectrum.populationEconomicMean, 2),
-        govEconAxis: roundTo(m.politicalSpectrum.governmentEconomicAxis, 2),
-        polarizationPct: Math.round(m.politicalSpectrum.polarizationIndex * 100),
-      };
-    });
-
-    return rows;
-  }, [metrics]);
+  const series = useMemo(() => buildStatsRows(metrics), [metrics]);
 
   const maxSeriesYear = series.length > 0 ? series[series.length - 1]!.year : 0;
   const windowed = useMemo(
@@ -308,82 +228,18 @@ export const FullStatsPanel: React.FC<FullStatsPanelProps> = ({
     );
   };
 
-  const renderSubTabs = (allowExpandButton: boolean) => (
-    <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-border bg-raised px-2.5 py-1.5 text-[13px] font-semibold">
-      <div className="flex min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto" role="tablist" aria-label="Categorias de estatísticas">
-        {(
-          [
-            ['demography', 'Demografia'],
-            ['economy', 'Economia'],
-            ['culture', 'Cultura e política'],
-            ['groups', 'Grupos'],
-          ] as Array<[StatsSubTab, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={subTab === id}
-            onClick={() => setSubTab(id)}
-            className={`shrink-0 rounded-md px-2 py-1 text-[13px] transition ${
-              subTab === id
-                ? 'bg-accent text-on-accent'
-                : 'text-muted hover:bg-border/70'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {allowExpandButton && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          title="Expandir os gráficos em tela ampla"
-          aria-label="Expandir os gráficos"
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[13px] font-semibold text-ink transition hover:bg-raised"
-        >
-          <Maximize2 className="h-3 w-3" />
-          Expandir
-        </button>
-      )}
-    </div>
-  );
-
   return (
     <>
       <div className="flex h-full flex-col overflow-hidden">
-        {renderSubTabs(true)}
+        <StatsTabs subTab={subTab} onChange={setSubTab} onExpand={() => setExpanded(true)} />
         {renderDashboardContent(false)}
       </div>
 
       {expanded && (
-        <Modal open={true} onClose={closeExpanded} labelledBy="expanded-stats-title" size="7xl" tall>
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
-              <div className="flex items-center gap-2">
-                <h2
-                  id="expanded-stats-title"
-                  className="text-sm font-bold text-ink"
-                >
-                  Gráficos completos — ano {viewYear}
-                </h2>
-                <span className="text-[13px] text-muted">
-                  Clique em qualquer ponto dos gráficos para navegar no replay
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExpanded(false)}
-                aria-label="Fechar os gráficos expandidos"
-                className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {renderSubTabs(false)}
-            {renderDashboardContent(true)}
-          </Modal>
+        <ExpandedStatsModal viewYear={viewYear} onClose={closeExpanded}>
+          <StatsTabs subTab={subTab} onChange={setSubTab} />
+          {renderDashboardContent(true)}
+        </ExpandedStatsModal>
       )}
     </>
   );
