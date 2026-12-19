@@ -34,6 +34,7 @@ import {
   paramId,
   referenceValue,
   setParam,
+  setRegimeLocked,
   withPreset,
   type ParamSpec,
 } from './setup/scenarioDraft';
@@ -392,6 +393,21 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
                     />
                   </Field>
+                  <label className="flex items-start gap-2 rounded-control border border-border p-3 sm:col-span-2 md:max-xl:col-span-1">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.regimeLocked)}
+                      onChange={(e) => setDraft((p) => setRegimeLocked(p, e.target.checked))}
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span className="grid gap-0.5">
+                      <span className="text-[13px] font-medium text-ink">Manter o regime fixo</span>
+                      <span className="text-[12px] text-muted">
+                        O regime não muda de forma automática, mesmo com a legitimidade em queda. Serve para medir um regime
+                        sozinho, sem a troca de regime misturada.
+                      </span>
+                    </span>
+                  </label>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">{MORE_PARAMS.map(renderParam)}</div>
                 <EventsControls draft={draft} base={base} onChange={setDraft} />
