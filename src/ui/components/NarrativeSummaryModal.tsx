@@ -213,22 +213,22 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   return (
     <Modal open={open} onClose={onClose} labelledBy="narrative-summary-title" size="5xl" tall>
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <BookOpen className="h-4 w-4 text-sky-500" />
+            <BookOpen className="h-4 w-4 text-accent" />
             <div>
               <h2
                 id="narrative-summary-title"
-                className="text-sm font-bold text-slate-900 dark:text-white"
+                className="text-sm font-bold text-ink"
               >
                 Relatório Completo do Cenário & Narrativa
               </h2>
               {fullReport && (
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                <p className="text-[11px] text-muted">
                   {fullReport.scenarioNamePt} · {fullReport.environmentNamePt} · Semente{' '}
                   {fullReport.seed} · Ano {fullReport.startYear} → {fullReport.endYear}
                   {fullReport.civilizationEnded && (
-                    <span className="ml-2 font-semibold text-rose-700 dark:text-rose-300">
+                    <span className="ml-2 font-semibold text-bad">
                       · Extinto no Ano {fullReport.endYear}
                       {fullReport.endCause ? ` (${fullReport.endCause})` : ''}
                     </span>
@@ -242,7 +242,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             <div
               role="tablist"
               aria-label="Seções do relatório"
-              className="flex items-center rounded-lg border border-slate-300 p-0.5 text-xs dark:border-slate-700"
+              className="flex items-center rounded-lg border border-border p-0.5 text-xs"
             >
               <button
                 type="button"
@@ -251,8 +251,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 onClick={() => setModalTab('report')}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                   modalTab === 'report'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-accent text-on-accent'
+                    : 'text-on-accent hover:text-ink'
                 }`}
               >
                 Relatório Completo
@@ -264,14 +264,14 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 onClick={() => setModalTab('gemini')}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                   modalTab === 'gemini'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-accent text-on-accent'
+                    : 'text-on-accent hover:text-ink'
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
                 <span>Configurar Gemini API</span>
                 {narrative.hasApiKey && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-good" />
                 )}
               </button>
             </div>
@@ -280,7 +280,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar relatório e narrativa"
-              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -292,23 +292,23 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
           {modalTab === 'report' && fullReport && (
             <>
               {/* Composite Overall Score Card */}
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 dark:bg-sky-500/10">
+              <div className="rounded-xl border border-accent/30 bg-accent/5 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-accent">
                       Score Geral do Cenário (0,00 – 10,00)
                     </div>
                     <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-                      <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                      <span className="text-2xl font-extrabold text-ink">
                         {formatNum(fullReport.score.overall, 2)}
                       </span>
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="text-xs font-semibold text-muted">
                         / 10,00 · {fullReport.score.gradeLabelPt}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
+                  <div className="flex flex-wrap gap-3 tabular-nums text-[11px] text-muted">
                     <span>
                       Ano final: <strong>{formatNum(fullReport.score.finalSnapshotScore, 2)}</strong>
                     </span>
@@ -317,7 +317,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       <strong>{formatNum(fullReport.score.trajectoryAverageScore, 2)}</strong>
                     </span>
                     {fullReport.score.regimePenalty > 0 && (
-                      <span className="text-rose-600 dark:text-rose-400">
+                      <span className="text-bad">
                         Penalidade rupturas:{' '}
                         <strong>−{formatNum(fullReport.score.regimePenalty, 2)}</strong>
                       </span>
@@ -330,16 +330,16 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     <div
                       key={p.key}
                       title={p.descriptionPt}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 tabular-nums dark:border-slate-800 dark:bg-slate-900"
+                      className="rounded-lg border border-border bg-surface px-2.5 py-1.5 tabular-nums"
                     >
-                      <div className="truncate text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      <div className="truncate text-[10px] font-semibold text-muted">
                         {p.labelPt}
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between">
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        <span className="text-xs font-bold text-ink">
                           {formatNum(p.score, 2)}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-muted">
                           {Math.round(p.weight * 100)}%
                         </span>
                       </div>
@@ -392,18 +392,18 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               </div>
 
               {/* Narrative Synthesis Card */}
-              <section className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
                       Síntese Narrativa
                     </h3>
                     {activeResult && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           activeResult.source === 'gemini'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            ? 'bg-good/15 text-good'
+                            : 'bg-border text-ink'
                         }`}
                       >
                         {activeResult.source === 'gemini'
@@ -413,7 +413,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     )}
                   </div>
 
-                  <span className="tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+                  <span className="tabular-nums text-[11px] text-muted">
                     {fullReport.globalEventsCount}{' '}
                     {pluralPt(fullReport.globalEventsCount, 'evento global', 'eventos globais')} ·{' '}
                     {fullReport.electionsCount}{' '}
@@ -424,7 +424,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
                 {activeResult && (
-                  <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3.5 text-[13px] leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                  <div className="space-y-2 rounded-lg border border-border bg-surface p-3.5 text-[13px] leading-relaxed text-ink">
                     {splitNarrativeParagraphs(activeResult.text).map((para, idx) => (
                       <p key={idx}>{para}</p>
                     ))}
@@ -432,7 +432,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 )}
 
                 {activeResult?.fallbackReason && (
-                  <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                  <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[11px] text-warn">
                     {activeResult.fallbackReason}
                   </p>
                 )}
@@ -449,7 +449,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:border disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-600 dark:disabled:border-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-border disabled:text-muted"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {isLoading ? 'Gerando com Gemini...' : 'Gerar narrativa com Gemini'}
@@ -459,7 +459,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setModalTab('gemini')}
-                      className="text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+                      className="text-[11px] font-medium text-accent hover:underline"
                     >
                       Inserir chave Gemini na aba de configuração
                     </button>
@@ -477,7 +477,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                           });
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Usar templates locais
@@ -489,10 +489,10 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       type="button"
                       disabled={!activeResult}
                       onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       {copied ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        <Check className="h-3.5 w-3.5 text-good" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
@@ -503,7 +503,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       type="button"
                       disabled={!activeResult}
                       onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-raised disabled:opacity-50"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Baixar (.md)
@@ -541,28 +541,28 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 {/* Religions */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Religiões (Ano {fullReport.startYear} → {fullReport.endYear})
                   </h4>
                   <div className="space-y-2 tabular-nums">
                     {fullReport.religions.map((r) => (
                       <div key={r.religion}>
                         <div className="flex justify-between text-[11px]">
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                          <span className="font-medium text-ink">
                             {r.label}
                           </span>
-                          <span className="text-slate-600 dark:text-slate-400">
+                          <span className="text-muted">
                             {formatNum(r.startPct, 1)}% →{' '}
-                            <strong className="text-slate-900 dark:text-white">
+                            <strong className="text-ink">
                               {formatNum(r.endPct, 1)}%
                             </strong>{' '}
                             ({r.endCount})
                           </span>
                         </div>
-                        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-border">
                           <div
-                            className="h-full rounded-full bg-sky-500"
+                            className="h-full rounded-full bg-accent"
                             style={{ width: `${Math.min(100, r.endPct)}%` }}
                           />
                         </div>
@@ -572,8 +572,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
                 {/* 5 Values Axes */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     5 Eixos de Valores (−1 a +1)
                   </h4>
                   <div className="space-y-2 tabular-nums">
@@ -582,19 +582,19 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       return (
                         <div key={v.axis}>
                           <div className="flex justify-between gap-2 text-[11px]">
-                            <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                            <span className="truncate font-medium text-ink">
                               {v.label.split(' (')[0]}
                             </span>
-                            <span className="shrink-0 text-slate-600 dark:text-slate-400">
+                            <span className="shrink-0 text-muted">
                               {formatNum(v.startVal, 2)} →{' '}
-                              <strong className="text-slate-900 dark:text-white">
+                              <strong className="text-ink">
                                 {v.endVal >= 0 ? `+${formatNum(v.endVal, 2)}` : formatNum(v.endVal, 2)}
                               </strong>
                             </span>
                           </div>
-                          <div className="relative mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                          <div className="relative mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-border">
                             <div
-                              className="h-full rounded-full bg-indigo-500"
+                              className="h-full rounded-full bg-accent"
                               style={{ width: `${posPct}%` }}
                             />
                           </div>
@@ -605,24 +605,24 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
                 {/* Income Brackets */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Faixas de Renda (Ano {fullReport.endYear})
                   </h4>
                   <div className="space-y-2 tabular-nums">
                     {fullReport.incomeBracketsEnd.map((b) => (
                       <div key={b.label}>
                         <div className="flex justify-between gap-2 text-[11px]">
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                          <span className="font-medium text-ink">
                             {b.label}
                           </span>
-                          <span className="shrink-0 whitespace-nowrap font-semibold text-slate-900 dark:text-white">
+                          <span className="shrink-0 whitespace-nowrap font-semibold text-ink">
                             {formatNum(b.pct, 1)}% ({b.count})
                           </span>
                         </div>
-                        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-border">
                           <div
-                            className="h-full rounded-full bg-emerald-500"
+                            className="h-full rounded-full bg-good"
                             style={{ width: `${Math.min(100, b.pct)}%` }}
                           />
                         </div>
@@ -635,13 +635,13 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               {/* Districts + Lineages & Leaders */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {city && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                    <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  <div className="rounded-xl border border-border bg-surface p-3.5">
+                    <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                       Distritos no Ano {fullReport.endYear}
                     </h4>
                     <table className="w-full text-left tabular-nums text-[11px]">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                        <tr className="border-b border-border text-muted">
                           <th className="py-1 font-medium">Distrito</th>
                           <th className="py-1 text-right font-medium">Hab.</th>
                           <th className="py-1 text-right font-medium">Casas</th>
@@ -652,13 +652,13 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         {fullReport.districts.map((d) => (
                           <tr
                             key={d.id}
-                            className="border-b border-slate-100 last:border-0 dark:border-slate-900"
+                            className="border-b border-border last:border-0"
                           >
-                            <td className="py-1 font-medium text-slate-800 dark:text-slate-200">
+                            <td className="py-1 font-medium text-ink">
                               {d.label}
                             </td>
                             <td className="py-1 text-right">{d.residents}</td>
-                            <td className="py-1 text-right text-slate-600 dark:text-slate-400">
+                            <td className="py-1 text-right text-muted">
                               {d.households}/{d.capacity}
                             </td>
                             <td className="py-1 text-right font-semibold">
@@ -671,13 +671,13 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
                   <div className="mb-2 flex items-center justify-between">
-                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
                       Top 5 Linhagens & Líderes
                     </h4>
                     {fullReport.survivingLineagesCount !== null && (
-                      <span className="tabular-nums text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                      <span className="tabular-nums text-[11px] font-semibold text-accent">
                         {fullReport.survivingLineagesCount} vivas · {fullReport.extinctLineagesCount ?? 0} extintas
                       </span>
                     )}
@@ -688,12 +688,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         {fullReport.topLineages.map((l, idx) => (
                           <li
                             key={l.founderName}
-                            className="flex items-center justify-between rounded bg-slate-50 px-2 py-1 dark:bg-slate-900"
+                            className="flex items-center justify-between rounded bg-raised px-2 py-1"
                           >
-                            <span className="font-medium text-slate-800 dark:text-slate-200">
+                            <span className="font-medium text-ink">
                               {idx + 1}. {l.founderName} ({l.country})
                             </span>
-                            <span className="text-slate-600 dark:text-slate-300">
+                            <span className="text-muted">
                               <strong>{l.descendants}</strong>{' '}
                               {pluralPt(l.descendants, 'descendente', 'descendentes')} ·{' '}
                               {formatUsd(l.wealth)}
@@ -701,24 +701,24 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-1.5 text-[10px] text-slate-500">
+                      <p className="mt-1.5 text-[10px] text-muted">
                         Nota: em população fechada, descendentes e patrimônios por linhagem se sobrepõem e não são aditivos.
                       </p>
                     </>
                   ) : (
-                    <p className="text-[11px] text-slate-500">Calculando linhagens...</p>
+                    <p className="text-[11px] text-muted">Calculando linhagens...</p>
                   )}
 
                   {fullReport.opinionLeaders.length > 0 && (
-                    <div className="mt-2.5 border-t border-slate-200 pt-2 dark:border-slate-800">
-                      <div className="mb-1 text-[10px] font-semibold uppercase text-slate-500">
+                    <div className="mt-2.5 border-t border-border pt-2">
+                      <div className="mb-1 text-[10px] font-semibold uppercase text-muted">
                         Líderes de opinião atuais
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {fullReport.opinionLeaders.slice(0, 5).map((ol) => (
                           <span
                             key={ol.personId}
-                            className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-800 dark:text-amber-200"
+                            className="rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] text-warn"
                           >
                             {ol.name} ({ol.dominantIdeologyPt})
                           </span>
@@ -731,14 +731,14 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               {/* Trajectory Milestones Table */}
               {fullReport.trajectoryCheckpoints.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Marcos Temporais da Trajetória
                   </h4>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left tabular-nums text-[11px]">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                        <tr className="border-b border-border text-muted">
                           <th className="py-1 text-right font-medium">Ano</th>
                           <th className="py-1 text-right font-medium">População</th>
                           <th className="py-1 text-right font-medium">PIB/hab</th>
@@ -752,9 +752,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         {fullReport.trajectoryCheckpoints.map((cp) => (
                           <tr
                             key={cp.year}
-                            className="border-b border-slate-100 last:border-0 dark:border-slate-900"
+                            className="border-b border-border last:border-0"
                           >
-                            <td className="py-1 text-right font-semibold text-slate-800 dark:text-slate-200">
+                            <td className="py-1 text-right font-semibold text-ink">
                               {cp.year}
                             </td>
                             <td className="py-1 text-right">{cp.pop}</td>
@@ -762,7 +762,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                             <td className="py-1 text-right">{cp.gini}</td>
                             <td className="py-1 text-right">{cp.happiness}</td>
                             <td className="py-1 text-right">{cp.envHealth}</td>
-                            <td className="py-1 text-right font-bold text-sky-600 dark:text-sky-400">
+                            <td className="py-1 text-right font-bold text-accent">
                               {cp.annualScore}
                             </td>
                           </tr>
@@ -775,8 +775,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               {/* Society Challenges */}
               {fullReport.challengesSummary.length > 0 && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+                <div className="rounded-xl border border-warn/30 bg-warn/5 p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-warn">
                     Desafios da Sociedade ({fullReport.challengesSummary.length})
                   </h4>
                   <div className="space-y-2 text-[11px]">
@@ -788,25 +788,25 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       return (
                         <div
                           key={c.id}
-                          className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950/60"
+                          className="rounded-lg border border-border bg-surface p-2.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white">
+                            <span className="font-bold text-ink">
                               {c.namePt} (Aviso Ano {c.announceYear} · Alvo Ano {c.targetYear})
                             </span>
-                            <span className="tabular-nums font-semibold text-sky-600 dark:text-sky-400">
+                            <span className="tabular-nums font-semibold text-accent">
                               Preparo prévio: {formatNum(preImpact, 1)}% · Resposta total:{' '}
                               {formatNum(c.collectiveProgress, 1)}% · {c.privatePreparedCount}{' '}
                               {prepLabels.countLabelPt}
                             </span>
                           </div>
-                          <p className="mt-1 text-slate-600 dark:text-slate-400">
+                          <p className="mt-1 text-muted">
                             Estratégia: {c.regimeStrategyPt} · Reação: {pct(c.stanceCounts.mobilize)}% mobilizados,{' '}
                             {pct(c.stanceCounts.hoard)}% {prepLabels.stanceLabelPt.toLowerCase()},{' '}
                             {pct(c.stanceCounts.spiritual)}% fé, {pct(c.stanceCounts.protest)}% protestando
                           </p>
                           {c.outcomeSummaryPt && (
-                            <p className="mt-1 font-medium text-slate-800 dark:text-slate-200">
+                            <p className="mt-1 font-medium text-ink">
                               Desfecho: {c.outcomeSummaryPt}
                             </p>
                           )}
@@ -819,23 +819,23 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               {/* Historical Milestones */}
               {fullReport.timelineMilestones.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-border bg-surface p-3.5">
+                  <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Marcos Históricos ({fullReport.timelineMilestones.length})
                   </h4>
                   <div className="max-h-40 space-y-1 overflow-y-auto pr-1 text-[11px]">
                     {fullReport.timelineMilestones.map((m, idx) => (
                       <div
                         key={`${m.year}-${m.categoryPt}-${idx}`}
-                        className="flex items-start gap-2 border-b border-slate-100 py-1 last:border-0 dark:border-slate-900"
+                        className="flex items-start gap-2 border-b border-border py-1 last:border-0"
                       >
-                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 font-semibold tabular-nums text-ink">
                           Ano {m.year}
                         </span>
-                        <span className="shrink-0 font-semibold text-sky-600 dark:text-sky-400">
+                        <span className="shrink-0 font-semibold text-accent">
                           {m.categoryPt}
                         </span>
-                        <span className="text-slate-700 dark:text-slate-300">
+                        <span className="text-ink">
                           {m.descriptionPt}
                         </span>
                       </div>
@@ -847,29 +847,29 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
           )}
 
           {modalTab === 'gemini' && (
-            <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+            <section className="space-y-3 rounded-xl border border-border bg-raised p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-amber-500" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <KeyRound className="h-4 w-4 text-warn" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink">
                     Gemini API Opcional (apenas em memória)
                   </h3>
                 </div>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                     narrative.hasApiKey
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                      ? 'bg-good/15 text-good'
+                      : 'bg-border text-muted'
                   }`}
                 >
                   {narrative.hasApiKey ? 'Chave ativa na sessão' : 'Modo offline (templates)'}
                 </span>
               </div>
 
-              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="text-[11px] leading-relaxed text-muted">
                 Sem chave de API, todos os diários, biografias póstumas e este relatório funcionam instantaneamente com templates locais determinísticos. Se você informar uma chave da Gemini API, ela fica{' '}
                 <strong>exclusivamente na memória RAM desta aba</strong> (nunca é gravada em{' '}
-                <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">localStorage</code>{' '}
+                <code className="rounded bg-border px-1">localStorage</code>{' '}
                 nem incluída em exportações).
               </p>
 
@@ -877,7 +877,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div>
                   <label
                     htmlFor="gemini-api-key-input"
-                    className="mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-ink"
                   >
                     Chave da Gemini API
                   </label>
@@ -889,13 +889,13 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       onChange={(e) => narrative.setApiKey(e.target.value)}
                       placeholder="AIza..."
                       autoComplete="off"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKey((s) => !s)}
                       aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="rounded-lg border border-border bg-surface p-1.5 text-muted hover:bg-raised"
                     >
                       {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     </button>
@@ -904,7 +904,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                         type="button"
                         onClick={() => narrative.setApiKey('')}
                         aria-label="Limpar chave da sessão"
-                        className="rounded-lg border border-rose-500/40 bg-white p-1.5 text-rose-600 hover:bg-rose-500/10 dark:bg-slate-900 dark:text-rose-400"
+                        className="rounded-lg border border-bad/40 bg-surface p-1.5 text-bad hover:bg-bad/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -915,7 +915,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div>
                   <label
                     htmlFor="gemini-model-select"
-                    className="mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-ink"
                   >
                     Modelo Gemini
                   </label>
@@ -923,7 +923,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     id="gemini-model-select"
                     value={narrative.model}
                     onChange={(e) => narrative.setModel(e.target.value as GeminiNarrativeModel)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
                   >
                     {GEMINI_MODEL_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -934,22 +934,22 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-ink">
                 <input
                   type="checkbox"
                   checked={narrative.autoGeminiForPinned}
                   onChange={(e) => narrative.setAutoGeminiForPinned(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                  className="h-3.5 w-3.5 rounded border-border text-accent focus:ring-accent"
                 />
                 <span>
                   Gerar diário automaticamente com Gemini ao inspecionar personagens acompanhados (apenas quando pausado)
                 </span>
               </label>
 
-              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="text-[11px] leading-relaxed text-muted">
                 Dica: utilize uma chave criada no <strong>Google AI Studio</strong> sem restrições de
                 HTTP Referrer que bloqueiem{' '}
-                <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">localhost</code>.
+                <code className="rounded bg-border px-1">localhost</code>.
               </p>
 
               {connectionResult && (
@@ -957,8 +957,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   role="status"
                   className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] ${
                     connectionResult.ok
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      ? 'border-good/40 bg-good/10 text-good'
+                      : 'border-bad/40 bg-bad/10 text-bad'
                   }`}
                 >
                   {connectionResult.ok ? (
@@ -974,7 +974,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalTab('report')}
-                  className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent"
                 >
                   Voltar ao Relatório
                 </button>
@@ -982,7 +982,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   type="button"
                   disabled={!narrative.hasApiKey || testingConnection}
                   onClick={() => void handleTestConnection()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {testingConnection ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -997,7 +997,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-200 px-5 py-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[11px] text-muted">
           <span>
             Cache em memória: {Object.keys(narrative.diaryCache).length}{' '}
             {pluralPt(Object.keys(narrative.diaryCache).length, 'diário', 'diários')} ·{' '}
@@ -1007,7 +1007,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 font-semibold text-slate-800 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            className="rounded-lg border border-border bg-raised px-3 py-1.5 font-semibold text-ink transition hover:bg-border"
           >
             Fechar
           </button>
@@ -1041,14 +1041,14 @@ const HeroKpiCard: React.FC<{ label: string; value: string; sub: string }> = ({
   value,
   sub,
 }) => (
-  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
-    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+  <div className="rounded-lg border border-border bg-raised px-3 py-2">
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
       {label}
     </div>
-    <div className="mt-0.5 whitespace-nowrap text-xs font-bold text-slate-900 dark:text-white">
+    <div className="mt-0.5 whitespace-nowrap text-xs font-bold text-ink">
       {value}
     </div>
-    <div className="mt-0.5 whitespace-nowrap text-[10px] text-slate-600 dark:text-slate-400">
+    <div className="mt-0.5 whitespace-nowrap text-[10px] text-muted">
       {sub}
     </div>
   </div>
@@ -1061,13 +1061,13 @@ const MetricTableCard: React.FC<{
   rows: ReportMetricRow[];
   footnote?: string;
 }> = ({ title, startYear, endYear, rows, footnote }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-    <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+  <div className="rounded-xl border border-border bg-surface p-3.5">
+    <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
       {title}
     </h4>
     <table className="w-full text-left tabular-nums text-[11px]">
       <thead>
-        <tr className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        <tr className="border-b border-border text-muted">
           <th className="py-1 font-medium">Indicador</th>
           <th className="py-1 text-right font-medium">Ano {startYear}</th>
           <th className="py-1 text-right font-medium">Ano {endYear}</th>
@@ -1078,20 +1078,20 @@ const MetricTableCard: React.FC<{
         {rows.map((r) => {
           const deltaCls =
             r.deltaTone === 'positive'
-              ? 'text-emerald-600 dark:text-emerald-400'
+              ? 'text-good'
               : r.deltaTone === 'negative'
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-slate-500 dark:text-slate-400';
+                ? 'text-bad'
+                : 'text-muted';
           return (
             <tr
               key={r.label}
-              className="border-b border-slate-100 last:border-0 dark:border-slate-900"
+              className="border-b border-border last:border-0"
             >
-              <td className="py-1 font-medium text-slate-800 dark:text-slate-200">{r.label}</td>
-              <td className="py-1 text-right whitespace-nowrap text-slate-600 dark:text-slate-400">
+              <td className="py-1 font-medium text-ink">{r.label}</td>
+              <td className="py-1 text-right whitespace-nowrap text-muted">
                 {r.startValue}
               </td>
-              <td className="py-1 text-right whitespace-nowrap font-semibold text-slate-900 dark:text-white">
+              <td className="py-1 text-right whitespace-nowrap font-semibold text-ink">
                 {r.endValue}
               </td>
               <td className={`py-1 text-right whitespace-nowrap font-semibold ${deltaCls}`}>
@@ -1103,7 +1103,7 @@ const MetricTableCard: React.FC<{
       </tbody>
     </table>
     {footnote && (
-      <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">{footnote}</p>
+      <p className="mt-2 text-[10px] text-muted">{footnote}</p>
     )}
   </div>
 );
