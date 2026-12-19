@@ -722,10 +722,10 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
         <div
           className={`pointer-events-none absolute left-3 top-3 rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-md backdrop-blur-xs ${
             alertBanner.tone === 'rose'
-              ? 'border-rose-500/50 bg-rose-500/20 text-rose-100'
+              ? 'border-bad/50 bg-bad/20 text-bad'
               : alertBanner.tone === 'sky'
-                ? 'border-sky-500/50 bg-sky-500/20 text-sky-100'
-                : 'border-amber-500/50 bg-amber-500/20 text-amber-100'
+                ? 'border-accent/50 bg-accent/20 text-accent'
+                : 'border-warn/50 bg-warn/20 text-warn'
           }`}
         >
           {alertBanner.label}
@@ -734,19 +734,19 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
 
       {/* Selected District Floating Card */}
       {selSummary && !compact && (
-        <div className="absolute right-3 top-3 w-60 rounded-xl border border-slate-300 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/95">
+        <div className="absolute right-3 top-3 w-60 rounded-xl border border-border bg-surface/95 p-3 text-xs shadow-xl backdrop-blur-xs">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="font-bold text-slate-900 dark:text-white">{selSummary.namePt}</span>
+            <span className="font-bold text-ink">{selSummary.namePt}</span>
             <button
               type="button"
               onClick={() => setSelectedDistrict(null)}
               aria-label="Fechar resumo do distrito"
-              className="rounded p-0.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+              className="rounded p-0.5 text-muted hover:bg-border"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 tabular-nums text-[11px] text-slate-700 dark:text-slate-300">
+          <div className="grid grid-cols-2 gap-1.5 tabular-nums text-[11px] text-ink">
             <div>Pop.: <strong>{selSummary.pop} hab</strong></div>
             <div>Mediana: <strong>{formatUsd(selSummary.medianIncome)}</strong></div>
             <div>Felic.: <strong>{formatNum(selSummary.avgHappiness, 1)}</strong></div>
@@ -754,7 +754,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
           </div>
           {selSummary.segments.length > 0 && (
             <div className="mt-2 space-y-1">
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-border">
                 {selSummary.segments.map((s) => (
                   <div
                     key={s.key}
@@ -763,7 +763,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
                   />
                 ))}
               </div>
-              <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-muted">
                 {selSummary.segments.slice(0, 4).map((s) => (
                   <span key={s.key} className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
@@ -780,16 +780,16 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
       {hoveredAgent && (
         <div
           style={{ left: hoveredAgent.x + 12, top: hoveredAgent.y - 12 }}
-          className="pointer-events-none fixed z-50 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-lg dark:border-slate-700 dark:bg-slate-900/95"
+          className="pointer-events-none fixed z-50 rounded-lg border border-border bg-surface/95 px-2.5 py-1.5 text-[11px] shadow-lg"
         >
-          <div className="font-bold text-slate-900 dark:text-white">{hoveredAgent.name}</div>
-          <div className="text-[10px] text-slate-600 dark:text-slate-300">{hoveredAgent.detail}</div>
+          <div className="font-bold text-ink">{hoveredAgent.name}</div>
+          <div className="text-[10px] text-muted">{hoveredAgent.detail}</div>
         </div>
       )}
 
       {/* Subtle footer caption */}
       {!compact && currentMetrics && (
-        <div className="pointer-events-none absolute bottom-2 left-3 rounded-md bg-slate-900/75 px-2 py-0.5 text-[10px] text-slate-200 backdrop-blur-xs">
+        <div className="pointer-events-none absolute bottom-2 left-3 rounded-md bg-surface/75 px-2 py-0.5 text-[10px] text-ink backdrop-blur-xs">
           Tecnologia {currentMetrics.technology.toFixed(2)}× · Saúde Ambiental{' '}
           {Math.round(currentMetrics.environmentHealth)}% · Clique em uma ilha ou personagem
         </div>
