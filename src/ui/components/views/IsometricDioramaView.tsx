@@ -226,6 +226,9 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
   useEffect(() => {
     let raf = 0;
     let mounted = true;
+    // D-13: com movimento reduzido a cena é redesenhada a cada mudança de ano, sem animação contínua.
+    const reduceMotion =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const render = () => {
       if (!mounted) return;
@@ -643,7 +646,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
         }
       }
 
-      if (isPlaying) {
+      if (isPlaying && !reduceMotion) {
         raf = requestAnimationFrame(render);
       }
     };
@@ -706,6 +709,9 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
   };
 
   const selSummary = selectedDistrict ? summaries[selectedDistrict] : null;
+  const dioramaLabel = `Diorama da cidade no ano ${viewYear}. ${Object.values(summaries)
+    .map((d) => `${d.namePt}: ${d.pop} habitantes`)
+    .join('; ')}.`;
 
   return (
     <div ref={containerRef} className="relative h-full min-h-[260px] w-full overflow-hidden">
@@ -715,8 +721,25 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoveredAgent(null)}
         className="block h-full w-full cursor-pointer"
-        aria-label="Diorama urbano evolutivo dos 6 distritos da cidade"
+        role="img"
+        aria-label={dioramaLabel}
       />
+
+      {/* D-13: os distritos como botões reais, para quem não usa o mouse */}
+      <ul className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-2 focus-within:left-2 focus-within:z-10 focus-within:flex focus-within:flex-wrap focus-within:gap-1.5" aria-label="Distritos da cidade">
+        {Object.values(summaries).map((d) => (
+          <li key={d.id}>
+            <button
+              type="button"
+              aria-pressed={selectedDistrict === d.id}
+              onClick={() => setSelectedDistrict((prev) => (prev === d.id ? null : d.id))}
+              className="min-h-8 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+            >
+              {d.namePt}: {d.pop} hab.
+            </button>
+          </li>
+        ))}
+      </ul>
 
       {/* Alert Pill */}
       {alertBanner && !compact && (

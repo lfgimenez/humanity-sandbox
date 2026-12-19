@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { registerOpenModal } from './modalCounter';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -22,6 +23,7 @@ export function useAccessibleModal(
 
   useEffect(() => {
     if (!open) return;
+    const releaseModal = registerOpenModal();
 
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -78,6 +80,7 @@ export function useAccessibleModal(
     return () => {
       window.cancelAnimationFrame(rafId);
       document.removeEventListener('keydown', handleKeyDown);
+      releaseModal();
       const prev = previousFocusRef.current;
       if (prev && prev.isConnected) {
         prev.focus();

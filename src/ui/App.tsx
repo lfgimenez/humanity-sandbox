@@ -11,6 +11,7 @@ import { SetupScreen } from './screens/SetupScreen';
 import { SEEDS_TO_COMPARE } from './screens/setup/scenarioDraft';
 import type { ForkComparatorSpec } from './components/scenarios/ScenarioComparatorView';
 import { CivilizationStage, type StageViewMode } from './components/views/CivilizationStage';
+import { isAnyModalOpen } from './hooks/modalCounter';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useNarrative } from './hooks/useNarrative';
 import { useScenarioScore } from './hooks/useScenarioScore';
@@ -107,7 +108,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (anyModalOpen || appMode !== 'simulation') return;
+      if (anyModalOpen || isAnyModalOpen() || appMode !== 'simulation') return;
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;

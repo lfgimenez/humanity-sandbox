@@ -725,6 +725,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         <span className="font-bold tabular-nums">Ano sincronizado: {syncYear}</span>
         <input
           type="range"
+          aria-label="Ano sincronizado dos dois cenários"
           min={0}
           max={Math.max(0, maxYear)}
           value={syncYear}

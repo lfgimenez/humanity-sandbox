@@ -1314,6 +1314,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <Layers className="h-3.5 w-3.5" />
             <select
               value={heatmapMode}
+              aria-label="Mapa de calor"
               onChange={(e) => onChangeHeatmapMode(e.target.value as HeatmapMode)}
               className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-ink"
             >
@@ -1329,6 +1330,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           <button
             type="button"
             onClick={() => setShowBubbles((b) => !b)}
+            aria-pressed={showBubbles}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[13px] font-medium transition ${
               showBubbles
                 ? 'border-accent/50 bg-accent/15 text-accent'
