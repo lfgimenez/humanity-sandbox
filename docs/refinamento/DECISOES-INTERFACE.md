@@ -173,3 +173,11 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 - **Relatórios exportados:** os três Markdown (simulação, comparador, Monte Carlo) trazem o aviso em citação logo depois do resumo. O da simulação acrescenta que a nota vem de uma semente ("uma história possível").
 - Teste: `tests/uiRelatorioAviso.test.ts`.
 - **Não conferido no navegador:** o espaçamento do aviso nos três modais.
+
+### F-10. Cenário e semente no `location.hash`
+- **Formato:** `#/simular?cenario=<id>&semente=<n>&anos=<n>` (também em `#/comparar` e `#/novo`). Ao abrir um link com esses parâmetros, o app aplica o cenário pronto com a semente e o horizonte pedidos. Depois, a cada mudança de cenário, semente, horizonte ou rota, o hash é reescrito com `history.replaceState` (não enche o histórico do Voltar). Trocar de rota mantém os parâmetros (`hashWithRoute`).
+- **Só cenários prontos viajam no link.** Cenário montado em Novo experimento não cabe numa URL curta; nesse caso o hash fica só com a rota e "Copiar link do cenário" aparece desligado, com a dica "Só cenários prontos têm link". Alternativa descartada: codificar a configuração inteira em base64, que gera links enormes e frágeis diante de mudanças no tipo `ScenarioConfig`.
+- **Valores inválidos:** cenário desconhecido ignora o link; semente fora de 0 a 4294967295 ou horizonte fora de 1 a 2000 caem nos valores do cenário pronto.
+- **Colar outro link na mesma aba** (evento `hashchange`) aplica o novo cenário, com o diálogo "Trocar de cenário?" quando já há anos simulados.
+- **"Copiar link do cenário"** fica em Preferências (desktop) e no menu do celular. Mostra "Link copiado" por 2 segundos.
+- Testes: `tests/uiShareLink.test.ts` (ida e volta do link, estado vazio, valores inválidos, cenário editado, troca de rota). **Não conferido no navegador:** a abertura real do link, a cópia para a área de transferência e o diálogo de troca. Não há teste de renderização (sem jsdom no projeto).

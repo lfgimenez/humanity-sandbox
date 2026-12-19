@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AssumptionsModal } from './components/AssumptionsModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LeadersLineagesPanel } from './components/LeadersLineagesPanel';
@@ -25,6 +25,13 @@ import { CompareScreen } from './screens/CompareScreen';
 import { Transport } from './transport/Transport';
 import { useTheme } from './theme/useTheme';
 import type { HeatmapMode, MapColorMode } from './utils/colors';
+import {
+  buildShareHash,
+  parseShareParams,
+  scenarioFromShare,
+  shareMatches,
+  type ShareParams,
+} from './utils/shareLink';
 
 const ChallengesModal = lazy(() =>
   import('./components/scenarios/ChallengesModal').then((m) => ({
@@ -43,7 +50,7 @@ export const App: React.FC = () => {
     if (route === 'comparar') setCompareMounted(true);
   }, [route]);
   const [pendingConfirm, setPendingConfirm] = useState<
-    { kind: 'reset' } | { kind: 'preset'; presetId: string } | null
+    { kind: 'reset' } | { kind: 'preset'; presetId: string } | { kind: 'share'; params: ShareParams } | null
   >(null);
   const [stageView, setStageView] = useState<StageViewMode>('city');
   const { darkTheme, toggleTheme } = useTheme();
@@ -60,6 +67,66 @@ export const App: React.FC = () => {
   const [narrativeRunNonce, setNarrativeRunNonce] = useState(0);
   const [forkOpen, setForkOpen] = useState(false);
   const [forkComparatorSpec, setForkComparatorSpec] = useState<ForkComparatorSpec | null>(null);
+
+  // F-10: o cenário e a semente vivem no hash. Ao abrir um link, aplica o cenário; depois mantém o hash em dia.
+  const shareReadyRef = useRef(false);
+  const shareTargetRef = useRef<ShareParams | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const { applyCustomScenario } = sim;
+  const applyShare = useCallback(
+    (params: ShareParams) => {
+      const target = scenarioFromShare(params);
+      if (!target) return;
+      shareTargetRef.current = params;
+      setNarrativeRunNonce((n) => n + 1);
+      void applyCustomScenario(target);
+    },
+    [applyCustomScenario]
+  );
+  useEffect(() => {
+    if (!sim.ready || shareReadyRef.current) return;
+    shareReadyRef.current = true;
+    const params = parseShareParams(window.location.hash);
+    if (params && !shareMatches(params, sim.scenario)) applyShare(params);
+  }, [sim.ready, sim.scenario, applyShare]);
+  useEffect(() => {
+    if (!sim.ready || !shareReadyRef.current) return;
+    const target = shareTargetRef.current;
+    if (target) {
+      if (!shareMatches(target, sim.scenario)) return;
+      shareTargetRef.current = null;
+    }
+    const hash = buildShareHash(route, sim.scenario);
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    }
+  }, [sim.ready, route, sim.scenario]);
+  const simulatedYearsRef = useRef(0);
+  simulatedYearsRef.current = sim.maxYear;
+  const scenarioRef = useRef(sim.scenario);
+  scenarioRef.current = sim.scenario;
+  useEffect(() => {
+    const onHashChange = () => {
+      const params = parseShareParams(window.location.hash);
+      if (!params) return;
+      const pending = shareTargetRef.current;
+      if (pending && pending.scenarioId === params.scenarioId && pending.seed === params.seed && pending.years === params.years) return;
+      const current = scenarioRef.current;
+      if (shareMatches(params, current)) return;
+      if (simulatedYearsRef.current > 0) setPendingConfirm({ kind: 'share', params });
+      else applyShare(params);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [applyShare]);
+  const copyLink = () => {
+    const hash = buildShareHash(route, sim.scenario);
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hash}`;
+    void navigator.clipboard?.writeText(url).then(() => {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    });
+  };
 
   const score = useScenarioScore(sim.metrics, sim.events, sim.viewYear);
   const runKey = `${sim.scenario.id}:${sim.scenario.seed}:${narrativeRunNonce}:${sim.stateRevision}`;
@@ -194,6 +261,8 @@ export const App: React.FC = () => {
           darkTheme={darkTheme}
           onToggleTheme={toggleTheme}
           onOpenAssumptions={() => setAssumptionsOpen(true)}
+          onCopyLink={copyLink}
+          linkCopied={linkCopied}
         />
 
         {sim.error && (
@@ -404,6 +473,7 @@ export const App: React.FC = () => {
             setPendingConfirm(null);
             if (action?.kind === 'reset') resetNow();
             else if (action?.kind === 'preset') applyPreset(action.presetId);
+            else if (action?.kind === 'share') applyShare(action.params);
           }}
         />
 

@@ -5,6 +5,7 @@ import {
   Flame,
   GitFork,
   Info,
+  Link2,
   Menu as MenuIcon,
   Moon,
   PlayCircle,
@@ -42,6 +43,9 @@ export interface AppHeaderProps {
   darkTheme: boolean;
   onToggleTheme: () => void;
   onOpenAssumptions: () => void;
+  /** F-10: copia o link com o cenário e a semente. */
+  onCopyLink: () => void;
+  linkCopied: boolean;
 }
 
 const Logo: React.FC = () => (
@@ -76,6 +80,8 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
   darkTheme,
   onToggleTheme,
   onOpenAssumptions,
+  onCopyLink,
+  linkCopied,
 }) => {
   const isPreset = Boolean(SCENARIO_PRESETS[scenario.id]);
 
@@ -109,6 +115,13 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
         ] as Array<MenuItemSpec | 'separator'>)
       : []),
     { key: 'm-rep', label: 'Relatório', icon: <FileText className="h-4 w-4" />, onSelect: onOpenReport },
+    {
+      key: 'm-link',
+      label: linkCopied ? 'Link copiado' : 'Copiar link do cenário',
+      icon: <Link2 className="h-4 w-4" />,
+      disabled: !isPreset,
+      onSelect: onCopyLink,
+    },
     { key: 'm-ass', label: 'Suposições do modelo', icon: <Info className="h-4 w-4" />, onSelect: onOpenAssumptions },
   ];
 
@@ -320,6 +333,14 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
               label: darkTheme ? 'Usar tema claro' : 'Usar tema escuro',
               icon: darkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />,
               onSelect: onToggleTheme,
+            },
+            {
+              key: 'link',
+              label: linkCopied ? 'Link copiado' : 'Copiar link do cenário',
+              hint: isPreset ? 'Abre o mesmo cenário e a mesma semente' : 'Só cenários prontos têm link',
+              icon: <Link2 className="h-4 w-4" />,
+              disabled: !isPreset,
+              onSelect: onCopyLink,
             },
             {
               key: 'assumptions',
