@@ -107,9 +107,9 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'progressive-welfare-and-reserves',
-    topicPt: 'Sustentabilidade fiscal, preços e limiar de subsistência vs pobreza',
+    topicPt: 'Sustentabilidade fiscal, escassez e limiar de subsistência vs pobreza',
     assumptionPt:
-      'Transferências sociais e investimentos públicos em saúde e educação escalam sobre o orçamento efetivo. O índice de preços opera na faixa configurada [0,70; 4,00] (piso 0,98 em planejamento central) com reversão anual para 1,0 (0,6 × atual + 0,4 × alvo), permanecendo na faixa observada de 0,94 a 1,57. A linha de pobreza extrema usa <= US$ 785/ano (indexado pelo custo de vida), abaixo do custo base de subsistência adulta de US$ 900/ano (logo rendas entre US$ 785 e US$ 900 geram fome parcial mesmo na faixa moderada).',
+      'Transferências sociais e investimentos públicos em saúde e educação escalam sobre o orçamento efetivo. O índice de escassez (o modelo não tem moeda nem nível de preços acumulado) mede o custo relativo da subsistência: opera na faixa configurada [0,70; 4,00] (piso 0,98 em planejamento central) com reversão anual para 1,0 (0,6 × atual + 0,4 × alvo), permanecendo na faixa observada de 0,94 a 1,57. A linha de pobreza extrema usa <= US$ 785/ano (indexado pelo custo de vida), abaixo do custo base de subsistência adulta de US$ 900/ano (logo rendas entre US$ 785 e US$ 900 geram fome parcial mesmo na faixa moderada).',
   },
   {
     id: 'underground-religion-floor',

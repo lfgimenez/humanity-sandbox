@@ -58,3 +58,10 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
 - **Motivo:** o problema descrito (diferença de 8% entre livre mercado e economia mista em 500 anos) é do commit `9ef27df`. Os Pacotes B e C mudaram educação, capital e poupança, e o piso de 0,5% ao ano já é multiplicado pela escolaridade (fator 0,12 sem escola), pela massa crítica, pela corrupção e pela repressão. Trocar para `0,2% + 1,8% · (...)` recalibraria todos os cenários sem ganho no aceite.
 - **Alternativa:** adotar a fórmula sugerida no documento. Fica registrada caso a bateria mostre convergência entre regimes.
 - **Sem teste que falha antes:** não houve mudança de motor; o teste novo protege o aceite.
+
+### D-10. M-16: renomear o índice para "índice de escassez"
+- **Decisão:** ficar com a alternativa barata do documento. O motor passa a chamar o índice de "índice de escassez" (textos de premissas, desafio Chuva de Dinheiro, descrição da dimensão econômica da nota, comentários dos tipos). O campo `priceIndex` mantém o nome para não quebrar a interface e os cenários salvos.
+- **Motivo:** inflação de verdade exige déficit fiscal, e o modelo não tem moeda, dívida pública nem déficit: o gasto público já se limita à arrecadação (M-13). O aceite da opção completa ("populismo com déficit persistente gera inflação acumulada") não tem como ocorrer sem antes criar dívida pública, que é uma mudança de escopo maior que o item.
+- **Pendência de interface:** o gráfico "Índice de Preços (Custo de Vida · Base 1,00)" em `FullStatsPanel.tsx` e a linha "Índice de preços" em `reportBuilder.ts` precisam virar "Índice de escassez". Anotado em `ACHADOS.md`.
+- **Pendência da nota (Pacote F):** `scoring.ts` divide o PIB per capita pelo índice para obter o "PIB real". Como o índice mede escassez, essa divisão pune a escassez duas vezes (no PIB e no termo de estabilidade). Revisar em S-01/S-05.
+- **Alternativa:** criar dívida pública, déficit e nível de preços acumulado. Descartada por escopo.

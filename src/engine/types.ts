@@ -184,6 +184,7 @@ export interface CityState {
   /** Starts at 1.0 */
   technology: number;
   /** Starts at 1.0 */
+  /** M-16: scarcity index (relative cost of subsistence, reverts to 1.0); not cumulative inflation. */
   priceIndex: number;
   treasury: number;
   /** Cumulative medical mortality reduction factor (starts at 1.0) */
@@ -702,6 +703,7 @@ export interface YearMetrics {
   /** Hidden underemployment (surplus workers absorbed below formal productivity, M-17) */
   underemploymentRate?: number;
   homelessCount: number;
+  /** M-16: scarcity index (relative cost of subsistence, reverts to 1.0); not cumulative inflation. */
   priceIndex: number;
   avgHunger: number;
   avgHealth: number;

@@ -26,7 +26,7 @@ export const SCORE_PILLAR_META: Record<
   prosperity: {
     labelPt: 'Prosperidade Econômica',
     weight: 0.2,
-    descriptionPt: 'PIB per capita (escala log), emprego formal, estabilidade de preços e escolaridade média.',
+    descriptionPt: 'PIB per capita (escala log), emprego formal, escassez estável e escolaridade média.',
   },
   equity: {
     labelPt: 'Equidade & Inclusão',

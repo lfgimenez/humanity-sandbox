@@ -95,7 +95,7 @@ export const CHALLENGE_CATALOG: Record<SocietyChallengeType, ChallengeCatalogEnt
     namePt: 'Chuva de Dinheiro',
     shortPt: 'Chuva de US$',
     descriptionPt:
-      'Injeção massiva e igualitária de patrimônio para toda a população adulta. Testa mobilidade social, choque de preços (inflação), consumo e mudança nos eixos de valores.',
+      'Injeção massiva e igualitária de patrimônio para toda a população adulta. Testa mobilidade social, choque de escassez, consumo e mudança nos eixos de valores.',
     projectNamePt: 'Estabilização & Fundo Cívico',
     defaultAnnounceOffset: 2,
     defaultTargetYear: 40,
@@ -611,7 +611,7 @@ export function processChallengesStep(params: {
         city.priceIndex = Math.min(3.5, Number((city.priceIndex * (1 + 0.08 * ch.severity * inflationDamp)).toFixed(4)));
         if (year === endYear) {
           state.outcome = 'completed';
-          state.outcomeSummaryPt = `Distribuição igualitária de recursos encerrada com índice de preços em ${city.priceIndex.toFixed(2).replace('.', ',')}.`;
+          state.outcomeSummaryPt = `Distribuição igualitária de recursos encerrada com índice de escassez em ${city.priceIndex.toFixed(2).replace('.', ',')}.`;
         }
         break;
       }

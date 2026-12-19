@@ -74,3 +74,20 @@ describe('Pacote E — M-15: crescimento sensível ao regime', () => {
     expect(techAt200(0.9) / techAt200(0.25)).toBeGreaterThanOrEqual(1.4);
   }, 120_000);
 });
+
+describe('Pacote E — M-16: o índice reverte para 1,0, então é escassez, não inflação', () => {
+  it('textos do motor chamam o índice de escassez, sem falar em preços ou inflação', () => {
+    const dir = join(process.cwd(), 'src', 'engine');
+    const offenders: string[] = [];
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith('.ts')) continue;
+      const src = readFileSync(join(dir, file), 'utf8');
+      src.split('\n').forEach((line, i) => {
+        if (/índice de preços|choque de preços|estabilidade de preços|inflação/i.test(line)) {
+          offenders.push(`${file}:${i + 1}`);
+        }
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+});
