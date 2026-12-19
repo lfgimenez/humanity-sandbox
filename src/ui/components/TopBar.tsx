@@ -76,20 +76,20 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="relative z-30 border-b border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900">
+    <header className="relative z-30 border-b border-border bg-surface px-3 py-1.5">
       {/* Row 1: Identity + Mode + Scenario + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
         <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="whitespace-nowrap text-sm font-bold tracking-tight text-ink">
                 Sandbox da Humanidade
               </h1>
-              <span className="hidden rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300 2xl:inline-block">
+              <span className="hidden rounded-full border border-warn/40 bg-warn/10 px-1.5 py-0 text-[9px] font-semibold uppercase tracking-wide text-warn 2xl:inline-block">
                 Modelo heurístico
               </span>
             </div>
-            <p className="max-w-[260px] truncate text-[10px] text-slate-600 dark:text-slate-400">
+            <p className="max-w-[260px] truncate text-[10px] text-muted">
               {activeGovernment.namePt} · {activeEconomy.namePt} · {activeReligionPolicy.namePt}
               {scenario.environmentId && scenario.environmentId !== 'balanced'
                 ? ` · ${CITY_ENVIRONMENTS[scenario.environmentId].namePt}`
@@ -103,7 +103,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div
             role="group"
             aria-label="Modo de visualização"
-            className="flex shrink-0 items-center rounded-lg border border-slate-300 p-0.5 text-xs dark:border-slate-700"
+            className="flex shrink-0 items-center rounded-lg border border-border p-0.5 text-xs"
           >
             <ModeButton
               active={appMode === 'simulation'}
@@ -132,7 +132,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 if (e.target.value !== '__custom__') onSelectPreset(e.target.value);
               }}
               aria-label="Selecionar cenário"
-              className="w-[180px] truncate rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-800 xl:w-[230px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-[180px] truncate rounded-lg border border-border bg-raised px-2 py-1 text-[11px] font-medium text-ink xl:w-[230px]"
             >
               {!SCENARIO_PRESETS[scenario.id] && (
                 <option value="__custom__">{scenario.namePt}</option>
@@ -146,7 +146,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenConfig}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-ink transition hover:bg-raised"
           >
             <Sliders className="h-3 w-3" />
             Configurar
@@ -155,7 +155,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onOpenDecrees}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-good/40 bg-good/10 px-2 py-1 text-[11px] font-semibold text-good transition hover:bg-good/20"
             >
               <ScrollText className="h-3 w-3" />
               Decretos
@@ -165,13 +165,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onOpenChallenges}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-warn/40 bg-warn/10 px-2 py-1 text-[11px] font-semibold text-warn transition hover:bg-warn/20"
               title="Propor grandes desafios para a sociedade e observar a reação dos habitantes"
             >
               <Flame className="h-3 w-3" />
               <span>Desafios</span>
               {challengesCount > 0 && (
-                <span className="rounded-full bg-amber-500 px-1.5 py-0 text-[10px] font-bold tabular-nums text-slate-950">
+                <span className="rounded-full bg-warn px-1.5 py-0 text-[10px] font-bold tabular-nums text-on-accent">
                   {challengesCount}
                 </span>
               )}
@@ -183,15 +183,15 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onOpenNarrative}
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                 highlightSummary
-                  ? 'border-sky-500 bg-sky-600 text-white hover:bg-sky-500'
-                  : 'border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300'
+                  ? 'border-accent bg-accent text-on-accent hover:bg-accent'
+                  : 'border-accent/40 bg-accent/10 text-accent hover:bg-accent/20'
               }`}
             >
               <BookOpen className="h-3 w-3" />
               <span>Resumo & IA</span>
               {hasGeminiKey && (
                 <span
-                  className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"
+                  className="inline-block h-1.5 w-1.5 rounded-full bg-good"
                   title="Chave Gemini ativa"
                 />
               )}
@@ -200,7 +200,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenAssumptions}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-ink transition hover:bg-raised"
           >
             <Info className="h-3 w-3" />
             Suposições
@@ -209,7 +209,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleTheme}
             aria-label="Alternar tema escuro/claro"
-            className="rounded-lg border border-slate-300 p-1 text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="rounded-lg border border-border p-1 text-ink transition hover:bg-raised"
           >
             {darkTheme ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
@@ -218,7 +218,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Row 2: Slim Vital Signs Strip with 10-year Trend Arrows & Score Breakdown Popover */}
       {appMode === 'simulation' && currentMetrics && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-1.5 text-[11px] tabular-nums dark:border-slate-800/80">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-border pt-1.5 text-[11px] tabular-nums">
           <KpiPill
             label="Ano"
             value={viewYear < maxYear ? `${viewYear}/${maxYear}` : `${viewYear}`}
@@ -281,8 +281,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 title="Clique para ver os 6 pilares do Score Geral"
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 transition ${
                   scoreSnapshot.overall < 4.5
-                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300'
-                    : 'border-indigo-500/40 bg-indigo-500/10 text-indigo-800 hover:bg-indigo-500/20 dark:text-indigo-200'
+                    ? 'border-bad/40 bg-bad/10 text-bad'
+                    : 'border-accent/40 bg-accent/10 text-accent hover:bg-accent/20'
                 }`}
               >
                 <span className="text-[10px] uppercase tracking-wide opacity-80">Score</span>
@@ -290,15 +290,15 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
 
               {scorePopoverOpen && (
-                <div className="absolute right-0 top-8 z-50 w-72 rounded-xl border border-slate-300 bg-white p-3 text-[11px] shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                <div className="absolute right-0 top-8 z-50 w-72 rounded-xl border border-border bg-surface p-3 text-[11px] shadow-2xl">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-bold text-slate-900 dark:text-white">
+                    <span className="font-bold text-ink">
                       Decomposição do Score ({gradeLabelForScore(scoreSnapshot.overall)})
                     </span>
                     <button
                       type="button"
                       onClick={() => setScorePopoverOpen(false)}
-                      className="text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                      className="text-muted hover:text-ink"
                     >
                       ✕
                     </button>
@@ -307,16 +307,16 @@ export const TopBar: React.FC<TopBarProps> = ({
                     {scoreSnapshot.pillars.map((p) => (
                       <div key={p.key} className="space-y-0.5">
                         <div className="flex justify-between text-[10px]">
-                          <span className="text-slate-700 dark:text-slate-300">
+                          <span className="text-ink">
                             {p.labelPt} ({Math.round(p.weight * 100)}%)
                           </span>
-                          <strong className="text-slate-900 dark:text-white">
+                          <strong className="text-ink">
                             {formatNum(p.score, 2)}
                           </strong>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
                           <div
-                            className="h-full rounded-full bg-sky-500"
+                            className="h-full rounded-full bg-accent"
                             style={{ width: `${Math.min(100, p.score * 10)}%` }}
                           />
                         </div>
@@ -345,8 +345,8 @@ const ModeButton: React.FC<{
     onClick={onClick}
     className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
       active
-        ? 'bg-sky-600 text-white'
-        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+        ? 'bg-accent text-on-accent'
+        : 'text-on-accent hover:text-ink'
     }`}
   >
     {icon}
@@ -363,14 +363,14 @@ const KpiPill: React.FC<{
 }> = ({ label, value, trend, highlight, title }) => {
   const accent =
     highlight === 'amber'
-      ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+      ? 'border-warn/40 bg-warn/10 text-warn'
       : highlight === 'rose'
-        ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300'
-        : 'border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200';
+        ? 'border-bad/40 bg-bad/10 text-bad'
+        : 'border-border bg-raised text-ink';
 
   return (
     <div title={title} className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 ${accent}`}>
-      <span className="text-[10px] uppercase tracking-wide text-slate-600 dark:text-slate-400">
+      <span className="text-[10px] uppercase tracking-wide text-muted">
         {label}
       </span>
       <span className="font-semibold">{value}</span>
@@ -378,7 +378,7 @@ const KpiPill: React.FC<{
         <span
           aria-hidden="true"
           className={`text-[10px] font-bold ${
-            trend.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+            trend.good ? 'text-good' : 'text-bad'
           }`}
         >
           {trend.dir === 'up' ? '↑' : '↓'}
