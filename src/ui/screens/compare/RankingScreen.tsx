@@ -1,6 +1,11 @@
 import { X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SCORE_PILLAR_META, SCORE_WEIGHT_PROFILES, type ScoreWeightProfileId } from '../../../engine/scoring';
+import {
+  SCORE_PILLAR_META,
+  SCORE_WEIGHT_PROFILES,
+  type ScoreWeightProfileId,
+  type ScoreWeights,
+} from '../../../engine/scoring';
 import { MIN_SEEDS_FOR_RANKING } from '../../../engine/seedScores';
 import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
@@ -12,7 +17,18 @@ import { Button } from '../../primitives/Button';
 import { Card } from '../../primitives/Card';
 import { Modal, ModalHeader } from '../../primitives/Modal';
 import { formatNum } from '../../utils/format';
-import { buildRanking, profileWeightsPercent, rankChanges, rankMap, rankingTotals } from './rankingModel';
+import {
+  WEIGHT_PILLAR_KEYS,
+  type WeightChoice,
+  buildRanking,
+  initialFreeWeights,
+  normalizeFreeWeights,
+  rankChanges,
+  rankMap,
+  rankingTotals,
+  resolveWeightChoice,
+  weightsPercent,
+} from './rankingModel';
 import { RankingTable } from './RankingTable';
 import type { RankingController } from './useRanking';
 
@@ -77,7 +93,9 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set([currentKey, ...DEFAULT_REFERENCES])
   );
-  const [profileId, setProfileId] = useState<ScoreWeightProfileId>('balanced');
+  const [profileId, setProfileId] = useState<WeightChoice>('balanced');
+  const [freeRaw, setFreeRaw] = useState<ScoreWeights>(initialFreeWeights);
+  const choice = resolveWeightChoice(profileId, freeRaw);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -102,8 +120,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
       scenarios: chosen,
       runs,
       years,
-      weights: SCORE_WEIGHT_PROFILES[profileId].weights,
-      profileLabel: SCORE_WEIGHT_PROFILES[profileId].labelPt,
+      weights: choice.weights,
+      profileLabel: choice.label,
     });
   };
 
@@ -128,8 +146,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
       scenarios: list,
       runs: runRequest.runs,
       years: Math.max(50, Math.min(1000, req.durationYears)),
-      weights: SCORE_WEIGHT_PROFILES[profileId].weights,
-      profileLabel: SCORE_WEIGHT_PROFILES[profileId].labelPt,
+      weights: choice.weights,
+      profileLabel: choice.label,
     });
   }, [runRequest, ranking, onRequestHandled]);
 
@@ -253,10 +271,10 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                   {headerJob.profileLabel}.
                 </p>
               )}
-              {headerJob && headerJob.profileLabel !== SCORE_WEIGHT_PROFILES[profileId].labelPt && !running && (
+              {headerJob && headerJob.profileLabel !== choice.label && !running && (
                 <p role="status" className="text-[12px] text-warn">
                   A tabela usa o perfil {headerJob.profileLabel}. Rode de novo para ver o perfil{' '}
-                  {SCORE_WEIGHT_PROFILES[profileId].labelPt}.
+                  {choice.label}.
                 </p>
               )}
             </>
@@ -367,10 +385,46 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                     {SCORE_WEIGHT_PROFILES[id].labelPt}
                   </Button>
                 ))}
+                <Button
+                  variant="secondary"
+                  aria-pressed={profileId === 'free'}
+                  disabled={running}
+                  onClick={() => setProfileId('free')}
+                >
+                  Livre
+                </Button>
               </div>
-              <p className="mt-1.5 text-[12px] text-muted">{SCORE_WEIGHT_PROFILES[profileId].descriptionPt}</p>
+              <p className="mt-1.5 text-[12px] text-muted">{choice.description}</p>
+              {profileId === 'free' && (
+                <div className="mt-2 grid gap-2 rounded-control border border-border p-3">
+                  {WEIGHT_PILLAR_KEYS.map((k, i) => (
+                    <label key={k} className="grid gap-0.5">
+                      <span className="flex items-baseline justify-between gap-2 text-[12px] text-ink">
+                        <span>{PILLAR_LABELS[i]}</span>
+                        <span className="num text-muted">
+                          {freeRaw[k]} · {weightsPercent(normalizeFreeWeights(freeRaw))[i]}%
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={freeRaw[k]}
+                        disabled={running}
+                        aria-valuetext={`${freeRaw[k]} pontos, ${weightsPercent(normalizeFreeWeights(freeRaw))[i]}% do total`}
+                        onChange={(e) => setFreeRaw({ ...freeRaw, [k]: Number(e.target.value) })}
+                        className="h-1.5 w-full cursor-pointer accent-accent"
+                      />
+                    </label>
+                  ))}
+                  <Button variant="ghost" disabled={running} onClick={() => setFreeRaw(initialFreeWeights())}>
+                    Voltar ao equilibrado
+                  </Button>
+                </div>
+              )}
               <p className="num mt-1 text-[12px] text-muted">
-                Pesos ({PILLAR_LABELS.join(', ')}): {profileWeightsPercent(profileId).join(', ')}.
+                Pesos ({PILLAR_LABELS.join(', ')}): {weightsPercent(choice.weights).join(', ')}.
               </p>
             </div>
 

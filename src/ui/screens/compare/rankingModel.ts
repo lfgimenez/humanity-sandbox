@@ -112,3 +112,47 @@ export function rankChanges(rows: RankRow[], previous: Record<string, number>): 
   }
   return out;
 }
+
+/** Escolha de pesos na tela: um perfil pronto ou o modo livre. */
+export type WeightChoice = ScoreWeightProfileId | 'free';
+
+export const WEIGHT_PILLAR_KEYS = Object.keys(SCORE_PILLAR_META) as Array<keyof ScoreWeights>;
+
+/** Pesos livres iniciais: o perfil equilibrado, em pontos de 0 a 100. */
+export function initialFreeWeights(): ScoreWeights {
+  const base = SCORE_WEIGHT_PROFILES.balanced.weights;
+  return Object.fromEntries(WEIGHT_PILLAR_KEYS.map((k) => [k, Math.round(base[k] * 100)])) as ScoreWeights;
+}
+
+/**
+ * Normaliza pesos livres para somar 1. Se todos forem zero, volta ao perfil equilibrado, porque uma nota sem
+ * nenhum pilar não existe.
+ */
+export function normalizeFreeWeights(raw: ScoreWeights): ScoreWeights {
+  const clean = WEIGHT_PILLAR_KEYS.map((k) => (Number.isFinite(raw[k]) ? Math.max(0, raw[k]) : 0));
+  const sum = clean.reduce((s, v) => s + v, 0);
+  if (sum <= 0) return { ...SCORE_WEIGHT_PROFILES.balanced.weights };
+  return Object.fromEntries(WEIGHT_PILLAR_KEYS.map((k, i) => [k, clean[i]! / sum])) as ScoreWeights;
+}
+
+/** Pesos em pontos percentuais inteiros, na ordem dos pilares. */
+export function weightsPercent(weights: ScoreWeights): number[] {
+  return WEIGHT_PILLAR_KEYS.map((k) => Math.round(weights[k] * 100));
+}
+
+/** Pesos e rótulo que vão ao ranking para a escolha atual. */
+export function resolveWeightChoice(
+  choice: WeightChoice,
+  freeRaw: ScoreWeights
+): { weights: ScoreWeights; label: string; description: string } {
+  if (choice === 'free') {
+    const weights = normalizeFreeWeights(freeRaw);
+    return {
+      weights,
+      label: `Livre (${weightsPercent(weights).join('/')})`,
+      description: 'Pesos escolhidos por você. Eles somam 100% depois de normalizados.',
+    };
+  }
+  const profile = SCORE_WEIGHT_PROFILES[choice];
+  return { weights: profile.weights, label: profile.labelPt, description: profile.descriptionPt };
+}
