@@ -8,7 +8,7 @@ A validação no Chrome (`docs/refinamento/VALIDACAO-CHROME.md`) listou 12 falha
 
 ## Estado ao final
 
-- Testes: 64 arquivos e 401 testes passam, mais 2 testes novos depois dessa rodada completa.
+- Testes: 67 arquivos e 407 testes passam, já com a calibração de eleições e demografia descrita abaixo.
 - Typecheck e build passam.
 - Bateria com a semente 42 e 500 anos: 13 de 16 critérios, igual ao código anterior. O valor de partida correto é 13, não 14 como dizia a rodada M.
 
@@ -64,10 +64,20 @@ Todas as seções podem ser recolhidas. O relatório exporta os dados anuais em 
 - **R13** (`9218fee`, `28c806b`): o comparativo mostra o ano em que as trajetórias se separam e a diferença por pilar ao longo do tempo. O botão "Testar em 20 sementes" diz se a vantagem é robusta.
 - **R14**: os três relatórios têm sumário, seções recolhíveis, CSV e Markdown.
 
+## Eleições e demografia (P2-18 e P2-18b)
+
+O usuário decidiu calibrar a demografia antes de aceitar o placar realista das eleições.
+
+- **P2-18** (`ec40259`, `f0340e6`, `6adeaa8`): o ruído do voto subiu para 0,295. O novo parâmetro `electionIncumbentControlBonus` favorece quem governa quando há repressão e pouca liberdade civil. No cenário base, em 5 sementes e 100 anos, o vencedor sai com mediana de 49% dos votos, antes 62%. As eleições acima de 75% caíram de 24,8% para 1,6%.
+- **O problema que apareceu:** com o novo ruído, a Democracia Social da semente 1 se extinguia no ano 467. A população é fechada e nada reagia ao encolhimento. A fecundidade ficou entre 1,7 e 1,9 por dois séculos, porque a razão de sexo entre 20 e 40 anos oscilava muito. A população caiu de 118 para 68 habitantes e, abaixo de uns 70, o acaso levou a zero.
+- **P2-18b** (`3ca3e76`, `3c8be33`): política familiar. Quando a população cai abaixo do pico dos últimos 100 anos, a fecundidade sobe até 15% (`SIMULATION_CONFIG.fertility.familyPolicyMaxBoost`). A resposta é completa com 40% de perda e cresce com a capacidade do Estado, a honestidade e a redistribuição. A Democracia Social chega a +9% e a Democracia liberal a +6%. Sociedade sem Estado não recebe nada. A função é `computeFamilyPolicyFertilityMultiplier` em `src/engine/demography.ts`. O teste é `tests/familyPolicyP2.test.ts`.
+- **Resultado:** a semente 1 da Democracia Social fecha o ano 500 com 200 habitantes. Em 20 sementes, Democracia Social e cenário base não se extinguem mais. Os cenários de colapso ainda se extinguem em parte das sementes, e o total de extinções na bateria de 20 sementes caiu de 70 para 55 em 600 execuções.
+- **Teste ajustado** (`fe45c7b`): `tests/extinctionCause.test.ts` usava a semente 1 do Capitalismo de Estado, que agora sobrevive com 23 habitantes. O caso passou para a semente 3, que se extingue no Ano 423 por colapso demográfico. As asserções não mudaram.
+- **Ponto aberto:** a política familiar não tem custo fiscal no modelo. Está anotado em `ACHADOS.md`.
+
 ## O que ficou de fora e por quê
 
-- **P2-18, eleições com placar realista.** Está pronto no ramo local `worktree-agent-a7ee8b444e6a92323`, sem merge. Com ele, o vencedor sai com mediana de 49% dos votos em vez de 62%. As eleições acima de 75% caem de 24,8% para 1,6%. Mas qualquer valor de ruído do voto muda histórias longas e quebrou algum teste de 500 anos. No melhor valor (0,295), a Democracia Social da semente 1 se extingue no ano 467, e `tests/demographyPacoteC.test.ts` exige as 5 sementes vivas no ano 500. Afrouxar o teste é proibido. Decisão humana: aceitar a extinção e rever o teste, ou calibrar a demografia antes.
-- **`templeFunding` sem efeito real.** Ao variar o ruído do voto, `tests/deadParams.test.ts` passou a falhar por uma semente. Aumentar `templeFunding` em 30% não muda nenhum indicador. Decisão humana: dar efeito ao parâmetro ou registrar uma exceção.
+- **`templeFunding` sem efeito real.** Aumentar `templeFunding` em 30% não muda nenhum indicador, e `tests/deadParams.test.ts` passa ou falha por uma semente. Decisão humana: dar efeito ao parâmetro ou registrar uma exceção.
 - **R7, botão "Medir efeito" de um decreto.** Exige refazer os decretos dentro do worker, no motor.
 - **P2-15, biografia por fase da vida.** O texto de infância vem do gerador de diário em `src/ui/narrative`. Só a idade foi acrescentada ao título.
 - **C2, cartão de desafio.** Quando há desafio ativo, o cartão ainda pode cobrir o rótulo "Zona Agrícola".
@@ -78,10 +88,12 @@ Todas as seções podem ser recolhidas. O relatório exporta os dados anuais em 
 ## Bateria
 
 Com a semente 42 e 500 anos, 3 critérios falham:
-- Nenhum cenário se extingue: 0 de 30 execuções.
-- A anarquia troca de regime 18 vezes, e o limite é 10.
+- A anarquia troca de regime 14 vezes, e o limite é 10.
+- O populismo de esquerda troca 11 vezes, e o limite é 10. Isso vem do ruído maior do voto.
 - `utopian_communism` e `communitarianism` terminam com Gini de renda abaixo de 0,15.
+
+O critério "pelo menos um cenário se extingue" voltou a passar: 3 de 30 execuções.
 
 ## Próximo passo sugerido
 
-Decidir o P2-18 e o `templeFunding`. Depois, fazer o "Medir efeito" do R7 no motor e calibrar o limiar do R13.
+Decidir o `templeFunding` e o custo fiscal da política familiar. Depois, fazer o "Medir efeito" do R7 no motor e calibrar o limiar do R13.
