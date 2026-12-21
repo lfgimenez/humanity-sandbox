@@ -22,7 +22,8 @@ import type {
   ValuesAxes,
   YearMetrics,
 } from '../../engine/types';
-import { DISTRICT_LABELS, formatNum, formatUsdShort, formatUsdText } from '../utils/format';
+import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
+import { scoreWaterfall } from './reportInsights';
 import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -692,12 +693,20 @@ export function formatReportAsMarkdown(
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Pilares da Nota do cenário');
-  lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
-  lines.push('|---|---:|---:|---|');
-  for (const p of report.score.pillars) {
+  lines.push('## Cascata da Nota do cenário');
+  lines.push(
+    '> Cada pilar mistura o estado final (média dos últimos 20 anos, 60%) e a trajetória (todos os anos, 40%). Os pontos de cada pilar somam a média geométrica ponderada; os descontos levam até a nota.'
+  );
+  lines.push('| Parte | Peso | Nota do pilar | Pontos na nota |');
+  lines.push('|---|---:|---:|---:|');
+  const waterfall = scoreWaterfall(report.score);
+  for (const step of waterfall) {
+    const pillar = report.score.pillars.find((p) => p.key === step.key);
+    const pts = step.kind === 'total' ? formatNum(step.value, 2) : formatSigned(step.value, 2);
     lines.push(
-      `| ${p.labelPt} | ${Math.round(p.weight * 100)}% | ${formatNum(p.score, 2)} | ${p.descriptionPt} |`
+      step.kind === 'total'
+        ? `| **${step.labelPt}** | | | **${pts}** |`
+        : `| ${step.labelPt} | ${pillar ? `${Math.round(pillar.weight * 100)}%` : ''} | ${pillar ? formatNum(pillar.score, 2) : ''} | ${pts} |`
     );
   }
   lines.push('');

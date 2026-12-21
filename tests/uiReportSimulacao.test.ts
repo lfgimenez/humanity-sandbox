@@ -10,6 +10,9 @@ import {
   formatReportAsMarkdown,
   governingPlatform,
 } from '../src/ui/narrative/reportBuilder';
+import { scoreWaterfall, waterfallSumCents } from '../src/ui/narrative/reportInsights';
+import { computeScenarioScore } from '../src/engine/scoring';
+import type { ScenarioScoreResult } from '../src/engine/types';
 
 const cohort = rawData as RawHumanityData;
 const scenario = createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 60, seed: 42 });
@@ -52,5 +55,35 @@ describe('Relatório da simulação: P2-12', () => {
     ];
     expect(governingPlatform(events, last)).toBe('Plataforma social-distributiva (Centro-esquerda / Esquerda)');
     expect(governingPlatform([], last)).toBeNull();
+  });
+});
+
+describe('Relatório da simulação: R3 cascata da nota', () => {
+  it('os pilares somam o agregado e a cascata fecha na nota, em centésimos exatos', () => {
+    const score = computeScenarioScore(sim.metrics, sim.events);
+    const steps = scoreWaterfall(score);
+    const pillarCents = steps.filter((s) => s.kind === 'pillar').reduce((a, s) => a + Math.round(s.value * 100), 0);
+    expect(pillarCents).toBe(Math.round(score.pillarAggregate! * 100));
+    expect(waterfallSumCents(steps)).toBe(Math.round(score.overall * 100));
+    expect(steps[steps.length - 1]!.value).toBe(score.overall);
+    expect(steps.filter((s) => s.kind === 'pillar')).toHaveLength(6);
+  });
+
+  it('fecha também com descontos de regime, contração e teto da extinção', () => {
+    const base = computeScenarioScore(sim.metrics, sim.events);
+    const cases: ScenarioScoreResult[] = [
+      { ...base, pillarAggregate: 6.37, regimePenalty: 0.5, contractionPenalty: 0.3, overall: 5.57 },
+      { ...base, pillarAggregate: 4.2, regimePenalty: 0.25, contractionPenalty: 0, overall: 1.5 },
+      { ...base, pillarAggregate: 0.9, regimePenalty: 0.8, contractionPenalty: 1.5, overall: 0 },
+    ];
+    for (const score of cases) {
+      const steps = scoreWaterfall(score);
+      expect(waterfallSumCents(steps)).toBe(Math.round(score.overall * 100));
+      for (const s of steps.filter((x) => x.kind === 'deduction')) expect(s.value).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('a exportação traz a cascata', () => {
+    expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Cascata da Nota do cenário');
   });
 });

@@ -34,6 +34,9 @@ import {
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
 import { formatNum, formatUsdText } from '../utils/format';
 import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { scoreWaterfall } from '../narrative/reportInsights';
+import { ReportSection } from './report/ReportSection';
+import { ScoreWaterfall } from './report/ScoreWaterfall';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -137,6 +140,11 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
   const scoreParts = useMemo(
     () => (fullReport ? scoreDecomposition(fullReport.score) : null),
+    [fullReport]
+  );
+
+  const waterfall = useMemo(
+    () => (fullReport ? scoreWaterfall(fullReport.score) : null),
     [fullReport]
   );
 
@@ -300,28 +308,11 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                  {fullReport.score.pillars.map((p) => (
-                    <div
-                      key={p.key}
-                      title={p.descriptionPt}
-                      className="rounded-lg border border-control bg-surface px-2.5 py-1.5 tabular-nums"
-                    >
-                      <div className="truncate text-[13px] font-semibold text-muted">
-                        {p.labelPt}
-                      </div>
-                      <div className="mt-0.5 flex items-baseline justify-between">
-                        <span className="text-[13px] font-bold text-ink">
-                          {formatNum(p.score, 2)}
-                        </span>
-                        <span className="text-[13px] text-muted">
-                          {Math.round(p.weight * 100)}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
+
+              <ReportSection id="relatorio-cascata" title="Cascata da nota">
+                <ScoreWaterfall steps={waterfall!} score={fullReport.score} />
+              </ReportSection>
 
               {/* 6 Key KPIs (single-line values, no awkward wraps) */}
               <div className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3 lg:grid-cols-6">
