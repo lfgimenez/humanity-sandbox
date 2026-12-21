@@ -39,6 +39,8 @@ import {
   politicsSummary,
   risksAhead,
   risksMarkdown,
+  sensitivityMarkdown,
+  type ControlEffect,
   type PoliticsSummary,
   type RisksAhead,
   verdictConfidence,
@@ -763,6 +765,8 @@ export interface ReportExtras {
   band?: { summary: SeedScoreSummary; years: number } | null;
   /** R5: renda por grupo entre o Ano 0 e o ano final (retratos carregados do motor). */
   winners?: WinnersLosers | null;
+  /** R9: efeito estimado dos controles na nota (rodada rápida, por botão). */
+  sensitivity?: { effects: ControlEffect[]; years: number } | null;
 }
 
 export function formatReportAsMarkdown(
@@ -889,6 +893,7 @@ export function formatReportAsMarkdown(
   lines.push(...humanCostMarkdown(report.humanCost));
   lines.push(...politicsMarkdown(report.politics));
   lines.push(...risksMarkdown(report.risks));
+  lines.push(...sensitivityMarkdown(extras.sensitivity?.effects, extras.sensitivity?.years));
 
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(

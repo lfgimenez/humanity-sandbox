@@ -636,3 +636,52 @@ export function risksMarkdown(r: RisksAhead | null): string[] {
   lines.push('');
   return lines;
 }
+
+// ---------------------------------------------------------------------------------------------
+// R9: o que mudaria esta história
+// ---------------------------------------------------------------------------------------------
+
+/** Quanto cada controle sobe e desce na rodada rápida de sensibilidade. */
+export const SENSITIVITY_STEP = 0.2;
+export const SENSITIVITY_SEEDS = 5;
+
+export interface ControlEffect {
+  labelPt: string;
+  low: number;
+  high: number;
+  /** Mediana da nota em cada ponta. */
+  lowScore: number;
+  highScore: number;
+  /** Nota na ponta alta menos a nota na ponta baixa. */
+  effect: number;
+}
+
+/** Valores baixo e alto do controle: o atual ± o passo, dentro da faixa do controle, com duas casas. */
+export function sensitivityRange(current: number, min = 0, max = 1, step = SENSITIVITY_STEP): { low: number; high: number } {
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { low: r(Math.max(min, current - step)), high: r(Math.min(max, current + step)) };
+}
+
+/** R9: os controles com maior efeito sobre a nota, do maior para o menor em módulo. */
+export function rankControlEffects(effects: readonly ControlEffect[], top = 2): ControlEffect[] {
+  return [...effects].sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect) || a.labelPt.localeCompare(b.labelPt)).slice(0, top);
+}
+
+export function describeControlEffect(e: ControlEffect): string {
+  const dir = e.effect >= 0 ? 'Subir' : 'Baixar';
+  return `${dir} ${e.labelPt.toLowerCase()} (de ${formatNum(e.effect >= 0 ? e.low : e.high, 2)} para ${formatNum(e.effect >= 0 ? e.high : e.low, 2)}) muda a nota mediana em ${formatSigned(Math.abs(e.effect), 2)} (${formatNum(Math.min(e.lowScore, e.highScore), 2)} para ${formatNum(Math.max(e.lowScore, e.highScore), 2)}).`;
+}
+
+export function sensitivityMarkdown(effects: readonly ControlEffect[] | null | undefined, years?: number): string[] {
+  const lines = ['## O que mudaria esta história'];
+  if (!effects || effects.length === 0) {
+    lines.push('Sensibilidade não calculada.', '');
+    return lines;
+  }
+  lines.push(
+    `> Rodada rápida: cada controle ${formatNum(SENSITIVITY_STEP, 1)} abaixo e acima do valor atual, ${SENSITIVITY_SEEDS} sementes${years ? `, ${years} anos` : ''}. É uma estimativa, não uma previsão.`
+  );
+  for (const e of rankControlEffects(effects)) lines.push(`- ${describeControlEffect(e)}`);
+  lines.push('');
+  return lines;
+}

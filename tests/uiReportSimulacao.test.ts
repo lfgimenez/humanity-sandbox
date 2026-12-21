@@ -20,7 +20,9 @@ import {
   bandCaveats,
   buildVerdict,
   politicsSummary,
+  rankControlEffects,
   risksAhead,
+  sensitivityRange,
   verdictConfidence,
   scoreWaterfall,
   seedPlacement,
@@ -385,5 +387,26 @@ describe('Relatório da simulação: R10 dados dos gráficos', () => {
     expect(spans[0]!.fromYear).toBe(0);
     expect(spans[spans.length - 1]!.toYear).toBe(sim.metrics[sim.metrics.length - 1]!.year);
     for (let i = 1; i < spans.length; i++) expect(spans[i]!.fromYear).toBe(spans[i - 1]!.toYear + 1);
+  });
+});
+
+describe('Relatório da simulação: R9 o que mudaria esta história', () => {
+  const eff = (labelPt: string, effect: number) => ({ labelPt, low: 0.1, high: 0.5, lowScore: 6, highScore: 6 + effect, effect });
+
+  it('as pontas ficam dentro da faixa do controle', () => {
+    expect(sensitivityRange(0.1)).toEqual({ low: 0, high: 0.3 });
+    expect(sensitivityRange(0.75, 0, 0.85)).toEqual({ low: 0.55, high: 0.85 });
+  });
+
+  it('ordena os controles pelo efeito em módulo e fica com os dois maiores', () => {
+    const top = rankControlEffects([eff('Carga tributária', 0.3), eff('Redistribuição', -0.8), eff('Liberdade civil', 0.1)]);
+    expect(top.map((e) => e.labelPt)).toEqual(['Redistribuição', 'Carga tributária']);
+  });
+
+  it('a exportação diz quando não calculou e mostra os controles quando calculou', () => {
+    const report = fullReport();
+    expect(formatReportAsMarkdown(report, 'S.')).toContain('Sensibilidade não calculada');
+    const md = formatReportAsMarkdown(report, 'S.', { sensitivity: { effects: [eff('Redistribuição', -0.8)], years: 60 } });
+    expect(md).toContain('Baixar redistribuição');
   });
 });

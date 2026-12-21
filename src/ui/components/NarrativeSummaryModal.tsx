@@ -44,6 +44,8 @@ import { WinnersLosersBlock } from './report/WinnersLosersBlock';
 import { HumanCostBlock } from './report/HumanCostBlock';
 import { PoliticsBlock } from './report/PoliticsBlock';
 import { RisksBlock } from './report/RisksBlock';
+import { SensitivityBlock } from './report/SensitivityBlock';
+import { useReportSensitivity } from '../hooks/useReportSensitivity';
 import { AgePyramidChart, PillarLinesChart, RegimeBand } from './report/ReportCharts';
 import { agePyramid, regimeSpans, winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
@@ -93,6 +95,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   const [modalTab, setModalTab] = useState<ModalTab>('report');
   const [copied, setCopied] = useState(false);
   const band = useSeedBand(scenario);
+  const sens = useReportSensitivity(scenario);
   const [snapPair, setSnapPair] = useState<{
     endYear: number;
     y0: PersonYearSnapshot[];
@@ -213,8 +216,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   );
 
   const reportExtras = useMemo(
-    () => ({ band: band.summary ? { summary: band.summary, years: band.years } : null, winners }),
-    [band.summary, band.years, winners]
+    () => ({
+      band: band.summary ? { summary: band.summary, years: band.years } : null,
+      winners,
+      sensitivity: sens.effects ? { effects: sens.effects, years: sens.years } : null,
+    }),
+    [band.summary, band.years, winners, sens.effects, sens.years]
   );
 
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
@@ -635,6 +642,10 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   <RisksBlock data={fullReport.risks} />
                 </ReportSection>
               )}
+
+              <ReportSection id="relatorio-sensibilidade" title="O que mudaria esta história">
+                <SensitivityBlock sens={sens} />
+              </ReportSection>
 
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
