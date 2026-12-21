@@ -7,12 +7,14 @@ import {
   type ScoreWeights,
 } from '../../../engine/scoring';
 import { MIN_SEEDS_FOR_RANKING, rescoreSeed, summarizeSeedScores } from '../../../engine/seedScores';
-import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
+import type { ScenarioConfig } from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { MonteCarloReportModal } from '../../components/scenarios/MonteCarloReportModal';
 import { MonteCarloResultPanel } from '../../components/scenarios/MonteCarloResultPanel';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildMonteCarloReport } from '../../narrative/advancedReports';
+import { buildMonteCarloInsights } from '../../narrative/monteCarloInsights';
+import { type DetailedMonteCarlo, runMonteCarloDetailed } from '../../utils/monteCarloRunsPool';
 import { Button } from '../../primitives/Button';
 import { Card } from '../../primitives/Card';
 import { Modal, ModalHeader } from '../../primitives/Modal';
@@ -64,13 +66,11 @@ function formatElapsed(ms: number): string {
 
 interface RankingScreenProps {
   ranking: RankingController;
-  /** Usado só no detalhe de um cenário: as faixas ao longo do tempo. */
-  runMonteCarlo: (
-    scenario: ScenarioConfig,
-    runs: number,
-    years: number,
-    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void; seeds?: readonly number[] }
-  ) => Promise<MonteCarloResult>;
+  /**
+   * Usado só no detalhe de um cenário: as faixas ao longo do tempo e, para o relatório (R12), o resumo
+   * de cada semente. Sem valor, usa o pool de workers.
+   */
+  runMonteCarloDetailed?: typeof runMonteCarloDetailed;
   currentScenario: ScenarioConfig;
   narrative: NarrativeController;
   /** Pedido do Novo experimento: roda o ranking assim que a tela abre. */
@@ -81,7 +81,7 @@ interface RankingScreenProps {
 /** Ranking por sementes: qual cenário vai melhor, e com que certeza (H4). */
 export const RankingScreen: React.FC<RankingScreenProps> = ({
   ranking,
-  runMonteCarlo,
+  runMonteCarloDetailed: runDetailed = runMonteCarloDetailed,
   currentScenario,
   narrative,
   runRequest,
@@ -102,7 +102,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [rankingReportOpen, setRankingReportOpen] = useState(false);
-  const [detailResult, setDetailResult] = useState<MonteCarloResult | null>(null);
+  const [detailRun, setDetailRun] = useState<DetailedMonteCarlo | null>(null);
+  const detailResult = detailRun?.result ?? null;
   const [detailError, setDetailError] = useState<string | null>(null);
 
   const scenarioFor = (key: string): ScenarioConfig | null => {
@@ -205,28 +206,32 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const detail = detailKey ? (entries.find((e) => e.key === detailKey) ?? null) : null;
   const detailYears = ranking.lastJob?.years ?? years;
   const report = useMemo(
-    () => (detail && detailResult ? buildMonteCarloReport(detailResult, detail.scenario) : null),
-    [detail, detailResult]
+    () =>
+      detail && detailRun
+        ? buildMonteCarloReport(
+            detailRun.result,
+            detail.scenario,
+            buildMonteCarloInsights(detailRun.digests, detailRun.result.years)
+          )
+        : null,
+    [detail, detailRun]
   );
 
   // As faixas ao longo do tempo rodam só quando alguém abre o detalhe do cenário.
   useEffect(() => {
-    setDetailResult(null);
+    setDetailRun(null);
     setDetailError(null);
     if (!detail) return;
     const controller = new AbortController();
     // P1-3: as mesmas sementes e o mesmo horizonte da tabela, para as medianas baterem.
-    runMonteCarlo(detail.scenario, Math.max(2, detail.summary.n), detailYears, {
-      signal: controller.signal,
-      seeds: detail.summary.seeds,
-    })
-      .then(setDetailResult)
+    runDetailed(detail.scenario, detail.summary.seeds, detailYears, { signal: controller.signal })
+      .then(setDetailRun)
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === 'AbortError') return;
         setDetailError(err instanceof Error ? err.message : String(err));
       });
     return () => controller.abort();
-  }, [detailKey, ranking.entries, detailYears, runMonteCarlo]);
+  }, [detailKey, ranking.entries, detailYears, runDetailed]);
   const batchSize = chosen.length * runs * years;
 
   const toggle = (key: string) =>

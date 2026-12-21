@@ -117,7 +117,6 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
               {visited.ranking && (
                 <RankingScreen
                   ranking={ranking}
-                  runMonteCarlo={onRunMonteCarlo}
                   currentScenario={currentScenario}
                   runRequest={pendingRequest}
                   onRequestHandled={markHandled}
