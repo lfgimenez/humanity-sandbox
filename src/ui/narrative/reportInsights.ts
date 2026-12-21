@@ -1,6 +1,8 @@
-import { computeSmoothedInfantMortalityRate, computeSnapshotScore } from '../../engine/scoring';
-import type { ScenarioScoreResult, ScorePillarKey, YearMetrics } from '../../engine/types';
+import { computeSmoothedInfantMortalityRate, computeSnapshotScore, SCORE_PILLAR_META } from '../../engine/scoring';
+import type { ScenarioScoreResult, ScorePillarKey, SimulationEvent, YearMetrics } from '../../engine/types';
 import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { classifyEvent } from '../utils/eventMarks';
+import { formatSigned } from '../utils/format';
 
 /** Blocos analíticos do relatório da simulação (seção 4 de VALIDACAO-CHROME.md). Funções puras. */
 
@@ -102,4 +104,122 @@ export function yearlyScores(metrics: readonly YearMetrics[]): YearScorePoint[] 
     for (const p of snap.pillars) pillars[p.key] = p.score;
     return { year: m.year, overall: snap.overall, pillars };
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// R4: pontos de virada
+// ---------------------------------------------------------------------------------------------
+
+export interface TurningPoint {
+  fromYear: number;
+  toYear: number;
+  /** Variação da nota do ano na janela. */
+  delta: number;
+  direction: 'up' | 'down';
+  /** Eventos marcantes da janela, em rótulo curto ("Seca no Ano 28"). */
+  eventsPt: string[];
+  /** Pilar que mais mexeu na janela, no mesmo sentido da nota quando houver. */
+  pillarKey: ScorePillarKey;
+  pillarLabelPt: string;
+  pillarDelta: number;
+}
+
+/** Janela padrão dos pontos de virada, em anos. */
+export const TURNING_WINDOW_YEARS = 5;
+
+function windowEvents(events: readonly SimulationEvent[], from: number, to: number): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const e of events) {
+    if (e.year < from || e.year > to) continue;
+    const info = classifyEvent(e);
+    if (!info || info.kind === 'election') continue;
+    const label = `${info.labelPt} no Ano ${e.year}`;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    out.push(label);
+  }
+  return out.slice(0, 4);
+}
+
+/**
+ * R4: as `count` maiores subidas e quedas da nota do ano em janelas de `window` anos, sem sobreposição
+ * entre janelas do mesmo sentido, com os eventos da janela e o pilar que mais mexeu.
+ */
+export function turningPoints(
+  series: readonly YearScorePoint[],
+  events: readonly SimulationEvent[],
+  window = TURNING_WINDOW_YEARS,
+  count = 3
+): { rises: TurningPoint[]; falls: TurningPoint[] } {
+  // A nota do Ano 0 não tem crescimento para medir; começa no Ano 1.
+  const pts = series.length > 1 ? series.slice(1) : [];
+  if (pts.length <= window) return { rises: [], falls: [] };
+  const candidates: Array<{ i: number; delta: number }> = [];
+  for (let i = window; i < pts.length; i++) {
+    candidates.push({ i, delta: pts[i]!.overall - pts[i - window]!.overall });
+  }
+
+  const pick = (sign: 1 | -1): TurningPoint[] => {
+    const sorted = candidates
+      .filter((c) => sign * c.delta > 0.005)
+      .sort((a, b) => sign * b.delta - sign * a.delta || a.i - b.i);
+    const chosen: Array<{ i: number; delta: number }> = [];
+    for (const c of sorted) {
+      if (chosen.length >= count) break;
+      if (chosen.some((x) => Math.abs(x.i - c.i) < window)) continue;
+      chosen.push(c);
+    }
+    return chosen
+      .sort((a, b) => a.i - b.i)
+      .map(({ i, delta }) => {
+        const start = pts[i - window]!;
+        const end = pts[i]!;
+        let best: ScorePillarKey = 'wellbeing';
+        let bestDelta = 0;
+        for (const key of Object.keys(end.pillars) as ScorePillarKey[]) {
+          const d = end.pillars[key] - start.pillars[key];
+          // Prefere o pilar que andou no mesmo sentido da nota; empate fica com o maior em módulo.
+          const score = (sign * d > 0 ? 1000 : 0) + Math.abs(d);
+          const bestScore = (sign * bestDelta > 0 ? 1000 : 0) + Math.abs(bestDelta);
+          if (score > bestScore) {
+            best = key;
+            bestDelta = d;
+          }
+        }
+        return {
+          fromYear: start.year,
+          toYear: end.year,
+          delta,
+          direction: sign > 0 ? 'up' : 'down',
+          eventsPt: windowEvents(events, start.year, end.year),
+          pillarKey: best,
+          pillarLabelPt: SCORE_PILLAR_META[best].labelPt,
+          pillarDelta: bestDelta,
+        } satisfies TurningPoint;
+      });
+  };
+
+  return { rises: pick(1), falls: pick(-1) };
+}
+
+/** Frase de um ponto de virada: "Anos 28 a 33: Seca no Ano 28; Bem-Estar & Saúde −0,9." */
+export function describeTurningPoint(tp: TurningPoint): string {
+  const evs = tp.eventsPt.length > 0 ? tp.eventsPt.join(', ') : 'sem evento marcante';
+  return `Anos ${tp.fromYear} a ${tp.toYear}: nota ${formatSigned(tp.delta, 2)} (${evs}); ${tp.pillarLabelPt} ${formatSigned(tp.pillarDelta, 1)}.`;
+}
+
+export function turningPointsMarkdown(tp: { rises: TurningPoint[]; falls: TurningPoint[] }): string[] {
+  if (tp.rises.length === 0 && tp.falls.length === 0) return [];
+  const lines = [`## Pontos de virada (janelas de ${TURNING_WINDOW_YEARS} anos)`];
+  if (tp.rises.length > 0) {
+    lines.push('**Maiores subidas da nota do ano**');
+    for (const r of tp.rises) lines.push(`- ${describeTurningPoint(r)}`);
+  }
+  if (tp.falls.length > 0) {
+    lines.push('**Maiores quedas da nota do ano**');
+    for (const f of tp.falls) lines.push(`- ${describeTurningPoint(f)}`);
+  }
+  lines.push('');
+  return lines;
 }

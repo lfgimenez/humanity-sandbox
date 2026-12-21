@@ -37,6 +37,7 @@ import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { scoreWaterfall } from '../narrative/reportInsights';
 import { ReportSection } from './report/ReportSection';
 import { ScoreWaterfall } from './report/ScoreWaterfall';
+import { TurningPoints } from './report/TurningPoints';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -312,6 +313,10 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               <ReportSection id="relatorio-cascata" title="Cascata da nota">
                 <ScoreWaterfall steps={waterfall!} score={fullReport.score} />
+              </ReportSection>
+
+              <ReportSection id="relatorio-virada" title="Pontos de virada">
+                <TurningPoints data={fullReport.turningPoints} />
               </ReportSection>
 
               {/* 6 Key KPIs (single-line values, no awkward wraps) */}

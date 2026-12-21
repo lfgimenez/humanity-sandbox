@@ -23,7 +23,14 @@ import type {
   YearMetrics,
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
-import { scoreWaterfall } from './reportInsights';
+import {
+  scoreWaterfall,
+  turningPoints,
+  turningPointsMarkdown,
+  yearlyScores,
+  type TurningPoint,
+  type YearScorePoint,
+} from './reportInsights';
 import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -124,6 +131,10 @@ export interface ScenarioFullReport {
     annualScore: string;
   }>;
   timelineMilestones: Array<{ year: number; categoryPt: string; descriptionPt: string }>;
+  /** Nota do ano e pilares em cada ano (R4, R10). */
+  yearScores: YearScorePoint[];
+  /** R4: maiores subidas e quedas da nota do ano. */
+  turningPoints: { rises: TurningPoint[]; falls: TurningPoint[] };
 }
 
 function computeAdaptiveReportInfantMortalityRate(metrics: YearMetrics[]): number {
@@ -610,6 +621,8 @@ export function buildScenarioFullReport(params: {
     };
   });
 
+  const yearScores = yearlyScores(metrics);
+
   return {
     scenarioNamePt: scenario.namePt,
     environmentNamePt: CITY_ENVIRONMENTS[scenario.environmentId ?? 'balanced'].namePt,
@@ -663,6 +676,8 @@ export function buildScenarioFullReport(params: {
     })),
     trajectoryCheckpoints,
     timelineMilestones,
+    yearScores,
+    turningPoints: turningPoints(yearScores, events),
   };
 }
 
@@ -710,6 +725,8 @@ export function formatReportAsMarkdown(
     );
   }
   lines.push('');
+
+  lines.push(...turningPointsMarkdown(report.turningPoints));
 
   const appendTable = (title: string, rows: ReportMetricRow[]) => {
     lines.push(`## ${title}`);

@@ -10,7 +10,13 @@ import {
   formatReportAsMarkdown,
   governingPlatform,
 } from '../src/ui/narrative/reportBuilder';
-import { scoreWaterfall, waterfallSumCents } from '../src/ui/narrative/reportInsights';
+import {
+  scoreWaterfall,
+  turningPoints,
+  waterfallSumCents,
+  yearlyScores,
+  type YearScorePoint,
+} from '../src/ui/narrative/reportInsights';
 import { computeScenarioScore } from '../src/engine/scoring';
 import type { ScenarioScoreResult } from '../src/engine/types';
 
@@ -85,5 +91,41 @@ describe('Relatório da simulação: R3 cascata da nota', () => {
 
   it('a exportação traz a cascata', () => {
     expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Cascata da Nota do cenário');
+  });
+});
+
+describe('Relatório da simulação: R4 pontos de virada', () => {
+  const pillars = (v: number) => ({ wellbeing: v, prosperity: 5, equity: 5, institutions: 5, environment: 5, demography: 5 });
+  const series: YearScorePoint[] = [0, 5, 5, 5, 5, 5, 5, 4, 3, 3, 3, 3, 3, 4, 5, 6, 6, 6, 6, 6, 6].map((v, year) => ({
+    year,
+    overall: v,
+    pillars: pillars(v),
+  }));
+
+  it('acha a queda e a subida, sem janelas sobrepostas, com o pilar que mexeu e os eventos', () => {
+    const events: SimulationEvent[] = [
+      { year: 7, type: 'global_event', descriptionPt: 'Seca', metadata: { eventType: 'drought' } },
+      { year: 8, type: 'election', descriptionPt: 'Eleição' },
+    ];
+    const tp = turningPoints(series, events, 5, 3);
+    expect(tp.falls[0]!.delta).toBeCloseTo(-2, 5);
+    expect(tp.falls[0]!.pillarKey).toBe('wellbeing');
+    expect(tp.falls[0]!.eventsPt).toEqual(['Seca no Ano 7']);
+    expect(tp.rises.some((r) => r.delta >= 2.9)).toBe(true);
+    for (const list of [tp.rises, tp.falls]) {
+      for (let i = 1; i < list.length; i++) expect(list[i]!.toYear - list[i - 1]!.toYear).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('série curta não tem ponto de virada', () => {
+    expect(turningPoints(series.slice(0, 4), [])).toEqual({ rises: [], falls: [] });
+  });
+
+  it('a nota do ano sai para cada ano e a exportação traz o bloco', () => {
+    expect(yearlyScores(sim.metrics)).toHaveLength(sim.metrics.length);
+    const report = fullReport();
+    if (report.turningPoints.rises.length + report.turningPoints.falls.length > 0) {
+      expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('## Pontos de virada');
+    }
   });
 });
