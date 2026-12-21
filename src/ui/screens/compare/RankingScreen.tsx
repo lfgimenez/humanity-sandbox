@@ -423,9 +423,22 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                   </Button>
                 </div>
               )}
-              <p className="num mt-1 text-[12px] text-muted">
-                Pesos ({PILLAR_LABELS.join(', ')}): {weightsPercent(choice.weights).join(', ')}.
-              </p>
+              {profileId !== 'free' && (
+                <ul aria-label="Pesos de cada pilar na nota" className="m-0 mt-2 grid list-none gap-1 p-0">
+                  {PILLAR_LABELS.map((label, i) => {
+                    const pct = weightsPercent(choice.weights)[i] ?? 0;
+                    return (
+                      <li key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-[12px]">
+                        <span className="text-ink">{label}</span>
+                        <span className="num text-right text-muted">{pct}%</span>
+                        <span aria-hidden="true" className="col-span-2 block h-1 rounded-pill bg-border">
+                          <span className="block h-full rounded-pill bg-accent" style={{ width: `${pct}%` }} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
 
             <Button

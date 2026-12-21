@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId } from 'react';
 import { cx } from './cx';
 
 export interface TabItem<T extends string = string> {
@@ -18,6 +18,8 @@ export interface TabsProps<T extends string = string> {
   size?: 'md' | 'touch';
   /** 'line' sublinha a aba ativa; 'segmented' desenha botões lado a lado. */
   variant?: 'line' | 'segmented' | 'pill';
+  /** 'stretch' divide a largura em partes iguais; 'natural' dá a cada aba o mesmo recuo e a mesma distância, qualquer que seja o rótulo. */
+  layout?: 'stretch' | 'natural';
   className?: string;
 }
 
@@ -36,10 +38,16 @@ export function Tabs<T extends string = string>({
   idBase,
   size = 'md',
   variant = 'line',
+  layout = 'stretch',
   className,
 }: TabsProps<T>): React.ReactElement {
   const autoId = useId();
   const base = idBase ?? autoId;
+
+  // Em barra que rola (celular), a aba ativa nunca fica fora da vista.
+  useEffect(() => {
+    document.getElementById(tabId(base, value))?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+  }, [base, value]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next = index;
@@ -60,6 +68,7 @@ export function Tabs<T extends string = string>({
       aria-label={ariaLabel}
       className={cx(
         'flex',
+        layout === 'natural' && 'gap-1',
         variant === 'line'
           ? 'border-b border-border'
           : variant === 'pill'
@@ -83,7 +92,7 @@ export function Tabs<T extends string = string>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cx(
               'flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition',
-              variant === 'pill' ? 'flex-none max-sm:px-1.5' : 'flex-1',
+              variant === 'pill' ? 'flex-none max-sm:px-1.5' : layout === 'natural' ? 'flex-none px-4' : 'flex-1',
               size === 'touch' ? 'min-h-11' : 'min-h-9',
               variant === 'line'
                 ? cx(
