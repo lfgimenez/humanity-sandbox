@@ -36,7 +36,7 @@ export interface AppHeaderProps {
   challengesCount: number;
   onOpenFork: () => void;
   forkYear: number;
-  /** Relatório vira o botão principal quando a simulação chega ao horizonte. */
+  /** Quando a simulação chega ao horizonte, o botão ganha um ponto de destaque (nunca preenchimento). */
   reportIsPrimary: boolean;
   onOpenReport: () => void;
   hasGeminiKey: boolean;
@@ -313,12 +313,18 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
           />
         )}
         <Button
-          variant={reportIsPrimary ? 'primary' : 'secondary'}
+          variant="secondary"
           onClick={onOpenReport}
           title={hasGeminiKey ? 'Relatório com narração da IA (chave Gemini ativa)' : 'Relatório da simulação'}
           className="font-semibold"
         >
           Relatório
+          {reportIsPrimary && (
+            <>
+              <span aria-hidden="true" className="h-2 w-2 rounded-pill bg-accent" />
+              <span className="sr-only">(novo)</span>
+            </>
+          )}
         </Button>
         <Button
           variant="secondary"
