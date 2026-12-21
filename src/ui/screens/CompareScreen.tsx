@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
-import type { ScenarioConfig } from '../../engine/types';
+import type { DecreeId, ScenarioConfig } from '../../engine/types';
 import type { MonteCarloProgress, MonteCarloResult } from '../../engine/types';
 import type { NarrativeController } from '../hooks/useNarrative';
 import type { ForkComparatorSpec } from '../components/scenarios/ScenarioComparatorView';
@@ -27,6 +27,8 @@ type CompareTab = 'ranking' | 'pair' | 'sensitivity' | 'validation';
 
 interface CompareScreenProps {
   currentScenario: ScenarioConfig;
+  /** P1-8: decretos aprovados em Simular. */
+  currentDecrees?: ReadonlyArray<{ year: number; decreeId: DecreeId }>;
   initialForkSpec: ForkComparatorSpec | null;
   darkTheme: boolean;
   narrative: NarrativeController;
@@ -50,6 +52,7 @@ const Fallback: React.FC<{ label: string }> = ({ label }) => (
 /** Tela Comparar: ranking por sementes (antes Monte Carlo) e dois cenários lado a lado. */
 export const CompareScreen: React.FC<CompareScreenProps> = ({
   currentScenario,
+  currentDecrees,
   initialForkSpec,
   darkTheme,
   narrative,
@@ -147,6 +150,7 @@ export const CompareScreen: React.FC<CompareScreenProps> = ({
               <Suspense fallback={<Fallback label="Carregando o comparador de cenários..." />}>
                 <ScenarioComparatorView
                   currentScenario={currentScenario}
+                  currentDecrees={currentDecrees}
                   initialForkSpec={initialForkSpec}
                   darkTheme={darkTheme}
                   narrative={narrative}

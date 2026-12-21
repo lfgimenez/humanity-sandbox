@@ -264,6 +264,7 @@ export const App: React.FC = () => {
           <div className={appMode === 'compare' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
             <CompareScreen
               currentScenario={sim.scenario}
+              currentDecrees={sim.appliedDecrees}
               initialForkSpec={forkComparatorSpec}
               darkTheme={darkTheme}
               narrative={narrative}

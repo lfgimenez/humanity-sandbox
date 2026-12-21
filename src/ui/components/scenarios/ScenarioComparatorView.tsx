@@ -31,6 +31,10 @@ import { DiffRow } from './ComparatorDiffRow';
 import { OverlayChart } from './ComparatorOverlayChart';
 import { CHART } from '../../theme/chartColors';
 
+import { type AppliedDecree, applyDecreesAt, stepWithDecrees } from './comparatorDecrees';
+
+const NO_DECREES: readonly AppliedDecree[] = [];
+
 export const COMPARATOR_SNAPSHOT_CACHE_CAPACITY = 60;
 
 export interface ForkComparatorSpec {
@@ -46,6 +50,8 @@ interface ScenarioComparatorViewProps {
   darkTheme: boolean;
   narrative: NarrativeController;
   isActive?: boolean;
+  /** P1-8: decretos aprovados em Simular, refeitos quando um lado é o cenário atual. */
+  currentDecrees?: readonly AppliedDecree[];
 }
 
 interface SideState {
@@ -82,8 +88,11 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
   darkTheme,
   narrative,
   isActive = true,
+  currentDecrees = NO_DECREES,
 }) => {
   const clientARef = useRef<SimulationWorkerClient | null>(null);
+  const decreesARef = useRef<readonly AppliedDecree[]>([]);
+  const decreesBRef = useRef<readonly AppliedDecree[]>([]);
   const clientBRef = useRef<SimulationWorkerClient | null>(null);
   const cacheARef = useRef<LruCache<number, PersonYearSnapshot[]>>(
     new LruCache<number, PersonYearSnapshot[]>(COMPARATOR_SNAPSHOT_CACHE_CAPACITY)
@@ -160,6 +169,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       cacheBRef.current.clear();
       try {
         if (forkSpec) {
+          decreesARef.current = [];
+          decreesBRef.current = [];
           const base = cloneScenario(forkSpec.baseScenario);
           const decrees = (forkSpec.appliedDecrees ?? []).filter(
             (d) => d.year <= forkSpec.forkYear
@@ -233,6 +244,13 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           const scenA = resolveScenario(presetAId);
           const scenB = resolveScenario(presetBId);
           const [resA, resB] = await Promise.all([cA.reset(scenA), cB.reset(scenB)]);
+          // P1-8: o cenário atual leva os decretos aprovados em Simular, no mesmo ano.
+          decreesARef.current = presetAId === '__current__' ? currentDecrees : [];
+          decreesBRef.current = presetBId === '__current__' ? currentDecrees : [];
+          const [decA0, decB0] = await Promise.all([
+            applyDecreesAt(cA, 0, decreesARef.current),
+            applyDecreesAt(cB, 0, decreesBRef.current),
+          ]);
 
           cacheARef.current.set(0, resA.latestSnapshot);
           cacheBRef.current.set(0, resB.latestSnapshot);
@@ -243,7 +261,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             city: resA.city,
             scenario: scenA,
             metrics: resA.metrics,
-            events: resA.events,
+            events: [...resA.events, ...decA0],
             currentSnapshot: resA.latestSnapshot,
             currentSnapshotYear: 0,
             metaMap: new Map(resA.personsMeta.map((m) => [m.id, m])),
@@ -256,7 +274,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             city: resB.city,
             scenario: scenB,
             metrics: resB.metrics,
-            events: resB.events,
+            events: [...resB.events, ...decB0],
             currentSnapshot: resB.latestSnapshot,
             currentSnapshotYear: 0,
             metaMap: new Map(resB.personsMeta.map((m) => [m.id, m])),
@@ -276,7 +294,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         setBusy(false);
       }
     },
-    [cloneScenario, presetAId, presetBId, resolveScenario]
+    [cloneScenario, presetAId, presetBId, resolveScenario, currentDecrees]
   );
 
   // Create and terminate both Web Workers cleanly
@@ -296,6 +314,10 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
     };
   }, [initialForkSpec]); // dependências parciais de propósito
 
+  const currentOptionLabel =
+    currentDecrees.length > 0
+      ? `Cenário Atual (${currentScenario.namePt}, com ${currentDecrees.length} ${currentDecrees.length === 1 ? 'decreto' : 'decretos'})`
+      : `Cenário Atual (${currentScenario.namePt})`;
   const sideAYear = Math.max(0, sideA.metrics.length - 1);
   const sideBYear = Math.max(0, sideB.metrics.length - 1);
   const sideAReached = sideA.civilizationEnded || sideAYear >= durationA;
@@ -353,8 +375,8 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
       setError(null);
       try {
         const [dA, dB] = await Promise.all([
-          sideAReached ? Promise.resolve(null) : cA.step(years),
-          sideBReached ? Promise.resolve(null) : cB.step(years),
+          sideAReached ? Promise.resolve(null) : stepWithDecrees(cA, sideAYear, years, decreesARef.current),
+          sideBReached ? Promise.resolve(null) : stepWithDecrees(cB, sideBYear, years, decreesBRef.current),
         ]);
         const targetYear = Math.max(dA?.year ?? sideAYear, dB?.year ?? sideBYear);
 
@@ -605,7 +627,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
               onChange={(e) => setPresetAId(e.target.value)}
               className="min-w-0 flex-1 rounded border border-control bg-raised px-2 py-1"
             >
-              <option value="__current__">Cenário Atual ({currentScenario.namePt})</option>
+              <option value="__current__">{currentOptionLabel}</option>
               <ScenarioPresetOptions />
             </select>
           </label>
