@@ -19,6 +19,7 @@ import { formatNum, formatUsdShort } from '../../utils/format';
 import { ALL_PARAMS, MAIN_PARAMS, getParam, paramEffect, paramId, type ParamSpec } from '../setup/scenarioDraft';
 import {
   SENSITIVITY_INDICATORS,
+  SWEEP_POINTS,
   type SensitivityIndicator,
   type SensitivityPoint,
   judgeSweep,
@@ -132,8 +133,9 @@ export const SensitivityScreen: React.FC<SensitivityScreenProps> = ({ currentSce
   const abortRef = useRef<AbortController | null>(null);
 
   const spec = useMemo(() => ALL_PARAMS.find((p) => paramId(p) === paramKey) ?? MAIN_PARAMS[0]!, [paramKey]);
-  const values = useMemo(() => sweepValues(spec), [spec]);
+
   const current = getParam(currentScenario, spec);
+  const values = useMemo(() => sweepValues(spec, SWEEP_POINTS, current), [spec, current]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -176,7 +178,7 @@ export const SensitivityScreen: React.FC<SensitivityScreenProps> = ({ currentSce
     <div className="mx-auto grid w-full max-w-[1100px] gap-4 p-4 sm:p-5">
       <header>
         <div className="label">Comparar · sensibilidade</div>
-        <h2 className="m-0 mt-1 text-[22px] font-semibold text-ink">Quais controles importam?</h2>
+        <h1 className="m-0 mt-1 text-[22px] font-semibold text-ink">Quais controles importam?</h1>
         <p className="m-0 mt-1 max-w-[70ch] text-[13px] text-muted">
           Escolha um controle do cenário atual. O app roda o cenário com cinco valores dele, em várias sementes, e mostra
           como a nota e dois indicadores mudam.
