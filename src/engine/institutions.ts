@@ -1209,6 +1209,10 @@ export function runPeriodicElection(
   if (candidates.length === 0) return { happened: false };
 
   const retro = clamp(options.retrospective ?? 0, -1, 1);
+  // P2-18: control of media, courts and the count gives the incumbent an edge that grows with
+  // repression and shrinks with civil liberty. In a free democracy it is close to zero.
+  const incumbentControl =
+    pCfg.electionIncumbentControlBonus * clamp(gov.repression, 0, 1) * (1 - clamp(gov.civilLiberty, 0, 1));
   const tallies = candidates.map(() => 0);
   let totalWeight = 0;
   let wHappiness = 0;
@@ -1221,7 +1225,7 @@ export function runPeriodicElection(
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i]!;
       let u = -platformDistance(v.values, c.person.values) + prng.normalApprox(0, pCfg.electionVoteNoise);
-      if (c.incumbent) u += pCfg.electionRetrospectiveWeight * retro;
+      if (c.incumbent) u += pCfg.electionRetrospectiveWeight * retro + incumbentControl;
       if (u > bestU) {
         bestU = u;
         best = i;
