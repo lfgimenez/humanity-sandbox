@@ -26,6 +26,16 @@ export function tickYears(horizon: number, narrow = false): number[] {
   return out;
 }
 
+/** Parte final da trilha (em fração da largura) que encaixa no último ano. */
+export const END_SNAP_RATIO = 0.02;
+
+/** Ano sob um ponto da trilha. Perto do fim, encaixa no último ano em vez de parar em um ano antes. */
+export function yearFromRatio(ratio: number, horizon: number, maxYear: number): number {
+  const r = Math.min(1, Math.max(0, ratio));
+  const year = r >= 1 - END_SNAP_RATIO ? horizon : Math.round(r * horizon);
+  return Math.min(maxYear, year);
+}
+
 /** Linha do tempo: marcas de evento, faixa de regimes, escala de anos e controle deslizante. */
 export const Timeline: React.FC<TimelineProps> = ({
   viewYear,
@@ -66,7 +76,7 @@ export const Timeline: React.FC<TimelineProps> = ({
       if (!el) return viewYear;
       const rect = el.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
-      return Math.min(maxYear, Math.round(ratio * horizon));
+      return yearFromRatio(ratio, horizon, maxYear);
     },
     [horizon, maxYear, viewYear]
   );

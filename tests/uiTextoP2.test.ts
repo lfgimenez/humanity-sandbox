@@ -40,3 +40,17 @@ describe('P2-17: Séculos', () => {
     expect(out.length).toBeLessThanOrEqual(31);
   });
 });
+
+import { yearFromRatio } from '../src/ui/transport/Timeline';
+
+describe('P2-21: fim da linha do tempo', () => {
+  it('encaixa no último ano perto do fim da trilha', () => {
+    expect(yearFromRatio(0.99, 100, 100)).toBe(100);
+    expect(yearFromRatio(0.985, 100, 100)).toBe(100);
+    expect(yearFromRatio(0.5, 100, 100)).toBe(50);
+    expect(yearFromRatio(0.96, 100, 100)).toBe(96);
+  });
+  it('respeita o último ano já simulado', () => {
+    expect(yearFromRatio(1, 100, 60)).toBe(60);
+  });
+});
