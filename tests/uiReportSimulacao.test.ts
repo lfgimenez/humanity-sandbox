@@ -7,6 +7,7 @@ import type { SimulationEvent, YearMetrics } from '../src/engine/types';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 import {
   buildScenarioFullReport,
+  distinctTopLineages,
   formatReportAsMarkdown,
   governingPlatform,
 } from '../src/ui/narrative/reportBuilder';
@@ -211,5 +212,30 @@ describe('Relatório da simulação: R1 veredito', () => {
     const md = formatReportAsMarkdown(fullReport(), 'Síntese.');
     expect(md).toContain('## Veredito:');
     expect(md).toContain('Confiança não medida');
+  });
+});
+
+describe('Relatório da simulação: P2-13 linhagens sem empate repetido', () => {
+  it('junta fundadores empatados numa linha e mostra no máximo 3 linhas distintas', () => {
+    const entry = (founderName: string, livingDescendantsCount: number, totalLivingWealth: number) => ({
+      founderId: 0,
+      founderName,
+      founderCountry: 'Brasil',
+      founderIncomeBracket: 'middle' as const,
+      livingDescendantsCount,
+      totalDescendantsEver: livingDescendantsCount,
+      extinct: false,
+      totalLivingWealth,
+      meanHappiness: 50,
+    });
+    const top = distinctTopLineages({
+      year: 60,
+      survivingLineagesCount: 6,
+      extinctLineagesCount: 0,
+      entries: [entry('Ana', 56, 10841613), entry('Bia', 56, 10841613), entry('Caio', 40, 9000000), entry('Davi', 40, 9000000), entry('Eva', 30, 1), entry('Fábio', 20, 1)],
+    });
+    expect(top).toHaveLength(3);
+    expect(top[0]!.founderName).toBe('Ana e Bia');
+    expect(new Set(top.map((t) => `${t.descendants}|${t.wealth}`)).size).toBe(3);
   });
 });

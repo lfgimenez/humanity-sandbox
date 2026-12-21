@@ -663,7 +663,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div className="rounded-xl border border-border bg-surface p-3.5">
                   <div className="mb-2 flex items-center justify-between">
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Top 5 Linhagens & Líderes
+                      Linhagens e líderes
                     </h4>
                     {fullReport.survivingLineagesCount !== null && (
                       <span className="tabular-nums text-[13px] font-semibold text-accent">

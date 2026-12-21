@@ -272,6 +272,54 @@ export function governingPlatform(events: SimulationEvent[], last: YearMetrics):
   return null;
 }
 
+/** Linhagens listadas no relatório, no máximo. */
+export const TOP_LINEAGES = 3;
+
+/**
+ * P2-13: as linhagens com mais descendentes vivos, sem repetir números empatados. Em população fechada,
+ * fundadores diferentes chegam aos mesmos descendentes; os empatados viram uma linha só, com os nomes juntos.
+ */
+export function distinctTopLineages(
+  lineageReport: LineageReport,
+  limit = TOP_LINEAGES
+): ScenarioFullReport['topLineages'] {
+  const groups = new Map<
+    string,
+    { names: string[]; countries: Set<string>; descendants: number; wealth: number }
+  >();
+  const sorted = [...lineageReport.entries]
+    .filter((e) => e.livingDescendantsCount > 0)
+    .sort((a, b) => b.livingDescendantsCount - a.livingDescendantsCount || b.totalLivingWealth - a.totalLivingWealth);
+  for (const e of sorted) {
+    const key = `${e.livingDescendantsCount}|${Math.round(e.totalLivingWealth)}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.names.push(e.founderName);
+      existing.countries.add(e.founderCountry);
+      continue;
+    }
+    if (groups.size >= limit) continue;
+    groups.set(key, {
+      names: [e.founderName],
+      countries: new Set([e.founderCountry]),
+      descendants: e.livingDescendantsCount,
+      wealth: e.totalLivingWealth,
+    });
+  }
+  const joinNames = (names: string[]) =>
+    names.length === 1
+      ? names[0]!
+      : names.length <= 3
+        ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+        : `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}`;
+  return [...groups.values()].map((g) => ({
+    founderName: joinNames(g.names),
+    country: [...g.countries].slice(0, 3).join(', '),
+    descendants: g.descendants,
+    wealth: g.wealth,
+  }));
+}
+
 export function buildScenarioFullReport(params: {
   scenario: ScenarioConfig;
   activeGovernmentNamePt: string;
@@ -556,18 +604,7 @@ export function buildScenarioFullReport(params: {
     };
   });
 
-  const topLineages = lineageReport
-    ? [...lineageReport.entries]
-        .filter((e) => e.livingDescendantsCount > 0)
-        .sort((a, b) => b.livingDescendantsCount - a.livingDescendantsCount)
-        .slice(0, 5)
-        .map((e) => ({
-          founderName: e.founderName,
-          country: e.founderCountry,
-          descendants: e.livingDescendantsCount,
-          wealth: e.totalLivingWealth,
-        }))
-    : [];
+  const topLineages = lineageReport ? distinctTopLineages(lineageReport) : [];
 
   const timelineMilestones = events
     .filter(
