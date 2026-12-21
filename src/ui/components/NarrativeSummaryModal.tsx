@@ -39,6 +39,7 @@ import { ReportSection } from './report/ReportSection';
 import { ScoreWaterfall } from './report/ScoreWaterfall';
 import { TurningPoints } from './report/TurningPoints';
 import { SeedPlacementBlock } from './report/SeedPlacementBlock';
+import { VerdictBlock } from './report/VerdictBlock';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
@@ -318,6 +319,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
               </div>
+
+              {fullReport.verdict && <VerdictBlock verdict={fullReport.verdict} band={band} />}
 
               <ReportSection id="relatorio-semente" title="Onde esta semente cai">
                 <SeedPlacementBlock

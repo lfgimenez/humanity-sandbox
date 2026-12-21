@@ -290,3 +290,118 @@ export function bandCaveats(params: { runYears: number; bandYears: number; decre
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// R1: veredito
+// ---------------------------------------------------------------------------------------------
+
+export type VerdictAnswer = 'Sim' | 'Não' | 'Em parte';
+
+/** Nota a partir da qual a resposta é "Sim" (Bom, B) e abaixo da qual é "Não" (abaixo de Regular). */
+export const VERDICT_YES_FROM = 6.5;
+export const VERDICT_NO_BELOW = 5;
+/** Pilar abaixo desta nota impede o "Sim": a média esconderia um ponto fraco. */
+export const VERDICT_WEAK_PILLAR = 4.5;
+
+export interface Verdict {
+  questionPt: string;
+  answer: VerdictAnswer;
+  evidencesPt: string[];
+}
+
+/** A resposta que uma nota dá, com a mesma régua do veredito. */
+export function answerForScore(overall: number, extinct: boolean, weakestPillar = 10): VerdictAnswer {
+  if (extinct || overall < VERDICT_NO_BELOW) return 'Não';
+  if (overall >= VERDICT_YES_FROM && weakestPillar >= VERDICT_WEAK_PILLAR) return 'Sim';
+  return 'Em parte';
+}
+
+function realIncome(m: YearMetrics): number {
+  return m.gdpPerCapita / Math.max(0.5, m.priceIndex);
+}
+
+/**
+ * R1: responde à pergunta do cenário com "Sim", "Não" ou "Em parte" e três evidências: renda real por
+ * pessoa, felicidade e o ponto decisivo (o pilar mais fraco, a estabilidade do regime ou a extinção).
+ */
+export function buildVerdict(params: {
+  questionPt: string;
+  score: ScenarioScoreResult;
+  metrics: readonly YearMetrics[];
+  regimeChanges: number;
+  extinct: boolean;
+}): Verdict | null {
+  const { questionPt, score, metrics, regimeChanges, extinct } = params;
+  if (metrics.length === 0) return null;
+  const first = metrics[0]!;
+  const last = metrics[metrics.length - 1]!;
+  const weakest = score.pillars.reduce((a, b) => (b.score < a.score ? b : a), score.pillars[0]!);
+  const answer = answerForScore(score.overall, extinct, weakest?.score ?? 10);
+  const evidences: string[] = [];
+
+  if (extinct) {
+    evidences.push(`A população se extinguiu no Ano ${last.year}.`);
+  } else {
+    const r0 = realIncome(first);
+    const rN = realIncome(last);
+    if (r0 > 0 && rN > 0) {
+      const ratio = rN / r0;
+      evidences.push(
+        ratio >= 1.95
+          ? `A renda real por pessoa cresceu ${formatNum(ratio, ratio >= 10 ? 0 : 1)} vezes.`
+          : ratio >= 1
+            ? `A renda real por pessoa subiu ${formatNum((ratio - 1) * 100, 0)}%.`
+            : `A renda real por pessoa caiu ${formatNum((1 - ratio) * 100, 0)}%.`
+      );
+    }
+  }
+  const dHap = last.avgHappiness - first.avgHappiness;
+  if (!extinct) {
+    evidences.push(
+      Math.abs(dHap) < 1
+        ? `A felicidade média ficou estável (${formatNum(last.avgHappiness, 0)} pontos).`
+        : `A felicidade média ${dHap > 0 ? 'subiu' : 'caiu'} ${formatNum(Math.abs(dHap), 0)} pontos, para ${formatNum(last.avgHappiness, 0)}.`
+    );
+  }
+  if (answer === 'Sim') {
+    evidences.push(
+      regimeChanges === 0
+        ? 'O regime não mudou no período.'
+        : `O resultado resistiu a ${regimeChanges} ${regimeChanges === 1 ? 'troca' : 'trocas'} de regime.`
+    );
+  } else if (weakest) {
+    evidences.push(`O pilar mais fraco foi ${weakest.labelPt}, com ${formatNum(weakest.score, 1)}.`);
+  }
+  if (evidences.length < 3) {
+    evidences.push(
+      regimeChanges === 0
+        ? 'O regime não mudou no período.'
+        : `Houve ${regimeChanges} ${regimeChanges === 1 ? 'troca' : 'trocas'} de regime.`
+    );
+  }
+  return { questionPt, answer, evidencesPt: evidences.slice(0, 3) };
+}
+
+export interface VerdictConfidence {
+  level: 'alta' | 'média' | 'baixa';
+  agreeing: number;
+  n: number;
+  sentencePt: string;
+}
+
+/** R1: confiança do veredito: quantas sementes da faixa dão a mesma resposta. */
+export function verdictConfidence(answer: VerdictAnswer, band: SeedScoreSummary): VerdictConfidence | null {
+  if (band.n === 0) return null;
+  const agreeing = band.scores.filter((s) => {
+    const weakest = s.pillars ? Math.min(...Object.values(s.pillars)) : 10;
+    return answerForScore(s.overall, s.extinct, weakest) === answer;
+  }).length;
+  const share = agreeing / band.n;
+  const level: VerdictConfidence['level'] = share >= 0.8 ? 'alta' : share >= 0.55 ? 'média' : 'baixa';
+  return {
+    level,
+    agreeing,
+    n: band.n,
+    sentencePt: `Confiança ${level}: ${agreeing} de ${band.n} sementes dão a mesma resposta.`,
+  };
+}

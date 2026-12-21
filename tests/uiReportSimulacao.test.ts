@@ -13,7 +13,10 @@ import {
 import { summarizeSeedScores } from '../src/engine/seedScores';
 import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
+  answerForScore,
   bandCaveats,
+  buildVerdict,
+  verdictConfidence,
   scoreWaterfall,
   seedPlacement,
   turningPoints,
@@ -166,5 +169,47 @@ describe('Relatório da simulação: R2 onde esta semente cai', () => {
     const report = fullReport();
     expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('confiança não medida');
     expect(formatReportAsMarkdown(report, 'Síntese.', { band: { summary: band, years: 60 } })).toContain('percentil');
+  });
+});
+
+describe('Relatório da simulação: R1 veredito', () => {
+  it('responde com a régua da nota: extinção e nota baixa dão Não, pilar fraco impede o Sim', () => {
+    expect(answerForScore(7, false, 6)).toBe('Sim');
+    expect(answerForScore(7, false, 3)).toBe('Em parte');
+    expect(answerForScore(5.5, false)).toBe('Em parte');
+    expect(answerForScore(4.9, false)).toBe('Não');
+    expect(answerForScore(9, true)).toBe('Não');
+  });
+
+  it('traz a pergunta do cenário e três evidências', () => {
+    const report = fullReport();
+    expect(report.verdict!.questionPt).toBe('A democracia liberal sustenta o bem-estar por muitas gerações?');
+    expect(report.verdict!.evidencesPt).toHaveLength(3);
+    expect(['Sim', 'Não', 'Em parte']).toContain(report.verdict!.answer);
+    const v = buildVerdict({
+      questionPt: 'Q?',
+      score: report.score,
+      metrics: sim.metrics,
+      regimeChanges: 0,
+      extinct: true,
+    })!;
+    expect(v.answer).toBe('Não');
+    expect(v.evidencesPt[0]).toContain('extinguiu');
+  });
+
+  it('a confiança conta as sementes que dão a mesma resposta', () => {
+    const band = summarizeSeedScores(
+      Array.from({ length: 20 }, (_, i) => ({ seed: i + 1, overall: i < 17 ? 7 : 4, extinct: false }))
+    );
+    const c = verdictConfidence('Sim', band)!;
+    expect(c.agreeing).toBe(17);
+    expect(c.level).toBe('alta');
+    expect(verdictConfidence('Não', band)!.level).toBe('baixa');
+  });
+
+  it('a exportação traz o veredito e diz quando a confiança não foi medida', () => {
+    const md = formatReportAsMarkdown(fullReport(), 'Síntese.');
+    expect(md).toContain('## Veredito:');
+    expect(md).toContain('Confiança não medida');
   });
 });

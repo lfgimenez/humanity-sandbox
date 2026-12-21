@@ -24,8 +24,12 @@ import type {
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
 import type { SeedScoreSummary } from '../../engine/seedScores';
+import { questionFor } from '../copy/presetQuestions';
 import {
   bandCaveats,
+  buildVerdict,
+  verdictConfidence,
+  type Verdict,
   scoreWaterfall,
   seedPlacement,
   turningPoints,
@@ -136,6 +140,8 @@ export interface ScenarioFullReport {
   timelineMilestones: Array<{ year: number; categoryPt: string; descriptionPt: string }>;
   /** Nota do ano e pilares em cada ano (R4, R10). */
   yearScores: YearScorePoint[];
+  /** R1: resposta à pergunta do cenário e três evidências (a confiança depende da faixa). */
+  verdict: Verdict | null;
   /** R4: maiores subidas e quedas da nota do ano. */
   turningPoints: { rises: TurningPoint[]; falls: TurningPoint[] };
 }
@@ -625,6 +631,7 @@ export function buildScenarioFullReport(params: {
   });
 
   const yearScores = yearlyScores(metrics);
+  const score = computeScenarioScore(metrics, events);
 
   return {
     scenarioNamePt: scenario.namePt,
@@ -648,7 +655,7 @@ export function buildScenarioFullReport(params: {
       : last.activeRuler
         ? `${last.activeRuler.titlePt} ${last.activeRuler.name} (${last.activeRuler.styleLabelPt})`
         : 'Autogestão sem chefe central',
-    score: computeScenarioScore(metrics, events),
+    score,
     popStart: first.population,
     popEnd: last.population,
     popPeak,
@@ -680,6 +687,13 @@ export function buildScenarioFullReport(params: {
     trajectoryCheckpoints,
     timelineMilestones,
     yearScores,
+    verdict: buildVerdict({
+      questionPt: questionFor(scenario),
+      score,
+      metrics,
+      regimeChanges: regimeChangesCount,
+      extinct: civilizationEnded || last.population <= 0,
+    }),
     turningPoints: turningPoints(yearScores, events),
   };
 }
@@ -715,6 +729,13 @@ export function formatReportAsMarkdown(
   );
   lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
   lines.push('');
+  if (report.verdict) {
+    lines.push(`## Veredito: ${report.verdict.questionPt}`);
+    lines.push(`**${report.verdict.answer}.** ${report.verdict.evidencesPt.join(' ')}`);
+    const confidence = extras.band ? verdictConfidence(report.verdict.answer, extras.band.summary) : null;
+    lines.push(confidence ? confidence.sentencePt : 'Confiança não medida: a faixa de 20 sementes não foi calculada.');
+    lines.push('');
+  }
   lines.push('## Onde esta semente cai');
   const placement = extras.band ? seedPlacement(report.score.overall, extras.band.summary) : null;
   if (placement && extras.band) {
