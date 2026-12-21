@@ -189,7 +189,7 @@ export async function testGeminiConnection(
 ): Promise<{ ok: boolean; detailPt: string }> {
   const cleanKey = apiKey.trim();
   if (!cleanKey) {
-    return { ok: false, detailPt: 'Informe uma chave da Gemini API antes de testar.' };
+    return { ok: false, detailPt: 'Informe a chave do Gemini antes de testar.' };
   }
   try {
     const text = await caller({

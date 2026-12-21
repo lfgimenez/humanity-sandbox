@@ -43,7 +43,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-warn" />
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
-            Gemini API Opcional (apenas em memória)
+            Chave do Gemini, opcional (fica só na memória)
           </h3>
         </div>
         <span
@@ -69,7 +69,7 @@ export const GeminiKeyPanel: React.FC<GeminiKeyPanelProps> = ({
             htmlFor={`${idPrefix}-gemini-key`}
             className="mb-1 block text-[13px] font-semibold text-ink"
           >
-            Chave da Gemini API
+            Chave do Gemini
           </label>
           <div className="flex items-center gap-1">
             <input
