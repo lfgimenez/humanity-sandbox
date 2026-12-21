@@ -213,6 +213,11 @@ export const SIMULATION_CONFIG = {
   },
 
   politics: {
+    /**
+     * P1-6: abaixo deste número de adultos não há eleição nem troca de regime. Uma cidade de um ou dois
+     * sobreviventes não tem vida política; antes, um habitante sozinho "votava" e trocava de regime.
+     */
+    minAdultsForPolitics: 5,
     legitimacyWeights: {
       happiness: 0.35,
       equality: 0.25,

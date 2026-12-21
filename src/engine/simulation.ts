@@ -143,6 +143,19 @@ export function inferExtinctionCausePt(
     )
     .pop();
 
+  // P1-5: quando a população já vivia abaixo do mínimo viável havia anos, o fim é demográfico. A morte do
+  // último habitante (fome, doença) é só o desfecho, não a causa.
+  const viable = MIN_VIABLE_POPULATION;
+  let tinySince: number | null = null;
+  for (let i = state.metrics.length - 1; i >= 0; i--) {
+    const m = state.metrics[i]!;
+    if (m.population > 0 && m.population < viable) tinySince = m.year;
+    else if (m.population >= viable) break;
+  }
+  if (tinySince !== null && endYear - tinySince >= MIN_VIABLE_YEARS) {
+    return `Colapso demográfico: a população ficou abaixo de ${viable} habitantes no ano ${tinySince} e não se recuperou`;
+  }
+
   const lowerDeathTexts = recentDeaths.map((d) => d.descriptionPt.toLowerCase());
   const hungerDeaths = lowerDeathTexts.filter(
     (t) => t.includes('fome') || t.includes('inani') || t.includes('desnutri')
@@ -199,6 +212,11 @@ export function inferExtinctionCausePt(
   }
   return `Esgotamento demográfico da coorte remanescente no Ano ${endYear}`;
 }
+
+/** P1-5: abaixo deste número de habitantes a população não se sustenta. */
+export const MIN_VIABLE_POPULATION = 10;
+/** P1-5: anos abaixo do mínimo viável para o fim contar como colapso demográfico. */
+export const MIN_VIABLE_YEARS = 5;
 
 /**
  * M-04: incumbent performance since the last election, in [-1, 1].
@@ -769,7 +787,12 @@ export function stepYear(
   state.populistYearsInPower = rulerIsPopulist ? (state.populistYearsInPower ?? 0) + 1 : 0;
   if (rulerUpdate.event) yearLogs.push(rulerUpdate.event);
 
-  const electionResult = runPeriodicElection(
+  // P1-6: sem um mínimo de adultos, a cidade não tem vida política.
+  const adultCount = livingAfter.filter((p) => nextYear - p.birthYear >= 18).length;
+  const politicsActive = adultCount >= SIMULATION_CONFIG.politics.minAdultsForPolitics;
+  const electionResult = !politicsActive
+    ? { happened: false as const }
+    : runPeriodicElection(
     nextYear,
     livingAfter,
     opinionLeaders,
@@ -825,8 +848,8 @@ export function stepYear(
       successionCrisis: rulerUpdate.contestedSuccession ?? false,
     }
   );
-  state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
-  if (stabilityResult.changed && !state.scenario.regimeLocked) {
+  if (politicsActive) state.lowLegitimacyYears = stabilityResult.newLowLegitimacyYears;
+  if (stabilityResult.changed && !state.scenario.regimeLocked && politicsActive) {
     state.regimeSinceYear = nextYear;
     if (stabilityResult.violent) {
       // M-21: coups and revolutions open an internal conflict of 1 to 3 years (active from next year).
@@ -868,6 +891,7 @@ export function stepYear(
       year: nextYear,
       type: 'civilization_end',
       descriptionPt: `Fim da civilização no ano ${nextYear}: ${endCause}.`,
+      metadata: { cause: endCause },
     });
   }
 

@@ -19,6 +19,8 @@ export const EVENT_EXPLANATIONS_PT: Record<MarkKind, string> = {
     'Mudança de regime: a legitimidade do governo caiu abaixo do limite e a sociedade trocou de regime.',
   end: 'Fim da civilização: a população chegou a zero.',
   challenge: 'Desafio: um evento que você propôs ou que veio de um desafio em andamento.',
+  decree:
+    'Decreto: uma intervenção que você aprovou. Ela muda as políticas do governo a partir deste ano e custa parte do PIB.',
   election:
     'Eleição: os moradores escolhem quem governa. O vencedor leva a parte dos votos que aparece na linha, e perder a reeleição derruba o governo da vez sem trocar o regime.',
 };
@@ -38,6 +40,11 @@ export interface EventExplanation {
 export function explainEvent(event: SimulationEvent, kind: MarkKind): EventExplanation {
   const general = EVENT_EXPLANATIONS_PT[kind];
   const meta = event.metadata;
+  // P1-5: o fim da civilização traz a causa registrada pelo motor.
+  if (event.type === 'civilization_end') {
+    const cause = typeof meta?.cause === 'string' ? meta.cause : null;
+    return { general, causes: cause ? [cause] : [], transition: null, hazard: null };
+  }
   if (kind !== 'regime' || event.type !== 'regime_change' || !meta) {
     return { general, causes: [], transition: null, hazard: null };
   }
