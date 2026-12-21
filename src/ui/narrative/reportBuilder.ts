@@ -35,6 +35,9 @@ import { questionFor } from '../copy/presetQuestions';
 import {
   bandCaveats,
   buildVerdict,
+  politicsMarkdown,
+  politicsSummary,
+  type PoliticsSummary,
   verdictConfidence,
   type Verdict,
   scoreWaterfall,
@@ -149,6 +152,8 @@ export interface ScenarioFullReport {
   yearScores: YearScorePoint[];
   /** R1: resposta à pergunta do cenário e três evidências (a confiança depende da faixa). */
   verdict: Verdict | null;
+  /** R7: alternância, margem, duração dos governos, polarização e decretos. */
+  politics: PoliticsSummary | null;
   /** R6: mortes por causa, mortes prematuras e anos de vida perdidos. */
   humanCost: HumanCost | null;
   /** R4: maiores subidas e quedas da nota do ano. */
@@ -742,6 +747,7 @@ export function buildScenarioFullReport(params: {
     }),
     turningPoints: turningPoints(yearScores, events),
     humanCost: humanCost(metrics, events),
+    politics: politicsSummary(metrics, events),
   };
 }
 
@@ -875,6 +881,7 @@ export function formatReportAsMarkdown(
 
   lines.push(...winnersMarkdown(extras.winners ?? null));
   lines.push(...humanCostMarkdown(report.humanCost));
+  lines.push(...politicsMarkdown(report.politics));
 
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(

@@ -19,6 +19,7 @@ import {
   answerForScore,
   bandCaveats,
   buildVerdict,
+  politicsSummary,
   verdictConfidence,
   scoreWaterfall,
   seedPlacement,
@@ -309,5 +310,33 @@ describe('Relatório da simulação: R6 custo humano', () => {
     const report = fullReport();
     expect(report.humanCost!.causes.length).toBeGreaterThan(0);
     expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('## Custo humano');
+  });
+});
+
+describe('Relatório da simulação: R7 política com medida', () => {
+  it('mede alternância, margem, vitórias esmagadoras, governos e decretos', () => {
+    const m = (year: number, rulerId: number | null, pol: number) =>
+      ({ year, activeRuler: rulerId === null ? null : { personId: rulerId }, politicalSpectrum: { polarizationIndex: pol } }) as unknown as YearMetrics;
+    const metrics = [m(0, 1, 0.2), m(1, 1, 0.2), m(2, 1, 0.2), m(3, 2, 0.3), m(4, 2, 0.3), m(5, 2, 0.4)];
+    const events: SimulationEvent[] = [
+      { year: 3, type: 'election', descriptionPt: 'x (derrota do governo).', metadata: { voteShare: 80, incumbentLost: true } },
+      { year: 5, type: 'election', descriptionPt: 'x (reeleição).', metadata: { voteShare: 60, incumbentLost: false } },
+      { year: 2, type: 'decree', descriptionPt: 'Decreto A', metadata: { decreeId: 'a' } },
+      { year: 4, type: 'decree', descriptionPt: 'Recusado', metadata: { decreeId: 'b', refused: true } },
+    ];
+    const p = politicsSummary(metrics, events)!;
+    expect(p.elections).toBe(2);
+    expect(p.alternationPct).toBe(50);
+    expect(p.meanWinnerShare).toBe(70);
+    expect(p.landslides).toBe(1);
+    expect(p.governments).toBe(2);
+    expect(p.meanGovernmentYears).toBe(3);
+    expect(p.polarizationStartPct).toBe(20);
+    expect(p.polarizationEndPct).toBe(40);
+    expect(p.decrees).toEqual([{ year: 2, descriptionPt: 'Decreto A' }]);
+  });
+
+  it('a exportação traz o bloco', () => {
+    expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Política com medida');
   });
 });

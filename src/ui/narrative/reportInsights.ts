@@ -405,3 +405,114 @@ export function verdictConfidence(answer: VerdictAnswer, band: SeedScoreSummary)
     sentencePt: `Confiança ${level}: ${agreeing} de ${band.n} sementes dão a mesma resposta.`,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// R7: política com medida
+// ---------------------------------------------------------------------------------------------
+
+/** Vitória acima desta parcela dos votos conta como esmagadora. */
+export const LANDSLIDE_SHARE = 75;
+
+export interface PoliticsSummary {
+  elections: number;
+  /** Eleições em que o governo da vez perdeu. */
+  incumbentDefeats: number;
+  /** Parte das eleições com troca de quem governa (derrota do governo ou nova liderança), em %. */
+  alternationPct: number;
+  /** Parcela média do vencedor, em %. */
+  meanWinnerShare: number | null;
+  landslides: number;
+  /** Duração média de cada governante no poder, em anos. */
+  meanGovernmentYears: number | null;
+  governments: number;
+  regimeChanges: number;
+  polarizationStartPct: number;
+  polarizationEndPct: number;
+  /** Variação da polarização nos últimos 20 anos, em pontos percentuais. */
+  polarizationRecentDelta: number;
+  decrees: Array<{ year: number; descriptionPt: string }>;
+}
+
+function isAppliedDecree(e: SimulationEvent): boolean {
+  if (e.type !== 'decree') return false;
+  const meta = e.metadata ?? {};
+  if (meta.refused === true) return false;
+  return typeof meta.decreeId === 'string' || meta.manualPatch === true;
+}
+
+/** R7: alternância, margem dos vencedores, vitórias esmagadoras, duração dos governos, polarização e decretos. */
+export function politicsSummary(metrics: readonly YearMetrics[], events: readonly SimulationEvent[]): PoliticsSummary | null {
+  if (metrics.length === 0) return null;
+  const lastYear = metrics[metrics.length - 1]!.year;
+  const elections = events.filter((e) => e.type === 'election' && e.year <= lastYear);
+  const shares = elections
+    .map((e) => e.metadata?.voteShare)
+    .filter((v): v is number => typeof v === 'number');
+  const incumbentDefeats = elections.filter((e) => e.metadata?.incumbentLost === true).length;
+  const changes = elections.filter((e) => !String(e.descriptionPt).includes('(reeleição)')).length;
+
+  // Governantes: cada troca de pessoa no poder abre um governo novo.
+  const tenures: number[] = [];
+  let currentId: number | null = null;
+  let since = metrics[0]!.year;
+  for (const m of metrics) {
+    const id = m.activeRuler?.personId ?? null;
+    if (id !== currentId) {
+      if (currentId !== null) tenures.push(m.year - since);
+      currentId = id;
+      since = m.year;
+    }
+  }
+  if (currentId !== null) tenures.push(lastYear - since + 1);
+
+  const pol = (m: YearMetrics) => m.politicalSpectrum.polarizationIndex * 100;
+  const recentFrom = metrics[Math.max(0, metrics.length - 21)]!;
+  return {
+    elections: elections.length,
+    incumbentDefeats,
+    alternationPct: elections.length > 0 ? Math.round((changes / elections.length) * 100) : 0,
+    meanWinnerShare: shares.length > 0 ? Math.round((shares.reduce((a, b) => a + b, 0) / shares.length) * 10) / 10 : null,
+    landslides: shares.filter((v) => v > LANDSLIDE_SHARE).length,
+    meanGovernmentYears: tenures.length > 0 ? Math.round((tenures.reduce((a, b) => a + b, 0) / tenures.length) * 10) / 10 : null,
+    governments: tenures.length,
+    regimeChanges: events.filter((e) => e.type === 'regime_change' && e.year <= lastYear).length,
+    polarizationStartPct: Math.round(pol(metrics[0]!)),
+    polarizationEndPct: Math.round(pol(metrics[metrics.length - 1]!)),
+    polarizationRecentDelta: Math.round(pol(metrics[metrics.length - 1]!) - pol(recentFrom)),
+    decrees: events
+      .filter((e) => isAppliedDecree(e) && e.year <= lastYear)
+      .map((e) => ({ year: e.year, descriptionPt: e.descriptionPt })),
+  };
+}
+
+export function politicsMarkdown(p: PoliticsSummary | null): string[] {
+  if (!p) return [];
+  const lines = ['## Política com medida'];
+  if (p.elections > 0) {
+    lines.push(
+      `- Eleições: ${p.elections}; troca de quem governa em ${p.alternationPct}% delas; o governo da vez perdeu ${p.incumbentDefeats}.`
+    );
+    if (p.meanWinnerShare !== null) {
+      lines.push(
+        `- Parcela média do vencedor: ${formatNum(p.meanWinnerShare, 1)}%; vitórias esmagadoras (acima de ${LANDSLIDE_SHARE}%): ${p.landslides}.`
+      );
+    }
+  } else {
+    lines.push('- Nenhuma eleição no período.');
+  }
+  if (p.meanGovernmentYears !== null) {
+    lines.push(`- Governantes: ${p.governments}, com ${formatNum(p.meanGovernmentYears, 1)} anos no poder em média.`);
+  }
+  lines.push(`- Trocas de regime: ${p.regimeChanges}.`);
+  lines.push(
+    `- Polarização: ${p.polarizationStartPct}% no início, ${p.polarizationEndPct}% no fim (${formatSigned(p.polarizationRecentDelta, 0)} pontos nos últimos 20 anos).`
+  );
+  if (p.decrees.length > 0) {
+    lines.push('', '**Decretos aprovados**');
+    for (const d of p.decrees) lines.push(`- Ano ${d.year}: ${d.descriptionPt}`);
+  } else {
+    lines.push('- Nenhum decreto aprovado.');
+  }
+  lines.push('');
+  return lines;
+}

@@ -42,6 +42,7 @@ import { SeedPlacementBlock } from './report/SeedPlacementBlock';
 import { VerdictBlock } from './report/VerdictBlock';
 import { WinnersLosersBlock } from './report/WinnersLosersBlock';
 import { HumanCostBlock } from './report/HumanCostBlock';
+import { PoliticsBlock } from './report/PoliticsBlock';
 import { winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
@@ -584,6 +585,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               {fullReport.humanCost && (
                 <ReportSection id="relatorio-custo" title="Custo humano">
                   <HumanCostBlock data={fullReport.humanCost} />
+                </ReportSection>
+              )}
+
+              {fullReport.politics && (
+                <ReportSection id="relatorio-politica" title="Política com medida">
+                  <PoliticsBlock data={fullReport.politics} />
                 </ReportSection>
               )}
 
