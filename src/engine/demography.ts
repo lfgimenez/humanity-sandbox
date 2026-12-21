@@ -934,7 +934,7 @@ export function computeCarryingCapacity(
 
 export interface FamilyPolicyInput {
   population: number;
-  /** Highest population of the last `familyPolicyPeakWindowYears` years. */
+  /** Reference population: the peak, decayed by `familyPolicyReferenceDecayPerYear` per year (E3a). */
   recentPeakPopulation: number;
   gov: Pick<GovernmentModule, 'redistribution' | 'stateCapacity' | 'corruption' | 'stateless'>;
 }

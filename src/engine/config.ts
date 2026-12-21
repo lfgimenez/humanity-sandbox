@@ -185,17 +185,24 @@ export const SIMULATION_CONFIG = {
     maxFertilityFactor: 4.5,
     /**
      * P2-18b: family policy response to population decline (parental leave, child benefits, childcare).
-     * When the city has shrunk against its recent peak, a state with welfare commitment raises fertility
+     * When the city has shrunk against its peak, a state with welfare commitment raises fertility
      * by up to `familyPolicyMaxBoost`, scaled by the state's commitment: state capacity × (1 − corruption)
      * × (1 − w + w × redistribution), with w = `familyPolicyRedistributionWeight`. Real programmes add 0.1
      * to 0.4 children per woman (France, Nordics, Hungary 2010–2021). A stateless society has no
      * response, and hunger still cuts fertility through the woman's factor.
+     * E3a: 0.25 was tested and did not change the extinction count of the aging metropolis (13 of 20
+     * seeds at 500 years against 14 before), so it stays at 0.15. See RODADA-N-P2-RELATORIOS.md.
      */
     familyPolicyMaxBoost: 0.15,
     familyPolicyRedistributionWeight: 0.5,
-    /** Loss against the recent peak at which the response is full. */
+    /** Loss against the reference population at which the response is full. */
     familyPolicyFullLoss: 0.4,
-    familyPolicyPeakWindowYears: 100,
+    /**
+     * E3a: the reference the loss is measured against is the population peak, decayed by this share per
+     * year. At 0 it is the peak since year 0. The old 100-year window forgot a slow decline: the reference
+     * fell with the population and the response faded. Any decay does the same, only slower.
+     */
+    familyPolicyReferenceDecayPerYear: 0,
     /**
      * E1: the family policy is paid by the public budget. Yearly cost per woman aged 15 to 49, per unit
      * of fertility boost (multiplier − 1), as a share of GDP per capita. With about 22% of the city being

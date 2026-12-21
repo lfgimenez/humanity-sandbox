@@ -644,13 +644,17 @@ export function stepYear(
     state.city
   );
 
-  // 10. Reproduction (P2-18b: the family policy responds to decline against the recent peak)
+  // 10. Reproduction (P2-18b: the family policy responds to decline against the population peak;
+  // E3a: the peak decays slowly, so a slow decline keeps the response alive)
   {
     const livingNow = state.persons.filter((p) => p.alive).length;
-    const window = SIMULATION_CONFIG.fertility.familyPolicyPeakWindowYears;
-    const recentPeakPopulation = state.metrics
-      .slice(-window)
-      .reduce((mx, m) => Math.max(mx, m.population), livingNow);
+    const decay = SIMULATION_CONFIG.fertility.familyPolicyReferenceDecayPerYear;
+    const previousReference =
+      state.city.familyPolicyReferencePopulation ??
+      state.metrics.reduce((mx, m) => Math.max(mx, m.population), livingNow);
+    const lastYearPopulation = state.metrics[state.metrics.length - 1]?.population ?? livingNow;
+    const recentPeakPopulation = Math.max(livingNow, lastYearPopulation, previousReference * (1 - decay));
+    state.city.familyPolicyReferencePopulation = recentPeakPopulation;
     const desired = computeFamilyPolicyFertilityMultiplier({
       population: livingNow,
       recentPeakPopulation,
