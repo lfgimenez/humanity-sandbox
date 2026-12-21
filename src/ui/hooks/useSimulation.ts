@@ -221,6 +221,17 @@ export function useSimulation() {
     [maxYear]
   );
 
+  /** R5, R10: retrato de um ano sem mudar o ano visto (relatório da simulação). */
+  const loadSnapshots = useCallback(async (year: number): Promise<PersonYearSnapshot[]> => {
+    const cached = snapshotCacheRef.current.get(year);
+    if (cached) return cached;
+    const client = clientRef.current;
+    if (!client) return [];
+    const snaps = await client.getSnapshot(year);
+    snapshotCacheRef.current.set(year, snaps);
+    return snaps;
+  }, []);
+
   const applyCustomScenario = useCallback(
     async (newScenario: ScenarioConfig) => {
       const client = clientRef.current;
@@ -559,6 +570,7 @@ export function useSimulation() {
     toggleFollowPerson,
     stepBy,
     seekYear,
+    loadSnapshots,
     selectScenarioPreset,
     applyCustomScenario,
     resetSimulation,

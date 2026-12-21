@@ -24,6 +24,7 @@ import type {
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
 import type { SeedScoreSummary } from '../../engine/seedScores';
+import { winnersMarkdown, type WinnersLosers } from './reportPeople';
 import { questionFor } from '../copy/presetQuestions';
 import {
   bandCaveats,
@@ -739,6 +740,8 @@ export function buildScenarioFullReport(params: {
 export interface ReportExtras {
   /** R1, R2: faixa da nota em 20 sementes, quando calculada. */
   band?: { summary: SeedScoreSummary; years: number } | null;
+  /** R5: renda por grupo entre o Ano 0 e o ano final (retratos carregados do motor). */
+  winners?: WinnersLosers | null;
 }
 
 export function formatReportAsMarkdown(
@@ -860,6 +863,8 @@ export function formatReportAsMarkdown(
     lines.push(`- **${v.label}:** ${formatNum(v.startVal, 2)} → ${formatNum(v.endVal, 2)}`);
   }
   lines.push('');
+
+  lines.push(...winnersMarkdown(extras.winners ?? null));
 
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(

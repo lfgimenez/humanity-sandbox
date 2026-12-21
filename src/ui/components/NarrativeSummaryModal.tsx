@@ -40,6 +40,8 @@ import { ScoreWaterfall } from './report/ScoreWaterfall';
 import { TurningPoints } from './report/TurningPoints';
 import { SeedPlacementBlock } from './report/SeedPlacementBlock';
 import { VerdictBlock } from './report/VerdictBlock';
+import { WinnersLosersBlock } from './report/WinnersLosersBlock';
+import { winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
@@ -59,6 +61,8 @@ interface NarrativeSummaryModalProps {
   city?: CityState | null;
   currentSnapshots?: PersonYearSnapshot[];
   personsMetaMap?: Map<number, PersonStaticMeta>;
+  /** R5, R10: retrato de um ano qualquer (Ano 0 e ano final). */
+  loadSnapshots?: (year: number) => Promise<PersonYearSnapshot[]>;
   narrative: NarrativeController;
 }
 
@@ -79,11 +83,56 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   city,
   currentSnapshots,
   personsMetaMap,
+  loadSnapshots,
   narrative,
 }) => {
   const [modalTab, setModalTab] = useState<ModalTab>('report');
   const [copied, setCopied] = useState(false);
   const band = useSeedBand(scenario);
+  const [snapPair, setSnapPair] = useState<{
+    endYear: number;
+    y0: PersonYearSnapshot[];
+    yN: PersonYearSnapshot[];
+  } | null>(null);
+  const [snapLoading, setSnapLoading] = useState(false);
+  const lastYear = metrics[metrics.length - 1]?.year ?? 0;
+  const firstYear = metrics[0]?.year ?? 0;
+
+  // Retratos do Ano 0 e do ano final, carregados uma vez por abertura do relatório.
+  useEffect(() => {
+    if (!open || !loadSnapshots || metrics.length < 2) return;
+    if (snapPair && snapPair.endYear === lastYear) return;
+    let cancelled = false;
+    setSnapLoading(true);
+    Promise.all([loadSnapshots(firstYear), loadSnapshots(lastYear)])
+      .then(([y0, yN]) => {
+        if (!cancelled) setSnapPair({ endYear: lastYear, y0, yN });
+      })
+      .catch(() => {
+        if (!cancelled) setSnapPair(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSnapLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // snapPair fica fora das dependências: ele é o resultado desta carga.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loadSnapshots, firstYear, lastYear, metrics.length, scenario]);
+
+  const winners = useMemo(() => {
+    if (!open || !snapPair || !personsMetaMap || metrics.length < 2) return null;
+    return winnersAndLosers({
+      snap0: snapPair.y0,
+      snapN: snapPair.yN,
+      meta: personsMetaMap,
+      startYear: firstYear,
+      endYear: snapPair.endYear,
+      priceIndex0: metrics[0]!.priceIndex,
+      priceIndexN: metrics[metrics.length - 1]!.priceIndex,
+    });
+  }, [open, snapPair, personsMetaMap, metrics, firstYear]);
 
   const facts = useMemo(() => {
     if (!open) return null;
@@ -154,8 +203,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   );
 
   const reportExtras = useMemo(
-    () => ({ band: band.summary ? { summary: band.summary, years: band.years } : null }),
-    [band.summary, band.years]
+    () => ({ band: band.summary ? { summary: band.summary, years: band.years } : null, winners }),
+    [band.summary, band.years, winners]
   );
 
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
@@ -526,6 +575,10 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 rows={fullReport.economyRows}
                 footnote={`Sistema econômico: ${fullReport.economyEndPt}.`}
               />
+
+              <ReportSection id="relatorio-ganhos" title="Quem ganhou e quem perdeu">
+                <WinnersLosersBlock data={winners} loading={snapLoading} />
+              </ReportSection>
 
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">

@@ -12,6 +12,8 @@ import {
   governingPlatform,
 } from '../src/ui/narrative/reportBuilder';
 import { summarizeSeedScores } from '../src/engine/seedScores';
+import { toPersonStaticMeta } from '../src/engine/metrics';
+import { MIN_GROUP_SIZE, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
 import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
   answerForScore,
@@ -237,5 +239,47 @@ describe('Relatório da simulação: P2-13 linhagens sem empate repetido', () =>
     expect(top).toHaveLength(3);
     expect(top[0]!.founderName).toBe('Ana e Bia');
     expect(new Set(top.map((t) => `${t.descendants}|${t.wealth}`)).size).toBe(3);
+  });
+});
+
+describe('Relatório da simulação: R5 quem ganhou e quem perdeu', () => {
+  const meta = new Map(sim.persons.map((p) => [p.id, toPersonStaticMeta(p)]));
+  const lastYear = sim.metrics[sim.metrics.length - 1]!.year;
+  const w = winnersAndLosers({
+    snap0: sim.snapshotsByYear[0]!,
+    snapN: sim.snapshotsByYear[lastYear]!,
+    meta,
+    startYear: 0,
+    endYear: lastYear,
+    priceIndex0: sim.metrics[0]!.priceIndex,
+    priceIndexN: sim.metrics[sim.metrics.length - 1]!.priceIndex,
+  })!;
+
+  it('compara cinco quintos de renda e grupos com tamanho mínimo', () => {
+    expect(w.quintiles).toHaveLength(5);
+    expect(w.quintiles[0]!.startIncome).toBeLessThanOrEqual(w.quintiles[4]!.startIncome);
+    for (const row of [...w.districts, ...w.religions, ...w.sexes, ...w.ethnicities]) {
+      expect(row.startCount).toBeGreaterThanOrEqual(MIN_GROUP_SIZE);
+      expect(row.endCount).toBeGreaterThanOrEqual(MIN_GROUP_SIZE);
+      expect(Number.isFinite(row.growthPct)).toBe(true);
+    }
+    expect(w.sexes.map((s) => s.label).sort()).toEqual(['Homens', 'Mulheres']);
+  });
+
+  it('a mobilidade só aparece com amostra suficiente e sempre explica o motivo', () => {
+    if (w.mobility) expect(w.mobility.sample).toBeGreaterThanOrEqual(8);
+    else expect(w.mobilityNotePt).toContain('Mobilidade não medida');
+  });
+
+  it('quintos repartem os adultos em grupos quase iguais', () => {
+    const q = incomeQuintiles(sim.snapshotsByYear[0]!.filter((s) => s.alive && s.age >= 18));
+    const sizes = q.map((g) => g.length);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+  });
+
+  it('a exportação traz o bloco com os quintos', () => {
+    const md = formatReportAsMarkdown(fullReport(), 'Síntese.', { winners: w });
+    expect(md).toContain('## Quem ganhou e quem perdeu');
+    expect(md).toContain('1º quinto (mais pobre)');
   });
 });
