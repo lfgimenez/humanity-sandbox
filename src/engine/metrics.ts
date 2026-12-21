@@ -347,6 +347,7 @@ export function computeTotalFertilityRate(
   }
   tfr *= 1 + SIMULATION_CONFIG.fertility.twinsProbability;
   tfr *= getCityEnvironment(city.environmentId).fertilityMultiplier;
+  tfr *= city.familyPolicyFertilityMultiplier ?? 1;
 
   return Number(tfr.toFixed(2));
 }

@@ -183,6 +183,19 @@ export const SIMULATION_CONFIG = {
     fertilityCalibrationMultiplier: 3.4,
     minFertilityFactor: 0,
     maxFertilityFactor: 4.5,
+    /**
+     * P2-18b: family policy response to population decline (parental leave, child benefits, childcare).
+     * When the city has shrunk against its recent peak, a state with welfare commitment raises fertility
+     * by up to `familyPolicyMaxBoost`, scaled by the state's commitment: state capacity × (1 − corruption)
+     * × (1 − w + w × redistribution), with w = `familyPolicyRedistributionWeight`. Real programmes add 0.1
+     * to 0.4 children per woman (France, Nordics, Hungary 2010–2021). A stateless society has no
+     * response, and hunger still cuts fertility through the woman's factor.
+     */
+    familyPolicyMaxBoost: 0.15,
+    familyPolicyRedistributionWeight: 0.5,
+    /** Loss against the recent peak at which the response is full. */
+    familyPolicyFullLoss: 0.4,
+    familyPolicyPeakWindowYears: 100,
   },
 
   culture: {

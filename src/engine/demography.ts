@@ -932,6 +932,33 @@ export function computeCarryingCapacity(
   };
 }
 
+export interface FamilyPolicyInput {
+  population: number;
+  /** Highest population of the last `familyPolicyPeakWindowYears` years. */
+  recentPeakPopulation: number;
+  gov: Pick<GovernmentModule, 'redistribution' | 'stateCapacity' | 'corruption' | 'stateless'>;
+}
+
+/**
+ * P2-18b: fertility multiplier from the family policy response to population decline. A growing city or a
+ * stateless society gets 1. A shrinking city gets up to 1 + `familyPolicyMaxBoost`, scaled by the state's
+ * welfare commitment (redistribution × state capacity × (1 − corruption)) and by the loss against the
+ * recent peak.
+ */
+export function computeFamilyPolicyFertilityMultiplier(input: FamilyPolicyInput): number {
+  const fCfg = SIMULATION_CONFIG.fertility;
+  if (input.population <= 0 || input.gov.stateless) return 1;
+  const w = fCfg.familyPolicyRedistributionWeight;
+  const commitment = clamp(
+    input.gov.stateCapacity * (1 - input.gov.corruption) * (1 - w + w * input.gov.redistribution),
+    0,
+    1
+  );
+  const loss = clamp(1 - input.population / Math.max(1, input.recentPeakPopulation), 0, 1);
+  const response = clamp(loss / fCfg.familyPolicyFullLoss, 0, 1);
+  return 1 + fCfg.familyPolicyMaxBoost * commitment * response;
+}
+
 export interface FertilityContextOptions {
   costIndex?: number;
   infantSurvival10y?: number;
@@ -1044,7 +1071,9 @@ export function runReproductionStep(
   let maternalDeaths = 0;
   const maternalDeceased: DeceasedRecord[] = [];
 
-  const envFertilityMult = getCityEnvironment(city.environmentId).fertilityMultiplier;
+  const envFertilityMult =
+    getCityEnvironment(city.environmentId).fertilityMultiplier *
+    (city.familyPolicyFertilityMultiplier ?? 1);
   const effectiveUnpartneredMult = fCfg.unpartneredMultiplier;
   const infantSurvival10y = city.recentInfantSurvival10y ?? 0.985;
 

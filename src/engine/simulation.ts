@@ -9,6 +9,7 @@ import {
 import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
 import {
   applyAnnualImmigration,
+  computeFamilyPolicyFertilityMultiplier,
   computeOpenPopulationInflow,
   runEducationStep,
   runFamiliesStep,
@@ -642,7 +643,19 @@ export function stepYear(
     state.city
   );
 
-  // 10. Reproduction
+  // 10. Reproduction (P2-18b: the family policy responds to decline against the recent peak)
+  {
+    const livingNow = state.persons.filter((p) => p.alive).length;
+    const window = SIMULATION_CONFIG.fertility.familyPolicyPeakWindowYears;
+    const recentPeakPopulation = state.metrics
+      .slice(-window)
+      .reduce((mx, m) => Math.max(mx, m.population), livingNow);
+    state.city.familyPolicyFertilityMultiplier = computeFamilyPolicyFertilityMultiplier({
+      population: livingNow,
+      recentPeakPopulation,
+      gov: state.activeGovernment,
+    });
+  }
   const nextIdRef = { value: state.nextPersonId };
   const {
     births,

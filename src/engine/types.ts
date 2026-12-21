@@ -197,6 +197,8 @@ export interface CityState {
   medicalMortalityMultiplier: number;
   /** 10-year smoothed infant survival rate (1 - IMR/1000) used by demographic transition (M-06) */
   recentInfantSurvival10y?: number;
+  /** P2-18b: fertility multiplier from the family policy response to population decline (1 = none). */
+  familyPolicyFertilityMultiplier?: number;
   /** Trailing 10-year births, infant deaths, and deterministic expected q0 for M-10 IMR */
   recentInfantHistory10y?: Array<{
     year: number;
