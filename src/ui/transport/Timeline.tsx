@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GOVERNMENT_PRESETS } from '../../engine/institutions';
 import type { GovernmentPresetId, SimulationEvent, YearMetrics } from '../../engine/types';
 import { annotateRegimeSpans, buildRegimeSpans, buildTimelineMarks, regimeSpanTitle } from '../utils/eventMarks';
@@ -16,8 +16,11 @@ interface TimelineProps {
 
 const REGIME_STRIPES = ['bg-raised', 'bg-border'] as const;
 
-function tickYears(horizon: number): number[] {
-  const steps = 4;
+/** Eixo mais estreito que isto mostra só início, meio e fim, para os rótulos não se sobreporem. */
+const NARROW_AXIS_PX = 240;
+
+export function tickYears(horizon: number, narrow = false): number[] {
+  const steps = narrow ? 2 : 4;
   const out: number[] = [];
   for (let i = 0; i <= steps; i++) out.push(Math.round((horizon * i) / steps));
   return out;
@@ -34,6 +37,21 @@ export const Timeline: React.FC<TimelineProps> = ({
 }) => {
   const horizon = Math.max(1, horizonYears, maxYear);
   const trackRef = useRef<HTMLDivElement>(null);
+  const axisRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = axisRef.current;
+    if (!el) return;
+    const measure = () => setNarrow(el.clientWidth > 0 && el.clientWidth < NARROW_AXIS_PX);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    window.addEventListener('resize', measure);
+    measure();
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
   const marks = useMemo(() => buildTimelineMarks(events, horizon), [events, horizon]);
   const spans = useMemo(
     () => annotateRegimeSpans(buildRegimeSpans(metrics), events),
@@ -146,8 +164,8 @@ export const Timeline: React.FC<TimelineProps> = ({
       )}
 
       {/* Escala de anos */}
-      <div className="relative h-4 text-[11px] text-muted" aria-hidden="true">
-        {tickYears(horizon).map((y, i, arr) => (
+      <div ref={axisRef} className="relative h-4 text-[11px] text-muted" aria-hidden="true">
+        {tickYears(horizon, narrow).map((y, i, arr) => (
           <span
             key={y}
             className="num absolute top-0.5"

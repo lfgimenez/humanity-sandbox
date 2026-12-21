@@ -51,7 +51,8 @@ export function fitMapWidth(avail: number): number {
 }
 
 const CARD_W = 270;
-const HEADER_H = 34;
+/** Altura do título do cartão em pixels de tela (padding de cima mais a linha de 12 px). */
+const TITLE_PX = 26;
 const PAD = 12;
 
 /** Mapa de distritos: cada habitante é um ponto, colorido pela lente escolhida. */
@@ -166,17 +167,33 @@ const DistrictCard: React.FC<{
   governmentNamePt,
   onSelectPerson,
 }) => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setScale(w / CARD_W);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
+  // O título tem tamanho fixo em pixels e o desenho escala com o cartão: reserva a altura do título
+  // em unidades do desenho, para que os pontos nunca passem por baixo dele em tela estreita.
+  const headerH = Math.ceil(TITLE_PX / scale) + 6;
   const innerW = CARD_W - PAD * 2;
-  const innerH = height - HEADER_H - PAD;
+  const innerH = height - headerH - PAD;
   const layout = useMemo(() => packDots(people.length, innerW, innerH), [people.length, innerW, innerH]);
   const shown = useMemo(() => pickDotPeople(people, layout), [people, layout]);
   const name = DISTRICT_LABELS[id];
   const institutional = id === 'institutional';
 
-  const usedW = layout.usedCols * layout.cell;
-  const usedH = layout.usedRows * layout.cell;
-  const x0 = PAD + Math.max(0, (innerW - usedW) / 2);
-  const y0 = HEADER_H + Math.max(0, (innerH - usedH) / 2);
+  // Grade ancorada no canto superior esquerdo, logo abaixo do título.
+  const x0 = PAD;
+  const y0 = headerH;
 
   return (
     <section
@@ -185,6 +202,7 @@ const DistrictCard: React.FC<{
           ? `${name}: sede do governo (${governmentNamePt})`
           : `${name}: ${people.length} ${people.length === 1 ? 'habitante' : 'habitantes'}`
       }
+      ref={sectionRef}
       className="relative min-w-0 overflow-hidden rounded-card border border-border bg-surface"
       style={{ aspectRatio: `${CARD_W} / ${height}` }}
     >
