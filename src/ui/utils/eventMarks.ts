@@ -10,7 +10,8 @@ export type MarkKind =
   | 'regime'
   | 'end'
   | 'challenge'
-  | 'election';
+  | 'election'
+  | 'decree';
 
 export interface MarkInfo {
   kind: MarkKind;
@@ -29,12 +30,22 @@ const KIND_INFO: Record<MarkKind, MarkInfo> = {
   end: { kind: 'end', shape: 'square', tone: 'bad', labelPt: 'Fim da civilização' },
   challenge: { kind: 'challenge', shape: 'diamond', tone: 'warn', labelPt: 'Desafio' },
   election: { kind: 'election', shape: 'circle', tone: 'accent', labelPt: 'Eleição' },
+  decree: { kind: 'decree', shape: 'square', tone: 'good', labelPt: 'Decreto' },
 };
+
+/** P1-7: decreto aprovado por você (ou reforma manual) vira marca; sucessões e decretos recusados, não. */
+function isUserDecree(e: SimulationEvent): boolean {
+  if (e.type !== 'decree') return false;
+  const meta = e.metadata ?? {};
+  if (meta.refused === true) return false;
+  return typeof meta.decreeId === 'string' || meta.manualPatch === true;
+}
 
 /** Classifica um evento para a linha do tempo. Devolve null para eventos que não viram marca. */
 export function classifyEvent(e: SimulationEvent): MarkInfo | null {
   if (e.type === 'regime_change') return KIND_INFO.regime;
   if (e.type === 'civilization_end') return KIND_INFO.end;
+  if (isUserDecree(e)) return KIND_INFO.decree;
   if (e.type !== 'global_event') return null;
   const kind = e.metadata?.eventType;
   switch (kind) {
@@ -111,6 +122,7 @@ export function buildTimelineMarks(
     challenge: 1,
     boom: 0,
     election: 0,
+    decree: 5,
   };
   const classified: Array<{ e: SimulationEvent; info: MarkInfo }> = [];
   for (const e of events) {
