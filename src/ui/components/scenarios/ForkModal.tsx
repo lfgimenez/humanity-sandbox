@@ -94,7 +94,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
             <select
               value={govId}
               onChange={(e) => setGovId(e.target.value as GovernmentPresetId)}
-              className="w-full rounded border border-border bg-surface px-2.5 py-1.5"
+              className="w-full rounded border border-control bg-surface px-2.5 py-1.5"
             >
               {Object.values(GOVERNMENT_PRESETS).map((g) => (
                 <option key={g.id} value={g.id}>
@@ -111,7 +111,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
             <select
               value={econId}
               onChange={(e) => setEconId(e.target.value as EconomicPresetId)}
-              className="w-full rounded border border-border bg-surface px-2.5 py-1.5"
+              className="w-full rounded border border-control bg-surface px-2.5 py-1.5"
             >
               {Object.values(ECONOMY_PRESETS).map((ec) => (
                 <option key={ec.id} value={ec.id}>
@@ -128,7 +128,7 @@ export const ForkModal: React.FC<ForkModalProps> = ({
             <select
               value={relId}
               onChange={(e) => setRelId(e.target.value as ReligiousPolicyPresetId)}
-              className="w-full rounded border border-border bg-surface px-2.5 py-1.5"
+              className="w-full rounded border border-control bg-surface px-2.5 py-1.5"
             >
               {Object.values(RELIGIOUS_POLICY_PRESETS).map((rp) => (
                 <option key={rp.id} value={rp.id}>

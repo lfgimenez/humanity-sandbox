@@ -312,14 +312,20 @@ describe('Pacote C — Demografia sem termostato', () => {
       }
       expect(extinctCount).toBeGreaterThan(10);
 
-      const tech500 = runSimulation(
-        cohortData,
-        createScenario({ ...SCENARIO_PRESETS.technocracy!, seed: 42, durationYears: 500 }),
-        500,
-        { lightMode: true }
-      );
-      expect(tech500.metrics[tech500.metrics.length - 1]!.totalFertilityRate).toBeLessThan(2.2);
-    });
+      // Pacote K, item 2 (D-27): mediana de 5 sementes, mesmo limite.
+      const techTfr = [42, 1, 2, 3, 4]
+        .map((seed) => {
+          const tech500 = runSimulation(
+            cohortData,
+            createScenario({ ...SCENARIO_PRESETS.technocracy!, seed, durationYears: 500 }),
+            500,
+            { lightMode: true }
+          );
+          return tech500.metrics[tech500.metrics.length - 1]!.totalFertilityRate;
+        })
+        .sort((a, b) => a - b);
+      expect(techTfr[2]!).toBeLessThan(2.2);
+    }, 120_000);
 
     it('suporta immigrationPerYear opcional no cenário (padrão 0) com round-trip e efeito determinístico', () => {
       const baseScen = createScenario({ ...SCENARIO_PRESETS.baseline! });

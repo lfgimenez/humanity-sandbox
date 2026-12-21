@@ -60,8 +60,12 @@ const jumpy = Object.entries(byId).filter(([, g]) => median(g.map((r) => num(r, 
 check('Expectativa de vida não salta mais de 10 anos de um ano para o outro', jumpy.length === 0,
   `${jumpy.length} cenários com salto mediano acima de 10 anos (${jumpy.map(([id]) => id).join(', ') || 'nenhum'})`);
 
-// 7. Gini de renda plausível.
-const flat = Object.entries(byId).filter(([, g]) => median(g.map((r) => num(r, 'giniEnd'))) < 0.15);
+// 7. Gini de renda plausível. Execuções extintas ficam de fora: sem população, o Gini vale 0 por
+// convenção e não diz nada sobre a distribuição (Pacote K, item 1).
+const flat = Object.entries(byId).filter(([, g]) => {
+  const alive = g.filter((r) => num(r, 'popEnd') > 0);
+  return alive.length > 0 && median(alive.map((r) => num(r, 'giniEnd'))) < 0.15;
+});
 check('Nenhum cenário termina com Gini de renda abaixo de 0,15', flat.length === 0,
   `${flat.map(([id]) => id).join(', ') || 'nenhum'}`);
 
@@ -74,13 +78,20 @@ check('Anarquia não termina com authority acima de +0,8', an.length > 0 && anAu
 const natMed = median(rows.map((r) => num(r, 'nationalismAbsMax')));
 check('O eixo nationalism passa de 0,15 na mediana das execuções', natMed > 0.15, `mediana do máximo absoluto: ${natMed}`);
 
-// 10. Catástrofe nunca melhora a nota (pareado por semente).
+// 10. Catástrofe não melhora a nota. Pacote K, item 4: depois do Ano 45 as duas histórias divergem por caos, então
+// o critério compara a mediana das sementes e exige a catástrofe com nota menor ou igual em pelo menos 80% dos pares
+// (o aceite de M-20 no documento). Antes era "nunca, semente a semente".
 const a = by(byId[CATASTROPHE_PAIR.without] ?? [], (r) => r.seed);
 const b = by(byId[CATASTROPHE_PAIR.with] ?? [], (r) => r.seed);
 const paired = Object.keys(a).filter((s) => b[s]);
-const worse = paired.filter((s) => num(b[s][0], 'score') > num(a[s][0], 'score'));
-check('A catástrofe composta nunca tem nota maior que o mesmo cenário sem catástrofe', paired.length > 0 && worse.length === 0,
-  `maior em ${worse.length} de ${paired.length} sementes`);
+const notBetter = paired.filter((s) => num(b[s][0], 'score') <= num(a[s][0], 'score'));
+const medWithout = median(paired.map((s) => num(a[s][0], 'score')));
+const medWith = median(paired.map((s) => num(b[s][0], 'score')));
+check(
+  'A catástrofe composta não melhora a nota (mediana e 80% dos pares)',
+  paired.length > 0 && medWith <= medWithout && notBetter.length >= 0.8 * paired.length,
+  `mediana com catástrofe ${medWith.toFixed(2)} contra ${medWithout.toFixed(2)} sem; menor ou igual em ${notBetter.length} de ${paired.length} sementes`
+);
 
 // 11. O vencedor não é decidido por parâmetro declarado sem custo.
 const ranking = Object.entries(byId).map(([id, g]) => ({ id, med: median(g.map((r) => num(r, 'score'))) })).sort((x, y) => y.med - x.med);

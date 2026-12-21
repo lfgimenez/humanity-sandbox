@@ -9,6 +9,7 @@ import {
 import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
 import {
   applyAnnualImmigration,
+  computeOpenPopulationInflow,
   runEducationStep,
   runFamiliesStep,
   runHealthStep,
@@ -115,8 +116,8 @@ const INITIAL_HAPPINESS_BREAKDOWN: HappinessBreakdown = {
 /**
  * Creates a fresh deterministic SimulationState at Year 0 from humanidade_100.json + ScenarioConfig.
  */
-function inferExtinctionCausePt(
-  state: SimulationState,
+export function inferExtinctionCausePt(
+  state: Pick<SimulationState, 'events' | 'metrics' | 'activeChallenges' | 'activeEvents' | 'city'>,
   endYear: number,
   recentYearLogs: SimulationEvent[]
 ): string {
@@ -168,7 +169,11 @@ function inferExtinctionCausePt(
     const label = labelMap[activeCatastrophe.type] ?? 'catástrofe extrema';
     return `Catástrofe (${label}) associada a colapso alimentar e demográfico`;
   }
-  if (disasterDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.3)) || recentGlobalCatastrophe) {
+  // Pacote K, item 5: a seca ou peste recente só explica o fim quando houve fome de fato no último ano com gente.
+  // Antes, uma seca 11 anos antes do fim de uma sociedade envelhecida e sem fome virava "catástrofe severa".
+  const globalCatastropheBit =
+    recentGlobalCatastrophe !== undefined && lastAliveMetric !== undefined && lastAliveMetric.avgHunger > 0.2;
+  if (disasterDeaths >= Math.max(2, Math.floor(recentDeaths.length * 0.3)) || globalCatastropheBit) {
     return 'Catástrofe severa e colapso das condições ambientais e alimentares';
   }
   if (
@@ -662,7 +667,10 @@ export function stepYear(
     state.activeReligionPolicy,
     yearLogs,
     prngCulture,
-    extraPolarization
+    extraPolarization,
+    // M-35: internal conflict or an active challenge in its impact phase is a threat to the city.
+    (state.activeEvents.some((e) => e.type === 'internal_conflict') ? 0.6 : 0) +
+      (state.activeChallenges.some((c) => c.phase === 'active') ? 0.6 : 0)
   );
 
   // 13. Happiness & causal breakdown
@@ -695,7 +703,33 @@ export function stepYear(
   state.households = state.households.filter((h) => h.memberIds.length > 0);
 
   let immigrants = 0;
-  if ((state.scenario.immigrationPerYear ?? 0) > 0) {
+  // F-05 (Pacote K): optional open population; the fixed rate of the scenario adds to it.
+  let openInflow = 0;
+  if (state.scenario.openPopulation === true) {
+    const prev = state.metrics[state.metrics.length - 1];
+    const livingNow = state.persons.filter((p) => p.alive).length;
+    if (prev && livingNow > 0) {
+      const window = SIMULATION_CONFIG.migration.openPopulation.peakWindowYears;
+      const recentPeakPopulation = state.metrics
+        .slice(-window)
+        .reduce((mx, m) => Math.max(mx, m.population), livingNow);
+      openInflow = computeOpenPopulationInflow({
+        population: livingNow,
+        recentPeakPopulation,
+        unemploymentRate: prev.unemploymentRate,
+        avgHunger: prev.avgHunger,
+        incomeToSubsistence:
+          (prev.medianAdultIncome ?? 0) / Math.max(1, prev.subsistenceCostAdult ?? 1),
+        security: state.city.security,
+        civilLiberty: state.activeGovernment.civilLiberty,
+        threatened:
+          state.activeEvents.some((e) => e.type === 'internal_conflict') ||
+          state.activeChallenges.some((c) => c.phase === 'active'),
+      });
+    }
+  }
+  const inflowRate = (state.scenario.immigrationPerYear ?? 0) + openInflow;
+  if (inflowRate > 0) {
     const immPersonIdRef = { value: state.nextPersonId };
     const immHhIdRef = { value: state.nextHouseholdId };
     immigrants = applyAnnualImmigration(
@@ -703,7 +737,7 @@ export function stepYear(
       state.persons,
       state.households,
       state.city,
-      state.scenario.immigrationPerYear ?? 0,
+      inflowRate,
       immPersonIdRef,
       immHhIdRef,
       yearLogs,

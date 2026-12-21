@@ -15,7 +15,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function 
     <select
       ref={ref}
       className={cx(
-        'rounded-control border border-border bg-surface px-2 text-[13px] text-ink',
+        'rounded-control border border-control bg-surface px-2 text-[13px] text-ink',
         touch ? 'min-h-11' : 'min-h-9',
         className
       )}

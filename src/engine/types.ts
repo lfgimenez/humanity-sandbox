@@ -545,6 +545,12 @@ export interface ScenarioConfig {
   durationYears: number;
   immigrationPerYear?: number;
   /**
+   * F-05 (Pacote K): optional open population. When true, settlers arrive while the city is attractive
+   * and below its recent peak (see computeOpenPopulationInflow). Default false: the closed 100-person
+   * experiment, where extinction stays possible (M-05).
+   */
+  openPopulation?: boolean;
+  /**
    * M-01: controlled experiment. When true, the starting regime never falls or forms a state
    * (elections, rulers and decrees still run). Default false: politics is live.
    */

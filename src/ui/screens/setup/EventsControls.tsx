@@ -71,7 +71,7 @@ export const EventsControls: React.FC<{
               max={draft.durationYears}
               value={year}
               onChange={(e) => setYear(Number(e.target.value) || 1)}
-              className="num min-h-9 w-20 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+              className="num min-h-9 w-20 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
             />
           </label>
           <label className="grid min-w-40 flex-1 gap-1 text-[12px] text-muted">

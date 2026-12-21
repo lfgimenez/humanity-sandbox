@@ -8,6 +8,7 @@
   --color-surface: #ffffff;
   --color-surface-raised: #eef2f3;
   --color-border: #d3dbde;
+  --color-control-border: #7a8a94; /* contorno de campo e botão: 3,2:1 a 3,6:1 sobre as superfícies (WCAG 1.4.11) */
   --color-text: #14212a;
   --color-text-muted: #4d5f6b; /* 6,4:1 sobre --color-surface */
 
@@ -16,9 +17,9 @@
   --color-accent-contrast: #ffffff;
 
   /* Estado: nunca usar o destaque para estado */
-  --color-good: #1d7a4f;
-  --color-warn: #a86400;
-  --color-bad: #b3324a;
+  --color-good: #1a7048; /* texto sobre good/15: 4,9:1 */
+  --color-warn: #955700; /* texto sobre warn/10: 5,0:1 */
+  --color-bad: #a32c43; /* texto sobre bad/20: 5,0:1 */
 
   /* Rampa sequencial de 5 passos (lentes de renda, felicidade, idade). Do menor para o maior. */
   --color-seq-1: #bfe3e8;
@@ -60,13 +61,14 @@
   --color-surface: #131e24;
   --color-surface-raised: #1a2830;
   --color-border: #2a3b45;
+  --color-control-border: #667b87; /* 3,4:1 a 4,2:1 sobre as superfícies */
   --color-text: #e6edf0;
   --color-text-muted: #9db0ba; /* 7,9:1 sobre --color-surface */
   --color-accent: #3fb6c8;
   --color-accent-contrast: #06181c;
   --color-good: #4cc38a;
   --color-warn: #e0a030;
-  --color-bad: #ef6b85;
+  --color-bad: #f27a92; /* texto sobre bad/20: 4,7:1 */
   --color-seq-1: #1f5560;
   --color-seq-2: #2b7d8c;
   --color-seq-3: #3fb6c8;
@@ -80,6 +82,7 @@
   --color-surface: var(--color-surface);
   --color-raised: var(--color-surface-raised);
   --color-border: var(--color-border);
+  --color-control: var(--color-control-border);
   --color-ink: var(--color-text);
   --color-muted: var(--color-text-muted);
   --color-accent: var(--color-accent);

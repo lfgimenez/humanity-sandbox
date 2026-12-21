@@ -28,6 +28,7 @@ export function createScenario(
     seed: overrides.seed ?? 42,
     durationYears: overrides.durationYears ?? 100,
     immigrationPerYear: overrides.immigrationPerYear ?? 0,
+    openPopulation: overrides.openPopulation ?? false,
     ...(overrides.regimeLocked ? { regimeLocked: true } : {}),
     government: overrides.government ?? cloneGovernment(GOVERNMENT_PRESETS.liberal_democracy),
     economy: overrides.economy ?? cloneEconomy(ECONOMY_PRESETS.mixed_economy),

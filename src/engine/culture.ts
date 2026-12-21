@@ -199,7 +199,8 @@ export function runCultureAndBeliefsStep(
   relPolicy: ReligiousPolicyModule,
   logs: SimulationEvent[],
   prng: SeededPRNG,
-  extraPolarization = 0
+  extraPolarization = 0,
+  externalThreat = 0
 ): void {
   const cCfg = SIMULATION_CONFIG.culture;
   const living = persons.filter((p) => p.alive);
@@ -250,6 +251,16 @@ export function runCultureAndBeliefsStep(
     1
   );
   const instCollectivism = clamp(gov.redistribution * 0.9 - 0.35, -1, 1);
+  // M-35: nationalism has an institutional target too. Closed, repressive regimes and
+  // official religion push it up, open ones pull it down, and a threat to the city (internal
+  // conflict, an impact, a wall) rallies people around the flag.
+  const instNationalism = clamp(
+    0.6 * (gov.repression - gov.civilLiberty) +
+      0.25 * gov.religiousInfluence +
+      0.5 * clamp(externalThreat, 0, 1),
+    -1,
+    1
+  );
 
   const nextValuesMap = new Map<number, ValuesAxes>();
   const nextReligiosityMap = new Map<number, number>();
@@ -321,10 +332,12 @@ export function runCultureAndBeliefsStep(
       auth = pushAwayFrom(auth, authTarget, 1.0);
       trad = pushAwayFrom(trad, instTradition, 0.6);
       coll = pushAwayFrom(coll, instCollectivism, 0.5);
+      nat = pushAwayFrom(nat, instNationalism, 0.4);
     } else {
       auth = lerp(auth, instAuthority * 0.65, instWeight);
       trad = lerp(trad, instTradition, instWeight);
       coll = lerp(coll, instCollectivism, instWeight);
+      nat = lerp(nat, instNationalism, instWeight);
     }
 
     const baseInstReligTarget =

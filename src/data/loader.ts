@@ -241,7 +241,8 @@ function generateTraits(raw: RawPerson, prng: SeededPRNG): {
   if (raw.renda.includes('extrema') || bio.includes('conflito') || bio.includes('refugiad') || bio.includes('deslocad')) {
     healthFragility += 0.15;
   }
-  if (raw.renda.includes('alta') || bio.includes('saúde de primeira')) {
+  // Pacote K, item 7: `bio` passa por normalizeStr, que tira os acentos. A frase precisa vir sem acento.
+  if (raw.renda.includes('alta') || bio.includes('saude de primeira')) {
     healthFragility -= 0.12;
   }
 

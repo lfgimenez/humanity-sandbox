@@ -60,12 +60,24 @@ A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o 
 - **Métricas novas** (S-03, S-04): `YearMetrics.prematureDeaths`, `dependencyRatio`, `medianAdultIncome` e `subsistenceCostAdult`. O painel de estatísticas pode mostrar razão de dependência e mortes prematuras.
 
 ### Outros achados da trilha do motor
-- **Premissa desatualizada:** `src/engine/assumptions.ts`, item `city-environments`, ainda descreve a calibração pré-M-11. O texto da nota (`overall-composite-score`) foi reescrito em S-08.
+- **Premissa desatualizada:** resolvida no Pacote K (D-29).
 - **`computeGini` com soma zero** devolve 0 e alimenta a dinâmica (legitimidade, felicidade, sucessão). A nota já trata o caso pela suficiência (D-18). Um pacote de motor pode decidir outro valor.
-- **Carregador da coorte:** a condição `bio.includes('saúde de primeira')` em `src/data/loader.ts` nunca casa, porque a biografia chega sem acentos. Corrigir muda a fragilidade de uma pessoa da coorte e recalibra todas as histórias; ficou de fora de M-33.
+- **Carregador da coorte:** resolvido no Pacote K (D-29). A correção não mudou nenhuma história, porque a única pessoa com a frase já tinha renda alta.
 - **Testes de calibração de semente única:** os testes de longo prazo com uma semente (42, 500 a 1.000 anos) quebram com qualquer mudança de dinâmica, porque o modelo é caótico. Isso impediu M-23, M-34 e M-35 (D-15). Proposta: trocar essas asserções pela mediana de 5 sementes.
 
 ### Bateria final (Pacote F, 20 sementes, 500 anos): critérios que falham
 - **Gini abaixo de 0,15:** só `utopian_communism` tem Gini baixo de fato (mediana 0,061 nas 20 sementes, sem extinção), por causa do compartilhamento comunitário de 85%. Em `state_capitalism_tech` (17 de 20 extintas), `custom_minarchy_ind` (12 de 20) e `custom_socdem_aging` (19 de 20) a mediana cai abaixo de 0,15 porque `battery:check` conta o Gini 0 das execuções extintas; entre as vivas, a mediana é 0,41, 0,22 e 0,33. O critério deveria ignorar execuções extintas, como o de salto da expectativa de vida já faz. As três extinções frequentes são dinâmica (Pacote C), não nota.
 - **Eixo `nationalism`:** mediana do máximo absoluto 0,125. M-35 não foi aplicado (D-15); o patch está nas notas da sessão.
 - **Catástrofe composta:** maior em 8 de 20 sementes. Ver D-17: o par diverge por completo depois do Ano 45 e, em várias sementes, a versão sem catástrofe se extingue.
+
+## Pendências de interface do Pacote K
+
+- **População aberta** (F-05): `ScenarioConfig.openPopulation` (padrão `false`). Falta um interruptor na criação de cenário, com o texto "população aberta (chegam colonos quando a cidade é atraente e perdeu gente)". O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. A linha do tempo já recebe eventos `migration` por ano com chegada; o painel pode somar `YearMetrics.immigrants`.
+- **Causa da extinção** (D-26): o texto de fim pode passar a ser "Envelhecimento populacional e fecundidade abaixo da reposição" em histórias que antes diziam "catástrofe". Nada a mudar na interface; só conferir textos fixos que citem a causa antiga.
+- **Versão da nota** (D-28): `SCORE_MODEL_VERSION` (2). Relatórios, exportações e o cache do comparador podem gravar a versão junto da nota e avisar quando compararem notas de versões diferentes.
+
+## Achados do motor no Pacote K (fora do escopo dos itens)
+
+- **Armadilha fiscal da educação no comunismo utópico:** em 15% a 25% das sementes a escolaridade média vai a 0. O regime não cobra imposto, e o orçamento de escola depende só de saques do tesouro. Quando o tesouro zera, não há fonte de receita. O fenômeno existia antes do Pacote K e aparece com ou sem M-23. Um pacote de motor pode dar ao fundo comum uma parcela para serviços públicos.
+- **Armadilha tecnológica no `baseline`:** em cerca de 1 de cada 6 sementes, o PIB per capita do Ano 500 fica num modo baixo (tecnologia 7 a 10 contra 16 no modo alto, menos de US$ 140 mil contra mais de US$ 500 mil). Testes que comparam o PIB do `baseline` precisam de muitas sementes (D-27).
+- **Pedidos da interface ao motor (nota `K-pedidos-ao-motor.md` da sessão de interface):** repassar `normativeFreedomPenalty` pelo worker no `RUN_SCORE_SEED` e pôr `privateReligion` em `PersonYearSnapshot`. Não fazem parte dos itens do Pacote K e ficaram para a próxima rodada do motor.

@@ -255,6 +255,21 @@ export const SIMULATION_CONFIG = {
 
   migration: {
     annualCheckProbability: 0.14,
+    /**
+     * F-05 (Pacote K): open population. Settlers arrive when the city is attractive: no hunger, no
+     * conflict or catastrophe, jobs, income above subsistence, security and liberty. The flow has two
+     * parts: a share of the population (chain migration, off by default) and the room left by people lost
+     * against the recent peak, which keeps a depopulated but prosperous town from dying out. There is no
+     * emigration yet.
+     */
+    openPopulation: {
+      baseRate: 0,
+      roomCapPerYear: 2,
+      /** Loss against the recent peak at which the room term is full. */
+      fullRoomLoss: 0.5,
+      peakWindowYears: 100,
+      hungerCutoff: 0.1,
+    },
   },
 
   events: {
@@ -295,7 +310,9 @@ function isCircularEconomy(econ?: EconomyRef): boolean {
 
 export function computeEffectiveEconomyTech(technology: number, econ?: EconomyRef): number {
   if (isCircularEconomy(econ) && technology > 1.5) {
-    return 1.5 + Math.pow(technology - 1.5, 0.65);
+    // M-34: concave curve with slope 1 at 1.5, so it never exceeds the real technology
+    // (the old 1.5 + (T − 1.5)^0.65 raised it between 1.5 and 2.5).
+    return 1.5 + (Math.pow(1 + (technology - 1.5), 0.65) - 1) / 0.65;
   }
   return technology;
 }

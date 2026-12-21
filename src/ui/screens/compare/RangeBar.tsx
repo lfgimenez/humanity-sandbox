@@ -15,7 +15,7 @@ export const RangeBar: React.FC<{ min: number; median: number; max: number }> = 
     <div
       role="img"
       aria-label={`Faixa de ${formatNum(min, 2)} a ${formatNum(max, 2)}, mediana ${formatNum(median, 2)}`}
-      className="relative h-6 min-w-[180px]"
+      className="relative h-6 min-w-[124px] sm:min-w-[180px]"
     >
       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" aria-hidden="true" />
       <span

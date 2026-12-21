@@ -237,16 +237,25 @@ describe('Composite Overall Score (0-10) & Advanced Comparator/Monte Carlo Repor
       createScenario({ ...SCENARIO_PRESETS.baseline!, durationYears: 30, seed: 42 }),
       30
     );
-    const healthySeries: YearMetrics[] = baseSim.metrics.map((m, i) => ({
-      ...m,
-      population: Math.round(100 + (i / 30) * 50),
-      totalFertilityRate: 2.1,
-    }));
-    const shrinkingSeries: YearMetrics[] = baseSim.metrics.map((m, i) => ({
-      ...m,
-      population: Math.round(100 - (i / 30) * 58),
-      totalFertilityRate: i === 0 ? 1.55 : 1.26,
-    }));
+    // Pacote K: nascimentos e mortes da série sintética acompanham a população sintética. Antes vinham da execução
+    // real da semente 42, e qualquer mudança no motor mexia no componente de estabilidade do pilar sem relação com
+    // a contração que o teste descreve.
+    const synthetic = (popAt: (i: number) => number, tfr: (i: number) => number): YearMetrics[] =>
+      baseSim.metrics.map((m, i) => {
+        const population = popAt(i);
+        const change = i === 0 ? 0 : population - popAt(i - 1);
+        const births = Math.round(population * 0.012);
+        return {
+          ...m,
+          population,
+          totalFertilityRate: tfr(i),
+          births,
+          deaths: births - change,
+          immigrants: 0,
+        };
+      });
+    const healthySeries = synthetic((i) => Math.round(100 + (i / 30) * 50), () => 2.1);
+    const shrinkingSeries = synthetic((i) => Math.round(100 - (i / 30) * 58), (i) => (i === 0 ? 1.55 : 1.26));
 
     const healthyScore = computeScenarioScore(healthySeries, []);
     const shrinkingScore = computeScenarioScore(shrinkingSeries, []);

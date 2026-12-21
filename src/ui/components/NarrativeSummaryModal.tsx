@@ -303,7 +303,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     <div
                       key={p.key}
                       title={p.descriptionPt}
-                      className="rounded-lg border border-border bg-surface px-2.5 py-1.5 tabular-nums"
+                      className="rounded-lg border border-control bg-surface px-2.5 py-1.5 tabular-nums"
                     >
                       <div className="truncate text-[13px] font-semibold text-muted">
                         {p.labelPt}

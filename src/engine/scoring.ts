@@ -58,6 +58,14 @@ export const SCORE_NAMES_PT = {
   scenario: 'Nota do cenário',
 } as const;
 
+/**
+ * Pacote K, item 6: version of the score model. Version 2 is the Pacote F model (one variable per pillar,
+ * weighted geometric mean, growth since Year 0, human cost, regime penalty per century). Scores computed
+ * before Pacote F (version 1) are not comparable with version 2. Bump it whenever a change in this file
+ * moves the score of a stored history.
+ */
+export const SCORE_MODEL_VERSION = 2;
+
 /** S-07: label shown next to a score computed from a single seed. */
 export const SINGLE_SEED_NOTE_PT = 'uma história possível';
 

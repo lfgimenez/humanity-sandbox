@@ -9,6 +9,8 @@ import rawData from '../humanidade_100.json';
 import { runSimulation } from '../src/engine/simulation';
 import { computeScenarioScore } from '../src/engine/scoring';
 import { BATTERY_SCENARIOS, CATASTROPHE_PAIR } from '../scripts/battery-scenarios';
+import { createScenario, SCENARIO_PRESETS } from '../src/scenarios/presets';
+import { CALIBRATION_SEEDS, median } from './helpers/seedMedian';
 
 const SEED = 42;
 const LONG = 120_000;
@@ -45,11 +47,44 @@ describe('alvos do refinamento (motor)', () => {
     expect(changes.length).toBeGreaterThanOrEqual(2);
   }, LONG);
 
-  // Pacote F, item S-03. Passou por acaso após M-13 (as duas anarquias se extinguiam). Com M-03 a anarquia forma
-  // Estado e a ordem voltou a inverter na semente 42; volta a `it.fails` até o Pacote F (ver DECISOES.md, D-5).
-  it.fails('S-03: a catástrofe composta não melhora a nota', () => {
-    expect(run(CATASTROPHE_PAIR.with, 500).score).toBeLessThanOrEqual(run(CATASTROPHE_PAIR.without, 500).score);
-  }, LONG);
+  // Pacote F, item S-03; critério refeito no Pacote K, item 4 (DECISOES.md, D-24). Depois do Ano 45 as histórias
+  // com e sem catástrofe divergem por caos, então a comparação semente a semente não mede o efeito da catástrofe.
+  // O alvo compara a mediana de 5 sementes e exige a catástrofe com nota menor ou igual em 4 de 5 (80%, como o
+  // aceite de M-20 no documento).
+  it.fails('S-03: a catástrofe composta não melhora a nota (mediana de 5 sementes e 4 de 5 pares)', () => {
+    const without = CALIBRATION_SEEDS.map((seed) => run(CATASTROPHE_PAIR.without, 500, seed).score);
+    const withCat = CALIBRATION_SEEDS.map((seed) => run(CATASTROPHE_PAIR.with, 500, seed).score);
+    expect(median(withCat)).toBeLessThanOrEqual(median(without));
+    const notBetter = withCat.filter((score, i) => score <= without[i]!).length;
+    expect(notBetter / CALIBRATION_SEEDS.length).toBeGreaterThanOrEqual(0.8);
+  }, 300_000);
+
+  // Pacote K, item 5. Saiu do teste "Pacote #6" de longHorizonCalibration: com uma semente só (42), a
+  // cláusula "quem sobrevive tem 30 pessoas ou mais no Ano 500" nunca era conferida. Com população fechada e
+  // fecundidade de 1,3 a 1,8, a extinção dessas sociedades é aritmética, não defeito (DECISOES.md, D-27). O alvo
+  // passou a valer para a população aberta (F-05), que é o remédio: mesmo limite de 30 pessoas, mediana de 5
+  // sementes, extinção conta como 0.
+  it('K-5: com população aberta, sociedades ricas e envelhecidas mantêm 30 pessoas ou mais no Ano 500 (mediana de 5 sementes)', () => {
+    for (const [id, env] of [['state_capitalism_tech', undefined], ['social_democracy', 'aging_tech']] as const) {
+      const pops = CALIBRATION_SEEDS.map((seed) => {
+        const st = runSimulation(
+          rawData as any,
+          createScenario({
+            ...SCENARIO_PRESETS[id]!,
+            ...(env ? { environmentId: env } : {}),
+            seed,
+            durationYears: 500,
+            regimeLocked: true,
+            openPopulation: true,
+          }),
+          500,
+          { lightMode: true }
+        );
+        return st.metrics[Math.min(500, st.metrics.length - 1)]!.population;
+      });
+      expect(median(pops), `${id} ${env ?? ''}`).toBeGreaterThanOrEqual(30);
+    }
+  }, 300_000);
 
   // Pacote F, item S-04 (social-democracia já supera comunismo utópico em 12/13 sementes após M-13 remover cota 18% grátis; auditoria restante de 0,96 continua em Pacote F — ver ACHADOS.md)
   it('S-04: o comunismo utópico não vence a social-democracia só por parâmetro declarado', () => {

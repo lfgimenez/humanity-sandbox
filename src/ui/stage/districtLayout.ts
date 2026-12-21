@@ -9,10 +9,13 @@ export interface DotLayout {
   perDot: number;
   /** Quantos pontos aparecem. */
   dots: number;
+  /** Colunas e linhas realmente ocupadas, para centralizar a grade na área. */
+  usedCols: number;
+  usedRows: number;
 }
 
 const MIN_CELL = 3;
-const MAX_CELL = 11;
+const MAX_CELL = 30;
 
 /**
  * Distribui `count` pontos numa área `width` × `height`, em linhas, do maior tamanho que cabe.
@@ -20,7 +23,7 @@ const MAX_CELL = 11;
  */
 export function packDots(count: number, width: number, height: number): DotLayout {
   if (count <= 0 || width <= 0 || height <= 0) {
-    return { cell: MAX_CELL, radius: 4, cols: 0, rows: 0, perDot: 1, dots: 0 };
+    return { cell: MAX_CELL, radius: 4, cols: 0, rows: 0, perDot: 1, dots: 0, usedCols: 0, usedRows: 0 };
   }
   let cell = Math.min(MAX_CELL, Math.max(MIN_CELL, Math.floor(Math.sqrt((width * height) / count))));
   let cols = Math.max(1, Math.floor(width / cell));
@@ -33,7 +36,9 @@ export function packDots(count: number, width: number, height: number): DotLayou
   const capacity = cols * rows;
   const perDot = Math.max(1, Math.ceil(count / capacity));
   const dots = Math.ceil(count / perDot);
-  return { cell, radius: Math.max(1.2, cell * 0.38), cols, rows, perDot, dots };
+  const usedCols = Math.min(cols, dots);
+  const usedRows = Math.ceil(dots / cols);
+  return { cell, radius: Math.min(5.5, Math.max(1.2, cell * 0.38)), cols, rows, perDot, dots, usedCols, usedRows };
 }
 
 /** Centro do ponto `index` (0 a dots-1) na grade, a partir de `x0`, `y0`. */
