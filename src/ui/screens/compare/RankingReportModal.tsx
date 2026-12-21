@@ -153,8 +153,8 @@ export const RankingReportModal: React.FC<{
                 <tr className="border-b border-border text-muted">
                   <th className="py-1.5 font-medium">Cenário</th>
                   <th className="py-1.5 text-right font-medium">Mediana</th>
-                  <th className="py-1.5 font-medium">Melhor semente</th>
-                  <th className="py-1.5 font-medium">Pior semente</th>
+                  <th className="py-1.5 pl-4 font-medium">Melhor semente</th>
+                  <th className="py-1.5 pl-4 font-medium">Pior semente</th>
                 </tr>
               </thead>
               <tbody>
@@ -164,10 +164,10 @@ export const RankingReportModal: React.FC<{
                       {e.rank}º · {e.namePt}
                     </td>
                     <td className="py-1.5 text-right text-ink">{formatNum(e.median, 2)}</td>
-                    <td className="py-1.5">
+                    <td className="py-1.5 pl-4">
                       <SeedCell link={e.best} onOpen={onClose} />
                     </td>
-                    <td className="py-1.5">
+                    <td className="py-1.5 pl-4">
                       <SeedCell link={e.worst} onOpen={onClose} />
                     </td>
                   </tr>

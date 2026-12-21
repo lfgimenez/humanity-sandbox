@@ -230,7 +230,7 @@ export function buildRankingReport(input: {
     ties.length === 0
       ? 'Nenhum empate técnico: cada diferença entre vizinhos é maior que a variação entre sementes.'
       : `Empate técnico: ${ties
-          .map((t) => `${t.fromRank}º ao ${t.toRank}º (${listPt(t.names)})`)
+          .map((t) => `${t.fromRank}º ao ${t.toRank}º, ${listPt(t.names)}`)
           .join('; ')}. Nesses grupos, a ordem muda com a semente.`;
 
   const byProfile = PROFILE_IDS.map((id) => {

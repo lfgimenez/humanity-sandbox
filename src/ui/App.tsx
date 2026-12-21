@@ -74,6 +74,10 @@ export const App: React.FC = () => {
     const params = parseShareParams(window.location.hash);
     if (params && !shareMatches(params, sim.scenario)) applyShare(params);
   }, [sim.ready, sim.scenario, applyShare]);
+  // R11: o cenário e a semente que o próprio app escreveu por último no endereço. Um link novo, que traz
+  // outro cenário junto com outra rota (ex.: "#/simular?..." aberto em Comparar), não pode ser apagado
+  // pela troca de rota antes de o ouvinte de hashchange lê-lo.
+  const syncedQueryRef = useRef<string | null>(null);
   useEffect(() => {
     if (!sim.ready || !shareReadyRef.current) return;
     const target = shareTargetRef.current;
@@ -81,7 +85,18 @@ export const App: React.FC = () => {
       if (!shareMatches(target, sim.scenario)) return;
       shareTargetRef.current = null;
     }
+    const incoming = parseShareParams(window.location.hash);
+    const incomingQuery = window.location.hash.split('?')[1] ?? '';
+    if (
+      incoming &&
+      !shareMatches(incoming, sim.scenario) &&
+      syncedQueryRef.current !== null &&
+      incomingQuery !== syncedQueryRef.current
+    ) {
+      return;
+    }
     const hash = buildShareHash(route, sim.scenario);
+    syncedQueryRef.current = hash.split('?')[1] ?? '';
     if (window.location.hash !== hash) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     }
