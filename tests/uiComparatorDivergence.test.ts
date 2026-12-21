@@ -108,3 +108,12 @@ describe('R13: comparativo com divergência', () => {
     expect(csv).toContain('Teste em 3 sementes');
   });
 });
+
+describe('R13: texto da separação', () => {
+  it('diz se a diferença se mantém até o fim ou diminui depois', async () => {
+    const { divergenceText } = await import('../src/ui/narrative/comparatorDivergence');
+    const d = { year: 3, leader: 'A' as const, gapAtYear: -0.8 };
+    expect(divergenceText(d, 'A', 'B', 100, -0.9)).toContain('se mantém até o Ano 100');
+    expect(divergenceText(d, 'A', 'B', 100, 0.1)).toContain('Depois ela diminui');
+  });
+});

@@ -80,11 +80,24 @@ export function findDivergenceYear(
   return null;
 }
 
-export function divergenceText(d: ComparatorDivergence | null, labelA: string, labelB: string, lastYear: number): string {
+export function divergenceText(
+  d: ComparatorDivergence | null,
+  labelA: string,
+  labelB: string,
+  lastYear: number,
+  finalGap: number | null = null
+): string {
   if (!d)
     return `As trajetórias não se separam: a diferença de Nota do ano não fica acima de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto por ${DIVERGENCE_WINDOW} anos seguidos até o Ano ${lastYear}.`;
   const leader = d.leader === 'A' ? labelA : labelB;
-  return `As trajetórias se separam no Ano ${d.year}: dali em diante ${leader} fica à frente por mais de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto de Nota do ano por pelo menos ${DIVERGENCE_WINDOW} anos.`;
+  const head = `As trajetórias se separam no Ano ${d.year}: a partir dele, ${leader} fica à frente por mais de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto de Nota do ano por pelo menos ${DIVERGENCE_WINDOW} anos seguidos.`;
+  if (finalGap === null) return head;
+  const sameSide = Math.sign(finalGap) === (d.leader === 'B' ? 1 : -1);
+  const tail =
+    sameSide && Math.abs(finalGap) >= DIVERGENCE_THRESHOLD
+      ? ` A diferença se mantém até o Ano ${lastYear} (${formatSigned(finalGap, 2)}, B − A).`
+      : ` Depois ela diminui: no Ano ${lastYear}, B − A é ${formatSigned(finalGap, 2)}.`;
+  return head + tail;
 }
 
 /** R13: pilar que mais separa os lados, na média dos anos depois da separação (ou de toda a série). */

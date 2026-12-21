@@ -363,7 +363,7 @@ export function buildComparatorReport(params: {
     scenarioB,
     yearSeries,
     divergence,
-    divergenceText: divergenceText(divergence, labelA, labelB, lastYear),
+    divergenceText: divergenceText(divergence, labelA, labelB, lastYear, yearSeries[yearSeries.length - 1]?.gap ?? null),
     widestPillar: widest && Math.abs(widest.meanGap) >= 0.05 ? { labelPt: widest.labelPt, meanGap: widest.meanGap } : null,
     summary: [],
   };
