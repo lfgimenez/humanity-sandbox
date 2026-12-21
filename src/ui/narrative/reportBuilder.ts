@@ -24,7 +24,13 @@ import type {
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
 import type { SeedScoreSummary } from '../../engine/seedScores';
-import { winnersMarkdown, type WinnersLosers } from './reportPeople';
+import {
+  humanCost,
+  humanCostMarkdown,
+  winnersMarkdown,
+  type HumanCost,
+  type WinnersLosers,
+} from './reportPeople';
 import { questionFor } from '../copy/presetQuestions';
 import {
   bandCaveats,
@@ -143,6 +149,8 @@ export interface ScenarioFullReport {
   yearScores: YearScorePoint[];
   /** R1: resposta à pergunta do cenário e três evidências (a confiança depende da faixa). */
   verdict: Verdict | null;
+  /** R6: mortes por causa, mortes prematuras e anos de vida perdidos. */
+  humanCost: HumanCost | null;
   /** R4: maiores subidas e quedas da nota do ano. */
   turningPoints: { rises: TurningPoint[]; falls: TurningPoint[] };
 }
@@ -733,6 +741,7 @@ export function buildScenarioFullReport(params: {
       extinct: civilizationEnded || last.population <= 0,
     }),
     turningPoints: turningPoints(yearScores, events),
+    humanCost: humanCost(metrics, events),
   };
 }
 
@@ -865,6 +874,7 @@ export function formatReportAsMarkdown(
   lines.push('');
 
   lines.push(...winnersMarkdown(extras.winners ?? null));
+  lines.push(...humanCostMarkdown(report.humanCost));
 
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(

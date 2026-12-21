@@ -1,5 +1,6 @@
-import type { PersonStaticMeta, PersonYearSnapshot } from '../../engine/types';
-import { DISTRICT_LABELS, RELIGION_LABEL_PT, formatSigned, formatUsdText } from '../utils/format';
+import { computePrematureDeathRate } from '../../engine/scoring';
+import type { PersonStaticMeta, PersonYearSnapshot, SimulationEvent, YearMetrics } from '../../engine/types';
+import { DISTRICT_LABELS, RELIGION_LABEL_PT, formatNum, formatSigned, formatUsdText } from '../utils/format';
 
 /** Blocos sobre pessoas do relatório da simulação (R5 e R10). Funções puras sobre os retratos anuais. */
 
@@ -230,4 +231,110 @@ export function winnersMarkdown(w: WinnersLosers | null): string[] {
 /** Variação em pontos de um número já em %, para uso na interface. */
 export function formatGrowthPct(v: number): string {
   return `${formatSigned(v, 0)}%`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// R6: custo humano
+// ---------------------------------------------------------------------------------------------
+
+/** Idade de referência dos anos de vida perdidos: cada morte antes dela soma a diferença. */
+export const YLL_REFERENCE_AGE = 75;
+
+export interface DeathCauseRow {
+  causePt: string;
+  count: number;
+  sharePct: number;
+  /** Idade média ao morrer por esta causa. */
+  meanAge: number;
+}
+
+export interface HumanCost {
+  totalDeaths: number;
+  infantDeaths: number;
+  /** Mortes de 1 a 64 anos (S-03). */
+  prematureDeaths: number;
+  /** Mortes prematuras por 1.000 pessoas-ano. */
+  prematureRate: number;
+  causes: DeathCauseRow[];
+  /** Anos de vida perdidos antes da idade de referência, somados. */
+  yearsOfLifeLost: number;
+  /** Ano com a maior taxa de mortes por habitante. */
+  worstYear: { year: number; deaths: number; ratePerThousand: number } | null;
+  /** Parte das mortes do período que tem registro de causa (eventos de óbito). */
+  coveragePct: number;
+}
+
+/** R6: mortes prematuras, mortes por causa, anos de vida perdidos e o pior ano. */
+export function humanCost(metrics: readonly YearMetrics[], events: readonly SimulationEvent[]): HumanCost | null {
+  if (metrics.length < 2) return null;
+  let totalDeaths = 0;
+  let infantDeaths = 0;
+  let prematureDeaths = 0;
+  let worst: HumanCost['worstYear'] = null;
+  for (let i = 1; i < metrics.length; i++) {
+    const m = metrics[i]!;
+    totalDeaths += m.deaths;
+    infantDeaths += m.infantDeaths;
+    prematureDeaths += m.prematureDeaths ?? 0;
+    const prevPop = Math.max(1, metrics[i - 1]!.population);
+    const rate = (m.deaths / prevPop) * 1000;
+    if (m.deaths > 0 && (!worst || rate > worst.ratePerThousand)) {
+      worst = { year: m.year, deaths: m.deaths, ratePerThousand: Math.round(rate * 10) / 10 };
+    }
+  }
+  const firstYear = metrics[0]!.year;
+  const byCause = new Map<string, { count: number; ageSum: number }>();
+  let yll = 0;
+  let recorded = 0;
+  for (const e of events) {
+    if (e.type !== 'death' || e.year <= firstYear) continue;
+    const cause = typeof e.metadata?.cause === 'string' && e.metadata.cause ? e.metadata.cause : 'sem causa registrada';
+    const age = typeof e.metadata?.age === 'number' ? e.metadata.age : null;
+    const entry = byCause.get(cause) ?? { count: 0, ageSum: 0 };
+    entry.count += 1;
+    entry.ageSum += age ?? 0;
+    byCause.set(cause, entry);
+    if (age !== null) yll += Math.max(0, YLL_REFERENCE_AGE - age);
+    recorded += 1;
+  }
+  const causes = [...byCause.entries()]
+    .map(([causePt, v]) => ({
+      causePt,
+      count: v.count,
+      sharePct: recorded > 0 ? Math.round((v.count / recorded) * 1000) / 10 : 0,
+      meanAge: v.count > 0 ? Math.round((v.ageSum / v.count) * 10) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count || a.causePt.localeCompare(b.causePt));
+  return {
+    totalDeaths,
+    infantDeaths,
+    prematureDeaths,
+    prematureRate: Math.round(computePrematureDeathRate(metrics as YearMetrics[]) * 100) / 100,
+    causes,
+    yearsOfLifeLost: Math.round(yll),
+    worstYear: worst,
+    coveragePct: totalDeaths > 0 ? Math.min(100, Math.round((recorded / totalDeaths) * 100)) : 100,
+  };
+}
+
+export function humanCostMarkdown(h: HumanCost | null): string[] {
+  if (!h) return [];
+  const lines = ['## Custo humano'];
+  lines.push(
+    `${h.totalDeaths} mortes no período: ${h.infantDeaths} de bebês e ${h.prematureDeaths} prematuras (de 1 a 64 anos), ${formatNum(h.prematureRate, 2)} por 1.000 pessoas-ano. Anos de vida perdidos antes dos ${YLL_REFERENCE_AGE}: ${h.yearsOfLifeLost.toLocaleString('pt-BR')}.`
+  );
+  if (h.worstYear) {
+    lines.push(
+      `Pior ano: Ano ${h.worstYear.year}, com ${h.worstYear.deaths} mortes (${formatNum(h.worstYear.ratePerThousand, 1)} por 1.000 habitantes).`
+    );
+  }
+  if (h.causes.length > 0) {
+    lines.push('', '| Causa | Mortes | Parte | Idade média |', '|---|---:|---:|---:|');
+    for (const c of h.causes) {
+      lines.push(`| ${c.causePt} | ${c.count} | ${formatNum(c.sharePct, 1)}% | ${formatNum(c.meanAge, 0)} anos |`);
+    }
+    if (h.coveragePct < 95) lines.push(`> A causa está registrada em ${h.coveragePct}% das mortes.`);
+  }
+  lines.push('');
+  return lines;
 }

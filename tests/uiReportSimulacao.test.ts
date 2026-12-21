@@ -13,7 +13,7 @@ import {
 } from '../src/ui/narrative/reportBuilder';
 import { summarizeSeedScores } from '../src/engine/seedScores';
 import { toPersonStaticMeta } from '../src/engine/metrics';
-import { MIN_GROUP_SIZE, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
+import { MIN_GROUP_SIZE, humanCost, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
 import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
   answerForScore,
@@ -281,5 +281,33 @@ describe('Relatório da simulação: R5 quem ganhou e quem perdeu', () => {
     const md = formatReportAsMarkdown(fullReport(), 'Síntese.', { winners: w });
     expect(md).toContain('## Quem ganhou e quem perdeu');
     expect(md).toContain('1º quinto (mais pobre)');
+  });
+});
+
+describe('Relatório da simulação: R6 custo humano', () => {
+  it('soma as mortes, divide por causa e conta anos de vida perdidos', () => {
+    const metrics = [
+      { year: 0, population: 100, deaths: 0, infantDeaths: 0, prematureDeaths: 0 },
+      { year: 1, population: 100, deaths: 3, infantDeaths: 1, prematureDeaths: 1 },
+      { year: 2, population: 98, deaths: 1, infantDeaths: 0, prematureDeaths: 0 },
+    ] as unknown as YearMetrics[];
+    const events: SimulationEvent[] = [
+      { year: 1, type: 'death', descriptionPt: '', metadata: { age: 0, cause: 'mortalidade infantil' } },
+      { year: 1, type: 'death', descriptionPt: '', metadata: { age: 40, cause: 'doença' } },
+      { year: 1, type: 'death', descriptionPt: '', metadata: { age: 80, cause: 'causas naturais' } },
+      { year: 2, type: 'death', descriptionPt: '', metadata: { age: 70, cause: 'doença' } },
+    ];
+    const h = humanCost(metrics, events)!;
+    expect(h.totalDeaths).toBe(4);
+    expect(h.causes[0]).toMatchObject({ causePt: 'doença', count: 2, sharePct: 50, meanAge: 55 });
+    expect(h.yearsOfLifeLost).toBe(75 + 35 + 5);
+    expect(h.worstYear!.year).toBe(1);
+    expect(h.coveragePct).toBe(100);
+  });
+
+  it('a simulação real registra causas e a exportação traz o bloco', () => {
+    const report = fullReport();
+    expect(report.humanCost!.causes.length).toBeGreaterThan(0);
+    expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('## Custo humano');
   });
 });

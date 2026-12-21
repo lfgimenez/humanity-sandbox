@@ -41,6 +41,7 @@ import { TurningPoints } from './report/TurningPoints';
 import { SeedPlacementBlock } from './report/SeedPlacementBlock';
 import { VerdictBlock } from './report/VerdictBlock';
 import { WinnersLosersBlock } from './report/WinnersLosersBlock';
+import { HumanCostBlock } from './report/HumanCostBlock';
 import { winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
@@ -579,6 +580,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               <ReportSection id="relatorio-ganhos" title="Quem ganhou e quem perdeu">
                 <WinnersLosersBlock data={winners} loading={snapLoading} />
               </ReportSection>
+
+              {fullReport.humanCost && (
+                <ReportSection id="relatorio-custo" title="Custo humano">
+                  <HumanCostBlock data={fullReport.humanCost} />
+                </ReportSection>
+              )}
 
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
