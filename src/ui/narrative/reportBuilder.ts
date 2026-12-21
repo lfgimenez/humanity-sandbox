@@ -32,6 +32,7 @@ import {
   type WinnersLosers,
 } from './reportPeople';
 import { questionFor } from '../copy/presetQuestions';
+import { reportSummaryLines } from './reportFormat';
 import {
   bandCaveats,
   buildVerdict,
@@ -767,6 +768,8 @@ export interface ReportExtras {
   winners?: WinnersLosers | null;
   /** R9: efeito estimado dos controles na nota (rodada rápida, por botão). */
   sensitivity?: { effects: ControlEffect[]; years: number } | null;
+  /** R14: link que reproduz a história e a nota do que ele não guarda. */
+  link?: { url: string | null; notePt: string } | null;
 }
 
 export function formatReportAsMarkdown(
@@ -792,7 +795,13 @@ export function formatReportAsMarkdown(
   lines.push(
     `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: −${formatNum(parts.deductions, 2)} · Nota: ${formatNum(parts.overall, 2)})`
   );
+  if (extras.link) {
+    lines.push(`- **Reproduzir:** ${extras.link.url ?? 'sem link'} — ${extras.link.notePt}`);
+  }
   lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
+  lines.push('');
+  lines.push('## Sumário');
+  for (const l of reportSummaryLines(report, extras)) lines.push(`- ${l}`);
   lines.push('');
   if (report.verdict) {
     lines.push(`## Veredito: ${report.verdict.questionPt}`);

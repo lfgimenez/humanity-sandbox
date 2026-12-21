@@ -4,6 +4,7 @@ import {
   Copy,
   Download,
   KeyRound,
+  Link2,
   RefreshCw,
   Sparkles,
   X,
@@ -46,6 +47,9 @@ import { PoliticsBlock } from './report/PoliticsBlock';
 import { RisksBlock } from './report/RisksBlock';
 import { SensitivityBlock } from './report/SensitivityBlock';
 import { useReportSensitivity } from '../hooks/useReportSensitivity';
+import { reportSummaryLines, reportYearlyCsv, reproducibleLink } from '../narrative/reportFormat';
+import { triggerFileDownload } from '../utils/scenarioIO';
+import { Button } from '../primitives/Button';
 import { AgePyramidChart, PillarLinesChart, RegimeBand } from './report/ReportCharts';
 import { agePyramid, regimeSpans, winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
@@ -94,6 +98,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 }) => {
   const [modalTab, setModalTab] = useState<ModalTab>('report');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const band = useSeedBand(scenario);
   const sens = useReportSensitivity(scenario);
   const [snapPair, setSnapPair] = useState<{
@@ -215,13 +220,25 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     [fullReport]
   );
 
+  const link = useMemo(() => {
+    if (!open || !fullReport) return null;
+    const base = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+    return reproducibleLink(scenario, base, fullReport.politics?.decrees ?? []);
+  }, [open, fullReport, scenario]);
+
   const reportExtras = useMemo(
     () => ({
+      link,
       band: band.summary ? { summary: band.summary, years: band.years } : null,
       winners,
       sensitivity: sens.effects ? { effects: sens.effects, years: sens.years } : null,
     }),
-    [band.summary, band.years, winners, sens.effects, sens.years]
+    [band.summary, band.years, winners, sens.effects, sens.years, link]
+  );
+
+  const summaryLines = useMemo(
+    () => (fullReport ? reportSummaryLines(fullReport, reportExtras) : []),
+    [fullReport, reportExtras]
   );
 
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
@@ -255,6 +272,26 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard unavailable in restricted context
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    if (!fullReport) return;
+    triggerFileDownload(
+      `relatorio-${scenario.id}-ano-${fullReport.endYear}.csv`,
+      reportYearlyCsv(metrics, fullReport.yearScores),
+      'text/csv;charset=utf-8'
+    );
+  };
+
+  const handleCopyLink = async () => {
+    if (!link?.url) return;
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Área de transferência indisponível
     }
   };
 
@@ -385,6 +422,28 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
               </div>
+
+              <section aria-labelledby="relatorio-sumario" className="rounded-xl border border-border bg-surface p-3.5">
+                <h3 id="relatorio-sumario" className="m-0 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Sumário
+                </h3>
+                <ul className="m-0 mt-1.5 flex list-disc flex-col gap-0.5 pl-4 text-ink">
+                  {summaryLines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={handleDownloadCsv}>
+                    <Download className="h-3.5 w-3.5" />
+                    Dados anuais (.csv)
+                  </Button>
+                  <Button variant="secondary" disabled={!link?.url} onClick={() => void handleCopyLink()}>
+                    {linkCopied ? <Check className="h-3.5 w-3.5 text-good" /> : <Link2 className="h-3.5 w-3.5" />}
+                    {linkCopied ? 'Link copiado' : 'Copiar link que reproduz'}
+                  </Button>
+                  {link && <span className="text-muted">{link.notePt}</span>}
+                </div>
+              </section>
 
               {fullReport.verdict && <VerdictBlock verdict={fullReport.verdict} band={band} />}
 
@@ -595,6 +654,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               </section>
 
+              <ReportSection id="relatorio-indicadores" title={`Indicadores do Ano ${fullReport.startYear} ao Ano ${fullReport.endYear}`}>
               {/* Detailed Comparative Tables */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <MetricTableCard
@@ -620,6 +680,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 rows={fullReport.economyRows}
                 footnote={`Sistema econômico: ${fullReport.economyEndPt}.`}
               />
+              </ReportSection>
 
               <ReportSection id="relatorio-ganhos" title="Quem ganhou e quem perdeu">
                 <WinnersLosersBlock data={winners} loading={snapLoading} />
@@ -647,6 +708,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <SensitivityBlock sens={sens} />
               </ReportSection>
 
+              <ReportSection id="relatorio-sociedade" title="Religiões, valores e faixas de renda">
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 {/* Religions */}
@@ -740,7 +802,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               </div>
+              </ReportSection>
 
+              <ReportSection id="relatorio-linhagens" title="Distritos, linhagens e líderes">
               {/* Districts + Lineages & Leaders */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {city && (
@@ -837,7 +901,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   )}
                 </div>
               </div>
+              </ReportSection>
 
+              <ReportSection id="relatorio-marcos" title="Marcos da trajetória" defaultOpen={false}>
               {/* Trajectory Milestones Table */}
               {fullReport.trajectoryCheckpoints.length > 0 && (
                 <div className="rounded-xl border border-border bg-surface p-3.5">
@@ -881,6 +947,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               )}
+              </ReportSection>
 
               {/* Society Challenges */}
               {fullReport.challengesSummary.length > 0 && (
@@ -926,6 +993,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               )}
 
+              <ReportSection id="relatorio-historia" title="Marcos históricos" defaultOpen={false}>
               {/* Historical Milestones */}
               {fullReport.timelineMilestones.length > 0 && (
                 <div className="rounded-xl border border-border bg-surface p-3.5">
@@ -952,6 +1020,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               )}
+              </ReportSection>
             </>
           )}
 

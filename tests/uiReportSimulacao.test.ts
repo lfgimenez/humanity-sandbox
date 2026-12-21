@@ -13,6 +13,7 @@ import {
 } from '../src/ui/narrative/reportBuilder';
 import { summarizeSeedScores } from '../src/engine/seedScores';
 import { toPersonStaticMeta } from '../src/engine/metrics';
+import { reportSummaryLines, reportYearlyCsv, reproducibleLink } from '../src/ui/narrative/reportFormat';
 import { MIN_GROUP_SIZE, agePyramid, humanCost, regimeSpans, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
 import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
@@ -408,5 +409,39 @@ describe('Relatório da simulação: R9 o que mudaria esta história', () => {
     expect(formatReportAsMarkdown(report, 'S.')).toContain('Sensibilidade não calculada');
     const md = formatReportAsMarkdown(report, 'S.', { sensitivity: { effects: [eff('Redistribuição', -0.8)], years: 60 } });
     expect(md).toContain('Baixar redistribuição');
+  });
+});
+
+describe('Relatório da simulação: R14 formato e exportação', () => {
+  it('o sumário tem cinco linhas, a primeira com a resposta', () => {
+    const lines = reportSummaryLines(fullReport());
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toMatch(/^(Sim|Não|Em parte): /);
+    expect(lines[1]).toContain('Nota ');
+  });
+
+  it('o CSV anual traz a nota do ano e os pilares em cada linha', () => {
+    const csv = reportYearlyCsv(sim.metrics, yearlyScores(sim.metrics)).split('\n');
+    expect(csv).toHaveLength(sim.metrics.length + 1);
+    expect(csv[0]).toContain('notaDoAno,pilarBemEstar');
+    const cols = csv[0]!.split(',').length;
+    for (const row of csv.slice(1)) expect(row.split(',')).toHaveLength(cols);
+  });
+
+  it('o link reproduz cenário pronto, semente e horizonte e lista os decretos', () => {
+    const link = reproducibleLink(scenario, 'https://app/', [{ year: 30, descriptionPt: 'Decreto X' }]);
+    expect(link.url).toBe('https://app/#/simular?cenario=baseline&semente=42&anos=60');
+    expect(link.notePt).toContain('Ano 30, Decreto X');
+    const custom = reproducibleLink({ ...scenario, id: 'meu-cenario' }, 'https://app/', []);
+    expect(custom.url).toBeNull();
+  });
+
+  it('a exportação em Markdown traz o sumário e o link', () => {
+    const md = formatReportAsMarkdown(fullReport(), 'S.', {
+      link: reproducibleLink(scenario, 'https://app/', []),
+    });
+    expect(md).toContain('## Sumário');
+    expect(md).toContain('**Reproduzir:** https://app/#/simular?cenario=baseline');
+    expect(md).not.toContain('NaN');
   });
 });
