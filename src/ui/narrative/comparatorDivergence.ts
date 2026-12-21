@@ -40,8 +40,16 @@ export function comparatorYearSeries(metricsA: readonly YearMetrics[], metricsB:
 
 /** Diferença de Nota do ano a partir da qual as trajetórias contam como separadas. */
 export const DIVERGENCE_THRESHOLD = 0.5;
+/** Anos iniciais ignorados: o crescimento do começo (prosperidade, população) abre diferenças que logo se fecham. */
+export const DIVERGENCE_IGNORE_YEARS = 10;
+/** Quando o horizonte é curto, ignora-se esta fração dele no lugar dos 10 anos, se for menor. */
+export const DIVERGENCE_IGNORE_SHARE = 0.1;
 /** Anos seguidos acima do limiar, com o mesmo sinal, para a separação valer. */
-export const DIVERGENCE_WINDOW = 10;
+export const DIVERGENCE_PERSIST_YEARS = 20;
+/** Anos mínimos de série para aceitar uma separação perto do fim, quando restam menos que `DIVERGENCE_PERSIST_YEARS`. */
+export const DIVERGENCE_MIN_TAIL_YEARS = 3;
+/** Anos seguidos abaixo do limiar, depois da separação, para dizer que as trajetórias voltaram a se aproximar. */
+export const DIVERGENCE_REJOIN_YEARS = 10;
 
 export interface ComparatorDivergence {
   year: number;
@@ -49,23 +57,32 @@ export interface ComparatorDivergence {
   leader: 'A' | 'B';
   /** Diferença B − A no ano da separação. */
   gapAtYear: number;
+  /** Primeiro ano em que a diferença volta a ficar abaixo do limiar por `DIVERGENCE_REJOIN_YEARS` anos ou mais. Ausente se não volta. */
+  reconvergedYear?: number;
+}
+
+/** Anos iniciais que a busca ignora: 10, ou 10% do horizonte se isso for menos. */
+export function divergenceIgnoredYears(horizonYears: number): number {
+  return Math.min(DIVERGENCE_IGNORE_YEARS, Math.round(Math.max(0, horizonYears) * DIVERGENCE_IGNORE_SHARE));
 }
 
 /**
- * R13: o primeiro ano em que a diferença de Nota do ano passa do limiar e fica acima dele, com o mesmo
- * sinal, nos `window` anos seguintes. Perto do fim, vale o que resta da série, desde que sejam pelo menos
- * 3 anos. Nulo quando as trajetórias não se separam.
+ * R13: o primeiro ano, fora dos anos iniciais, em que a diferença de Nota do ano passa do limiar e fica acima
+ * dele, com o mesmo sinal, por `window` anos (20). Perto do fim vale o que resta da série, desde que sejam pelo
+ * menos 3 anos. Se, depois, a diferença cai abaixo do limiar por 10 anos ou mais, devolve também o ano em que
+ * as trajetórias voltam a se aproximar. Nulo quando elas não se separam.
  */
 export function findDivergenceYear(
   rows: readonly ComparatorYearRow[],
   threshold = DIVERGENCE_THRESHOLD,
-  window = DIVERGENCE_WINDOW
+  window = DIVERGENCE_PERSIST_YEARS
 ): ComparatorDivergence | null {
-  for (let i = 0; i < rows.length; i++) {
+  const skip = divergenceIgnoredYears(rows.length - 1);
+  for (let i = skip; i < rows.length; i++) {
     const g = rows[i]!.gap;
     if (Math.abs(g) < threshold) continue;
     const end = Math.min(rows.length, i + window);
-    if (end - i < Math.min(3, window)) break;
+    if (end - i < Math.min(DIVERGENCE_MIN_TAIL_YEARS, window)) break;
     const sign = Math.sign(g);
     let holds = true;
     for (let j = i; j < end; j++) {
@@ -75,7 +92,25 @@ export function findDivergenceYear(
         break;
       }
     }
-    if (holds) return { year: rows[i]!.year, leader: sign > 0 ? 'B' : 'A', gapAtYear: g };
+    if (!holds) continue;
+    const found: ComparatorDivergence = { year: rows[i]!.year, leader: sign > 0 ? 'B' : 'A', gapAtYear: g };
+    const rejoin = findReconvergence(rows, end, threshold);
+    if (rejoin !== null) found.reconvergedYear = rejoin;
+    return found;
+  }
+  return null;
+}
+
+/** Primeiro ano, a partir de `from`, que abre uma sequência de `DIVERGENCE_REJOIN_YEARS` anos ou mais com a diferença abaixo do limiar. */
+function findReconvergence(rows: readonly ComparatorYearRow[], from: number, threshold: number): number | null {
+  let runStart = -1;
+  for (let k = from; k < rows.length; k++) {
+    if (Math.abs(rows[k]!.gap) < threshold) {
+      if (runStart < 0) runStart = k;
+      if (k - runStart + 1 >= DIVERGENCE_REJOIN_YEARS) return rows[runStart]!.year;
+    } else {
+      runStart = -1;
+    }
   }
   return null;
 }
@@ -88,9 +123,14 @@ export function divergenceText(
   finalGap: number | null = null
 ): string {
   if (!d)
-    return `As trajetórias não se separam: a diferença de Nota do ano não fica acima de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto por ${DIVERGENCE_WINDOW} anos seguidos até o Ano ${lastYear}.`;
+    return `As trajetórias não se separam: depois dos anos iniciais, a diferença de Nota do ano não fica acima de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto por ${DIVERGENCE_PERSIST_YEARS} anos seguidos até o Ano ${lastYear}.`;
   const leader = d.leader === 'A' ? labelA : labelB;
-  const head = `As trajetórias se separam no Ano ${d.year}: a partir dele, ${leader} fica à frente por mais de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto de Nota do ano por pelo menos ${DIVERGENCE_WINDOW} anos seguidos.`;
+  const rule = `${leader} fica à frente por mais de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto de Nota do ano por ${DIVERGENCE_PERSIST_YEARS} anos seguidos`;
+  if (d.reconvergedYear !== undefined) {
+    const back = `As trajetórias separaram-se no Ano ${d.year} e voltaram a se aproximar no Ano ${d.reconvergedYear}: entre os dois, ${rule}, mas depois a diferença fica abaixo de ${formatNum(DIVERGENCE_THRESHOLD, 1)} ponto por ${DIVERGENCE_REJOIN_YEARS} anos ou mais.`;
+    return finalGap === null ? back : `${back} No Ano ${lastYear}, B − A é ${formatSigned(finalGap, 2)}.`;
+  }
+  const head = `As trajetórias se separam no Ano ${d.year}: a partir dele, ${rule}.`;
   if (finalGap === null) return head;
   const sameSide = Math.sign(finalGap) === (d.leader === 'B' ? 1 : -1);
   const tail =

@@ -162,7 +162,7 @@ describe('U1: o relatório em Markdown traz o efeito medido', () => {
       endCause: null,
       lineageReport: null,
       decreesAppliedCount: 2,
-    });
+    })!;
     const without = formatReportAsMarkdown(report, 'Síntese.', {});
     expect(without).not.toContain('Efeito medido dos decretos');
     const withEffect = formatReportAsMarkdown(report, 'Síntese.', {

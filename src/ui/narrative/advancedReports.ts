@@ -380,7 +380,9 @@ export function comparatorSummaryLines(report: ComparatorFullReport): string[] {
   );
   lines.push(
     report.divergence
-      ? `As trajetórias se separam no Ano ${report.divergence.year}, com ${report.divergence.leader === 'A' ? sideA.label : sideB.label} à frente.`
+      ? report.divergence.reconvergedYear !== undefined
+        ? `As trajetórias separaram-se no Ano ${report.divergence.year} e voltaram a se aproximar no Ano ${report.divergence.reconvergedYear}.`
+        : `As trajetórias se separam no Ano ${report.divergence.year}, com ${report.divergence.leader === 'A' ? sideA.label : sideB.label} à frente.`
       : 'As trajetórias não se separam de forma persistente.'
   );
   lines.push(

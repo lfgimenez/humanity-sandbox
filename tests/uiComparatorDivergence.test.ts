@@ -117,3 +117,52 @@ describe('R13: texto da separação', () => {
     expect(divergenceText(d, 'A', 'B', 100, 0.1)).toContain('Depois ela diminui');
   });
 });
+
+describe('U2: separação das trajetórias, regra calibrada', () => {
+  const series = (parts: Array<[number, number]>) => parts.flatMap(([n, g]) => Array.from({ length: n }, () => g));
+
+  it('ignora a diferença que abre nos primeiros 10 anos e depois se fecha', async () => {
+    const { divergenceIgnoredYears } = await import('../src/ui/narrative/comparatorDivergence');
+    // Abre no Ano 3, dura 12 anos e fecha: a regra antiga acusava Ano 3.
+    const gaps = series([[3, 0], [12, 0.8], [85, 0.1]]);
+    expect(findDivergenceYear(rows(gaps))).toBeNull();
+    expect(divergenceIgnoredYears(100)).toBe(10);
+    expect(divergenceIgnoredYears(40)).toBe(4);
+    expect(divergenceIgnoredYears(1000)).toBe(10);
+  });
+
+  it('exige 20 anos seguidos: 15 anos acima do limiar não bastam', () => {
+    const gaps = series([[30, 0], [15, 0.9], [55, 0.1]]);
+    expect(findDivergenceYear(rows(gaps))).toBeNull();
+    const twenty = series([[30, 0], [20, 0.9], [50, 0.9]]);
+    expect(findDivergenceYear(rows(twenty))).toEqual({ year: 30, leader: 'B', gapAtYear: 0.9 });
+  });
+
+  it('perto do fim vale o que resta da série', () => {
+    const gaps = series([[90, 0], [10, -0.7]]);
+    expect(findDivergenceYear(rows(gaps))).toEqual({ year: 90, leader: 'A', gapAtYear: -0.7 });
+  });
+
+  it('avisa quando as trajetórias voltam a se aproximar por 10 anos ou mais', () => {
+    const gaps = series([[20, 0], [25, 1], [30, 0.1], [25, 0.2]]);
+    const d = findDivergenceYear(rows(gaps));
+    expect(d).toEqual({ year: 20, leader: 'B', gapAtYear: 1, reconvergedYear: 45 });
+  });
+
+  it('uma queda curta, de menos de 10 anos, não conta como volta', () => {
+    // 25 anos acima, 6 abaixo, de novo acima até o fim.
+    const gaps = series([[20, 0], [25, 1], [6, 0.1], [49, 1]]);
+    const d = findDivergenceYear(rows(gaps));
+    expect(d?.year).toBe(20);
+    expect(d?.reconvergedYear).toBeUndefined();
+  });
+
+  it('escreve "separaram-se no Ano X e voltaram a se aproximar no Ano Y"', async () => {
+    const { divergenceText } = await import('../src/ui/narrative/comparatorDivergence');
+    const d = { year: 20, leader: 'B' as const, gapAtYear: 1, reconvergedYear: 45 };
+    const t = divergenceText(d, 'A', 'B', 100, 0.2);
+    expect(t).toContain('separaram-se no Ano 20 e voltaram a se aproximar no Ano 45');
+    expect(t).toContain('No Ano 100, B − A é +0,20');
+    expect(divergenceText(null, 'A', 'B', 100)).toContain('20 anos seguidos');
+  });
+});
