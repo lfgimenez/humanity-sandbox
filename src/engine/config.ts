@@ -262,10 +262,10 @@ export const SIMULATION_CONFIG = {
     electionPolicyBand: 0.1,
     /**
      * P2-18: idiosyncratic vote noise (party loyalty, candidate image, local issues). With 0.12 the
-     * vote followed value distance almost deterministically and winners took 84%–92%. At 0.30 the
+     * vote followed value distance almost deterministically and winners took 84%–92%. At 0.295 the
      * winner's median share in the baseline sits near 50%, as in real multi-party elections.
      */
-    electionVoteNoise: 0.3,
+    electionVoteNoise: 0.295,
     /**
      * P2-18: incumbent advantage from controlling the state, scaled by repression × (1 − civil
      * liberty). Free democracies get almost none; semi-authoritarian elections stay lopsided.
