@@ -74,3 +74,4 @@ A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o 
 
 - **População aberta** (F-05): `ScenarioConfig.openPopulation` (padrão `false`). Falta um interruptor na criação de cenário, com o texto "população aberta (chegam colonos quando a cidade é atraente e perdeu gente)". O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. A linha do tempo já recebe eventos `migration` por ano com chegada; o painel pode somar `YearMetrics.immigrants`.
 - **Causa da extinção** (D-26): o texto de fim pode passar a ser "Envelhecimento populacional e fecundidade abaixo da reposição" em histórias que antes diziam "catástrofe". Nada a mudar na interface; só conferir textos fixos que citem a causa antiga.
+- **Versão da nota** (D-28): `SCORE_MODEL_VERSION` (2). Relatórios, exportações e o cache do comparador podem gravar a versão junto da nota e avisar quando compararem notas de versões diferentes.

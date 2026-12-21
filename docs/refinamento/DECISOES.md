@@ -190,3 +190,8 @@ O usuário pediu execução autônoma desta trilha. Cada decisão que o plano re
   - A fecundidade da tecnocracia no Ano 500 (`demographyPacoteC`, M-05) usava só a semente 42 e ficou na mediana de 5 sementes, mesmo limite de 2,2 (item 2).
   - "Pacote #6": a comparação de PIB per capita entre `baseline` e monarquia absoluta passou a usar as 20 sementes do ranking (`RANKING_SEEDS`). O PIB do `baseline` no Ano 500 é bimodal: tecnologia 16 e PIB acima de US$ 500 mil, ou tecnologia 7 a 10 e menos de US$ 140 mil. Com população fechada, o modo baixo aparece em 3 das sementes 5 a 20, mas em 2 ou 3 das sementes 1 a 4. Cinco sementes não representam essa distribuição. O limite não mudou.
   - "Pacote #2": o bloco do comunismo utópico passou a rodar com regime fixo. As asserções medem a riqueza sob a economia comunal. Com regime livre, as sementes 1 e 4 trocam para democracia com economia mista, onde riqueza privada é esperada. A semente 42, a única medida antes, ficava na economia comunal. Os limites não mudaram.
+
+### D-28. K-6: versão do modelo da nota
+- **Decisão:** `src/engine/scoring.ts` exporta `SCORE_MODEL_VERSION = 2`. A versão 1 é o modelo anterior ao Pacote F; a versão 2 é o do Pacote F (D-16 a D-21). Notas calculadas antes do Pacote F não são comparáveis com as da versão 2: a agregação, os componentes e as penalidades mudaram. O `README.md` diz isso na seção da nota, que também foi reescrita para descrever o modelo atual.
+- **Regra:** a versão sobe quando uma mudança em `scoring.ts` move a nota de uma história já guardada. Mudanças no motor que mudam a história, mas não a fórmula, não mudam a versão.
+- **Interface:** gravar a versão junto da nota em relatórios, CSV e cenários exportados fica como pendência em `ACHADOS.md`.

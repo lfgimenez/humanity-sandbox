@@ -86,3 +86,10 @@ describe('Pacote K — item 5: F-05, população aberta', () => {
     );
   }, 120_000);
 });
+
+describe('Pacote K — item 6: versão da nota', () => {
+  it('o modelo da nota do Pacote F é a versão 2', async () => {
+    const scoring = await import('../src/engine/scoring');
+    expect(scoring.SCORE_MODEL_VERSION).toBe(2);
+  });
+});
