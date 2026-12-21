@@ -31,6 +31,23 @@ describe('Interface: análise de sensibilidade (F-04)', () => {
     expect([...values].sort((a, b) => a - b)).toEqual(values);
   });
 
+  it('inclui o valor do cenário base entre os pontos testados e mantém os extremos', () => {
+    const tax = MAIN_PARAMS.find((p) => p.key === 'taxRate')!;
+    const base = getParam(SCENARIO_PRESETS.baseline!, tax);
+    expect(base).toBe(0.25);
+    const values = sweepValues(tax, SWEEP_POINTS, base);
+    expect(values).toEqual([0, 0.25, 0.43, 0.64, 0.85]);
+    // Valor que já é um dos pontos não muda a varredura.
+    expect(sweepValues(tax, SWEEP_POINTS, 0.43)).toEqual(sweepValues(tax));
+    // Valor perto de um extremo troca o ponto interno, não o extremo.
+    const nearMin = sweepValues(tax, SWEEP_POINTS, 0.05);
+    expect(nearMin[0]).toBe(0);
+    expect(nearMin[nearMin.length - 1]).toBe(0.85);
+    expect(nearMin).toContain(0.05);
+    expect(nearMin).toHaveLength(SWEEP_POINTS);
+    expect([...nearMin].sort((a, b) => a - b)).toEqual(nearMin);
+  });
+
   it('respeita a faixa própria do multiplicador de eficiência', () => {
     const eff = ALL_PARAMS.find((p) => p.key === 'productiveEfficiency')!;
     expect(sweepValues(eff)).toEqual([0.5, 0.75, 1, 1.25, 1.5]);

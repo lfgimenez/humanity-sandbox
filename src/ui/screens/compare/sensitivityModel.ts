@@ -33,11 +33,25 @@ export function sweepRange(spec: ParamSpec): { min: number; max: number } {
   return { min: spec.min ?? 0, max: spec.max ?? 1 };
 }
 
-/** Cinco valores igualmente espaçados entre o mínimo e o máximo do controle, com duas casas. */
-export function sweepValues(spec: ParamSpec, points = SWEEP_POINTS): number[] {
+/**
+ * Cinco valores igualmente espaçados entre o mínimo e o máximo do controle, com duas casas.
+ * Com `baseValue` (o valor do cenário atual), o ponto interno mais próximo dá lugar a ele, para
+ * que a curva sempre mostre o cenário de partida. Os extremos da faixa ficam.
+ */
+export function sweepValues(spec: ParamSpec, points = SWEEP_POINTS, baseValue?: number): number[] {
   const { min, max } = sweepRange(spec);
   const n = Math.max(2, Math.floor(points));
-  return Array.from({ length: n }, (_, i) => Math.round((min + ((max - min) * i) / (n - 1)) * 100) / 100);
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  const values = Array.from({ length: n }, (_, i) => round2(min + ((max - min) * i) / (n - 1)));
+  if (baseValue === undefined || !Number.isFinite(baseValue)) return values;
+  const base = round2(Math.min(max, Math.max(min, baseValue)));
+  if (values.includes(base) || n < 3) return values;
+  let nearest = 1;
+  for (let i = 2; i < n - 1; i += 1) {
+    if (Math.abs(values[i]! - base) < Math.abs(values[nearest]! - base)) nearest = i;
+  }
+  values[nearest] = base;
+  return values.sort((a, b) => a - b);
 }
 
 /** Cenário igual ao base, só com o controle trocado. O id muda para não herdar a leitura de um modelo pronto. */
