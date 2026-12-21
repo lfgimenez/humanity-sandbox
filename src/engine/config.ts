@@ -310,7 +310,9 @@ function isCircularEconomy(econ?: EconomyRef): boolean {
 
 export function computeEffectiveEconomyTech(technology: number, econ?: EconomyRef): number {
   if (isCircularEconomy(econ) && technology > 1.5) {
-    return 1.5 + Math.pow(technology - 1.5, 0.65);
+    // M-34: concave curve with slope 1 at 1.5, so it never exceeds the real technology
+    // (the old 1.5 + (T − 1.5)^0.65 raised it between 1.5 and 2.5).
+    return 1.5 + (Math.pow(1 + (technology - 1.5), 0.65) - 1) / 0.65;
   }
   return technology;
 }

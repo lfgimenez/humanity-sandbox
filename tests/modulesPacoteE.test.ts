@@ -13,6 +13,7 @@ import {
 } from '../src/engine/institutions';
 import { religiousWageDiscrimination } from '../src/engine/economy';
 import { religiousPersecutionPressure } from '../src/engine/events';
+import { computeEffectiveEconomyTech } from '../src/engine/config';
 import { applyDecreeToState, DECREE_MIN_INTERVAL_YEARS } from '../src/engine/decrees';
 import { createSimulation, runSimulation, stepYear } from '../src/engine/simulation';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
@@ -316,5 +317,15 @@ describe('Pacote E — M-33: código morto removido', () => {
     }
     const loader = readFileSync(join(process.cwd(), 'src', 'data', 'loader.ts'), 'utf8');
     expect(loader.includes("includes('médic')")).toBe(false);
+  });
+});
+
+describe('Pacote E — M-34: curva verde não aumenta a tecnologia efetiva', () => {
+  it('a tecnologia efetiva da economia circular nunca passa da real e é contínua em 1,5', () => {
+    const circular = { circularEconomy: true };
+    for (let t = 1.5; t <= 12; t += 0.05) {
+      expect(computeEffectiveEconomyTech(t, circular)).toBeLessThanOrEqual(t + 1e-9);
+    }
+    expect(computeEffectiveEconomyTech(1.501, circular) - 1.5).toBeCloseTo(0.001, 4);
   });
 });
