@@ -207,10 +207,12 @@ export const SIMULATION_CONFIG = {
     familyPolicyFullLoss: 0.4,
     /**
      * E3a: the reference the loss is measured against is the population peak, decayed by this share per
-     * year. At 0 it is the peak since year 0. The old 100-year window forgot a slow decline: the reference
-     * fell with the population and the response faded. Any decay does the same, only slower.
+     * year (0 = the peak since year 0). The old 100-year window forgot a slow decline: the reference fell
+     * with the population and the response faded. At 0.0008 the reference keeps 92% of the peak after a
+     * century and 45% after a millennium. At 0, a city that peaked high and settled lower kept the full
+     * response for ever, and the technocracy ended year 500 with a fertility above 2.2.
      */
-    familyPolicyReferenceDecayPerYear: 0,
+    familyPolicyReferenceDecayPerYear: 0.0008,
     /**
      * E1: the family policy is paid by the public budget. Yearly cost per woman aged 15 to 49, per unit
      * of fertility boost (multiplier − 1), as a share of GDP per capita. With about 22% of the city being

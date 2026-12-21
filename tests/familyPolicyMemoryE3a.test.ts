@@ -9,7 +9,7 @@ import { SCENARIO_PRESETS } from '../src/scenarios/presets';
 const cohortData = rawCohort as RawHumanityData;
 
 describe('E3a: a política familiar não esquece um declínio lento', () => {
-  it('a referência é o pico desde o Ano 0, e a resposta segue completa depois de séculos de declínio', () => {
+  it('a referência guarda o pico com decaimento lento, e a resposta segue completa depois de séculos de declínio', () => {
     // The aging metropolis shrinks slowly for centuries: the old 100-year window let the reference fall
     // with the population, and the response faded.
     const st = createSimulation(
@@ -26,7 +26,8 @@ describe('E3a: a política familiar não esquece um declínio lento', () => {
       const decay = SIMULATION_CONFIG.fertility.familyPolicyReferenceDecayPerYear;
       expect(st.city.familyPolicyReferencePopulation).toBeGreaterThanOrEqual(peak * (1 - decay) ** y - 1e-9);
       const pop = st.metrics[st.metrics.length - 1]!.population;
-      if (pop > 0 && pop <= peak * (1 - SIMULATION_CONFIG.fertility.familyPolicyFullLoss) * 0.9) {
+      const reference = st.city.familyPolicyReferencePopulation!;
+      if (pop > 0 && pop <= reference * (1 - SIMULATION_CONFIG.fertility.familyPolicyFullLoss) * 0.9) {
         const full = computeFamilyPolicyFertilityMultiplier({
           population: 1,
           recentPeakPopulation: 100,
