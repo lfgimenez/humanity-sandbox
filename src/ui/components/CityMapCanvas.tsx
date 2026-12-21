@@ -670,10 +670,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           : 'relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface'
       }
     >
-      {/* Canvas Viewport */}
-      <div ref={containerRef} className="relative flex-1 overflow-hidden">
-      {/* Controles flutuantes do mapa (D-05) */}
-      <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-start justify-between gap-2 text-[13px]">
+      {/* Controles do mapa (D-05), em barra própria para não cobrir os rótulos dos distritos */}
+      <div className="z-10 flex flex-wrap items-start justify-between gap-2 border-b border-border bg-surface px-2 py-1.5 text-[13px]">
         <div className="flex flex-wrap items-center gap-1.5 rounded-control border border-border bg-surface/90 p-1 backdrop-blur-xs">
           <label className="flex items-center gap-1.5 font-medium text-muted">
             <Layers className="h-3.5 w-3.5" />
@@ -751,6 +749,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           </button>
         </div>
       </div>
+      {/* Canvas Viewport */}
+      <div ref={containerRef} className="relative flex-1 overflow-hidden">
 
         <canvas
           ref={canvasRef}
