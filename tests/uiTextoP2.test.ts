@@ -21,3 +21,22 @@ describe('P2-15: eixo de valores sem zero negativo', () => {
     expect(formatSigned(-0.3, 1)).toBe('−0,3');
   });
 });
+
+import { ppChangeTone, truncateAtWord } from '../src/ui/utils/seculosModel';
+
+describe('P2-17: Séculos', () => {
+  it('variação pequena de pontos percentuais é neutra', () => {
+    expect(ppChangeTone(-1)).toBe('neutral');
+    expect(ppChangeTone(1.9)).toBe('neutral');
+    expect(ppChangeTone(-5)).toBe('bad');
+    expect(ppChangeTone(5)).toBe('good');
+  });
+  it('corta no limite de palavra com reticências', () => {
+    expect(truncateAtWord('curto', 74)).toBe('curto');
+    const out = truncateAtWord('A coalizão venceu com plataforma de reformas amplas e estáveis', 30);
+    expect(out.endsWith('…')).toBe(true);
+    expect(out).toBe('A coalizão venceu com…');
+    expect(out).not.toMatch(/ pl…$/);
+    expect(out.length).toBeLessThanOrEqual(31);
+  });
+});

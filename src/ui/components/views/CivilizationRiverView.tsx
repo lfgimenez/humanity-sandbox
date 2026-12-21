@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import type { SimulationEvent, YearMetrics } from '../../../engine/types';
 import { RELIGION_COLORS_UI } from '../../utils/colors';
-import { fixedKey, formatNum, formatUsdText } from '../../utils/format';
+import { classifyEvent } from '../../utils/eventMarks';
+import { ppChangeTone, truncateAtWord, type DeltaTone } from '../../utils/seculosModel';
+import { fixedKey, formatNum, formatSigned, formatUsdText } from '../../utils/format';
 import { CHART } from '../../theme/chartColors';
 
 interface CivilizationRiverViewProps {
@@ -27,6 +29,8 @@ function normalizePercentages(vals: number[]): number[] {
   if (sum <= 0) return vals.map((_, i) => (i === 0 ? 100 : 0));
   return vals.map((v) => (v / sum) * 100);
 }
+
+const PP_TONE_CLASS: Record<DeltaTone, string> = { good: 'text-good', bad: 'text-bad', neutral: 'text-muted' };
 
 export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
   metrics,
@@ -152,12 +156,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
         seenYears.add(ev.year);
         raw.push({
           year: ev.year,
-          label:
-            ev.type === 'regime_change'
-              ? `Ano ${ev.year} · Ruptura`
-              : ev.type === 'civilization_end'
-                ? `Ano ${ev.year} · Colapso`
-                : `Ano ${ev.year} · Evento`,
+          label: `Ano ${ev.year} · ${classifyEvent(ev)?.labelPt ?? 'Evento'}`,
           color: ev.type === 'regime_change' ? CHART.vermilion : CHART.pink,
         });
       }
@@ -253,7 +252,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
           (e.type === 'regime_change' || e.type === 'global_event' || e.type === 'election')
       );
       const headlinePt = majEv
-        ? majEv.descriptionPt.slice(0, 74)
+        ? truncateAtWord(majEv.descriptionPt, 74)
         : mEnd.population >= mStart.population
           ? 'Estabilidade institucional com crescimento demográfico gradual.'
           : 'Estabilidade institucional com retração ou envelhecimento demográfico.';
@@ -340,7 +339,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
-              Rio da Civilização — Linha do Tempo Histórica (0 → {maxYear}a)
+              Rio da Civilização — Linha do Tempo Histórica (Ano 0 a {maxYear})
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -572,12 +571,12 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
                           {d.deltaGdpPct >= 0 ? `+${formatNum(d.deltaGdpPct, 0)}%` : `${formatNum(d.deltaGdpPct, 0)}%`} PIB
                         </span>
                         {' · '}
-                        <span className={d.deltaLegPp >= 0 ? 'text-good' : 'text-bad'}>
-                          {d.deltaLegPp >= 0 ? `+${formatNum(d.deltaLegPp, 0)}` : formatNum(d.deltaLegPp, 0)}pp Legit
+                        <span className={PP_TONE_CLASS[ppChangeTone(d.deltaLegPp)]}>
+                          {formatSigned(d.deltaLegPp, 0)} p.p. de legitimidade
                         </span>
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[13px] text-muted">
+                    <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">
                       {d.headlinePt}
                     </p>
                   </button>
