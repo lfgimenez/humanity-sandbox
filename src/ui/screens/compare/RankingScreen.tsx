@@ -29,6 +29,8 @@ import {
   resolveWeightChoice,
   weightsPercent,
 } from './rankingModel';
+import { RankingReportModal } from './RankingReportModal';
+import { buildRankingReport } from './rankingReport';
 import { RankingTable } from './RankingTable';
 import type { RankingController } from './useRanking';
 
@@ -99,6 +101,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [rankingReportOpen, setRankingReportOpen] = useState(false);
   const [detailResult, setDetailResult] = useState<MonteCarloResult | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 
@@ -184,6 +187,20 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const changes = useMemo(
     () => (previousProfile ? rankChanges(rows, previousProfile.ranks) : null),
     [rows, previousProfile]
+  );
+  // R11: o relatório do ranking repondera as notas já calculadas; não roda nada de novo.
+  const rankingReport = useMemo(
+    () =>
+      rankingReportOpen && ranking.entries.length > 0
+        ? buildRankingReport({
+            entries: ranking.entries,
+            weights: choice.weights,
+            profileLabel: choice.label,
+            runs: ranking.lastJob?.runs ?? runs,
+            years: ranking.lastJob?.years ?? years,
+          })
+        : null,
+    [rankingReportOpen, ranking.entries, weightsKey, choice.label, ranking.lastJob, runs, years]
   );
   const detail = detailKey ? (entries.find((e) => e.key === detailKey) ?? null) : null;
   const detailYears = ranking.lastJob?.years ?? years;
@@ -283,6 +300,13 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                 changes={changes}
                 previousLabel={previousProfile?.label ?? null}
               />
+              {!running && (
+                <div className="flex justify-end">
+                  <Button variant="secondary" onClick={() => setRankingReportOpen(true)}>
+                    Relatório do ranking
+                  </Button>
+                </div>
+              )}
               {headerJob && (
                 <p className="text-[12px] text-muted">
                   Sementes 1 a {headerJob.runs}, as mesmas para todos os cenários. A faixa vai do percentil 10 ao 90.
@@ -523,6 +547,11 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
           )}
         </div>
       </Modal>
+      <RankingReportModal
+        open={rankingReportOpen}
+        onClose={() => setRankingReportOpen(false)}
+        report={rankingReport}
+      />
       <MonteCarloReportModal open={reportOpen} onClose={() => setReportOpen(false)} report={report} narrative={narrative} />
     </div>
   );
