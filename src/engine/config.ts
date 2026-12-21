@@ -242,6 +242,13 @@ export const SIMULATION_CONFIG = {
      * points of happiness for a devout believer.
      */
     templeFundingFitBonus: 0.3,
+    /**
+     * E2b: religious instruction takes school hours. At full religious education
+     * (`religiousPolicy.religiousEducation` = 1) this share of the school budget per student goes to it and
+     * not to secular schooling. Confessional curricula give religion 15% to 25% of the school week; a
+     * confessional state at 0.85 loses 12.75% of secular schooling, a secular state at 0.05 loses 0.75%.
+     */
+    religiousEducationSchoolShare: 0.15,
     tieDriftRate: 0.004,
     institutionalDriftRate: 0.01,
     educationTraditionDecay: 0.012,

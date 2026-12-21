@@ -591,13 +591,18 @@ export function stepYear(
   }
 
   // 6. Education
+  // E2b: religious instruction takes part of the school budget away from secular schooling.
+  const religiousSchoolShare = state.activeReligionPolicy.stateAtheism
+    ? 0
+    : SIMULATION_CONFIG.culture.religiousEducationSchoolShare *
+      Math.max(0, Math.min(1, state.activeReligionPolicy.religiousEducation));
   runEducationStep(
     nextYear,
     state.persons,
     state.city,
     state.activeGovernment,
     state.activeEconomy,
-    educationBudgetPerStudent,
+    educationBudgetPerStudent * (1 - religiousSchoolShare),
     prngEconomy
   );
 
