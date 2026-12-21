@@ -697,7 +697,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-semibold text-on-accent hover:bg-accent disabled:opacity-40"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {isPlaying ? 'Pausar' : 'Play'}
+            {isPlaying ? 'Pausar' : 'Reproduzir'}
           </button>
           <button
             type="button"
@@ -709,7 +709,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             }}
             className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
-            +1a
+            +1 ano
           </button>
           <button
             type="button"
@@ -721,7 +721,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
             <FastForward className="h-3 w-3" />
-            +10a
+            +10 anos
           </button>
           <button
             type="button"
@@ -732,7 +732,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             }}
             className="rounded border border-border px-2 py-1 font-medium hover:bg-raised disabled:opacity-40"
           >
-            +60a
+            +60 anos
           </button>
           <button
             type="button"
@@ -744,7 +744,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
             className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-2.5 py-1 font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <FileText className="h-3 w-3" />
-            Relatório
+            Relatório da comparação
           </button>
         </div>
       </div>
