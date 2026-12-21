@@ -4,6 +4,7 @@ import {
   Copy,
   Download,
   KeyRound,
+  Link2,
   RefreshCw,
   Sparkles,
   X,
@@ -32,7 +33,26 @@ import {
   type ReportMetricRow,
 } from '../narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
-import { formatNum, formatUsd } from '../utils/format';
+import { formatNum, formatUsdText } from '../utils/format';
+import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { scoreWaterfall } from '../narrative/reportInsights';
+import { ReportSection } from './report/ReportSection';
+import { ScoreWaterfall } from './report/ScoreWaterfall';
+import { TurningPoints } from './report/TurningPoints';
+import { SeedPlacementBlock } from './report/SeedPlacementBlock';
+import { VerdictBlock } from './report/VerdictBlock';
+import { WinnersLosersBlock } from './report/WinnersLosersBlock';
+import { HumanCostBlock } from './report/HumanCostBlock';
+import { PoliticsBlock } from './report/PoliticsBlock';
+import { RisksBlock } from './report/RisksBlock';
+import { SensitivityBlock } from './report/SensitivityBlock';
+import { useReportSensitivity } from '../hooks/useReportSensitivity';
+import { reportSummaryLines, reportYearlyCsv, reproducibleLink } from '../narrative/reportFormat';
+import { triggerFileDownload } from '../utils/scenarioIO';
+import { Button } from '../primitives/Button';
+import { AgePyramidChart, PillarLinesChart, RegimeBand } from './report/ReportCharts';
+import { agePyramid, regimeSpans, winnersAndLosers } from '../narrative/reportPeople';
+import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -51,6 +71,8 @@ interface NarrativeSummaryModalProps {
   city?: CityState | null;
   currentSnapshots?: PersonYearSnapshot[];
   personsMetaMap?: Map<number, PersonStaticMeta>;
+  /** R5, R10: retrato de um ano qualquer (Ano 0 e ano final). */
+  loadSnapshots?: (year: number) => Promise<PersonYearSnapshot[]>;
   narrative: NarrativeController;
 }
 
@@ -71,10 +93,64 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   city,
   currentSnapshots,
   personsMetaMap,
+  loadSnapshots,
   narrative,
 }) => {
   const [modalTab, setModalTab] = useState<ModalTab>('report');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const band = useSeedBand(scenario);
+  const sens = useReportSensitivity(scenario);
+  const [snapPair, setSnapPair] = useState<{
+    endYear: number;
+    y0: PersonYearSnapshot[];
+    yN: PersonYearSnapshot[];
+  } | null>(null);
+  const [snapLoading, setSnapLoading] = useState(false);
+  const lastYear = metrics[metrics.length - 1]?.year ?? 0;
+  const firstYear = metrics[0]?.year ?? 0;
+
+  // Retratos do Ano 0 e do ano final, carregados uma vez por abertura do relatório.
+  useEffect(() => {
+    if (!open || !loadSnapshots || metrics.length < 2) return;
+    if (snapPair && snapPair.endYear === lastYear) return;
+    let cancelled = false;
+    setSnapLoading(true);
+    Promise.all([loadSnapshots(firstYear), loadSnapshots(lastYear)])
+      .then(([y0, yN]) => {
+        if (!cancelled) setSnapPair({ endYear: lastYear, y0, yN });
+      })
+      .catch(() => {
+        if (!cancelled) setSnapPair(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSnapLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // snapPair fica fora das dependências: ele é o resultado desta carga.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loadSnapshots, firstYear, lastYear, metrics.length, scenario]);
+
+  const winners = useMemo(() => {
+    if (!open || !snapPair || !personsMetaMap || metrics.length < 2) return null;
+    return winnersAndLosers({
+      snap0: snapPair.y0,
+      snapN: snapPair.yN,
+      meta: personsMetaMap,
+      startYear: firstYear,
+      endYear: snapPair.endYear,
+      priceIndex0: metrics[0]!.priceIndex,
+      priceIndexN: metrics[metrics.length - 1]!.priceIndex,
+    });
+  }, [open, snapPair, personsMetaMap, metrics, firstYear]);
+
+  const pyramid = useMemo(
+    () => (open && snapPair && personsMetaMap ? agePyramid(snapPair.y0, snapPair.yN, personsMetaMap) : null),
+    [open, snapPair, personsMetaMap]
+  );
+  const spans = useMemo(() => (open ? regimeSpans(metrics) : []), [open, metrics]);
 
   const facts = useMemo(() => {
     if (!open) return null;
@@ -134,6 +210,37 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     personsMetaMap,
   ]);
 
+  const scoreParts = useMemo(
+    () => (fullReport ? scoreDecomposition(fullReport.score) : null),
+    [fullReport]
+  );
+
+  const waterfall = useMemo(
+    () => (fullReport ? scoreWaterfall(fullReport.score) : null),
+    [fullReport]
+  );
+
+  const link = useMemo(() => {
+    if (!open || !fullReport) return null;
+    const base = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+    return reproducibleLink(scenario, base, fullReport.politics?.decrees ?? []);
+  }, [open, fullReport, scenario]);
+
+  const reportExtras = useMemo(
+    () => ({
+      link,
+      band: band.summary ? { summary: band.summary, years: band.years } : null,
+      winners,
+      sensitivity: sens.effects ? { effects: sens.effects, years: sens.years } : null,
+    }),
+    [band.summary, band.years, winners, sens.effects, sens.years, link]
+  );
+
+  const summaryLines = useMemo(
+    () => (fullReport ? reportSummaryLines(fullReport, reportExtras) : []),
+    [fullReport, reportExtras]
+  );
+
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
   const cachedResult = summaryKey ? narrative.summaryCache[summaryKey] : undefined;
   const isLoading = Boolean(summaryKey && narrative.loadingSummaryKey === summaryKey);
@@ -158,7 +265,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
   const handleCopyMarkdown = async () => {
     if (!activeResult || !fullReport) return;
-    const md = formatReportAsMarkdown(fullReport, activeResult.text);
+    const md = formatReportAsMarkdown(fullReport, activeResult.text, reportExtras);
     try {
       await navigator.clipboard.writeText(md);
       setCopied(true);
@@ -168,9 +275,29 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     }
   };
 
+  const handleDownloadCsv = () => {
+    if (!fullReport) return;
+    triggerFileDownload(
+      `relatorio-${scenario.id}-ano-${fullReport.endYear}.csv`,
+      reportYearlyCsv(metrics, fullReport.yearScores),
+      'text/csv;charset=utf-8'
+    );
+  };
+
+  const handleCopyLink = async () => {
+    if (!link?.url) return;
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Área de transferência indisponível
+    }
+  };
+
   const handleDownloadMarkdown = () => {
     if (!activeResult || !fullReport) return;
-    const md = formatReportAsMarkdown(fullReport, activeResult.text);
+    const md = formatReportAsMarkdown(fullReport, activeResult.text, reportExtras);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -193,7 +320,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 id="narrative-summary-title"
                 className="text-sm font-bold text-ink"
               >
-                Relatório Completo do Cenário & Narrativa
+                Relatório da simulação
               </h2>
               {fullReport && (
                 <p className="text-[13px] text-muted">
@@ -227,7 +354,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                Relatório Completo
+                Relatório
               </button>
               <button
                 type="button"
@@ -241,7 +368,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
-                <span>Configurar Gemini API</span>
+                <span>Análise com IA</span>
                 {narrative.hasApiKey && (
                   <span className="h-1.5 w-1.5 rounded-full bg-good" />
                 )}
@@ -251,7 +378,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fechar relatório e narrativa"
+              aria-label="Fechar relatório"
               className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
             >
               <X className="h-4 w-4" />
@@ -283,43 +410,87 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
                   <div className="flex flex-wrap gap-3 tabular-nums text-[13px] text-muted">
                     <span>
-                      Ano final: <strong>{formatNum(fullReport.score.finalSnapshotScore, 2)}</strong>
+                      Pilares: <strong>{formatNum(scoreParts!.pillars, 2)}</strong>
+                    </span>
+                    <span className={scoreParts!.deductions > 0 ? 'text-bad' : undefined}>
+                      Descontos: <strong>−{formatNum(scoreParts!.deductions, 2)}</strong>
                     </span>
                     <span>
-                      Média trajetória:{' '}
-                      <strong>{formatNum(fullReport.score.trajectoryAverageScore, 2)}</strong>
+                      Nota: <strong>{formatNum(scoreParts!.overall, 2)}</strong>
                     </span>
-                    {fullReport.score.regimePenalty > 0 && (
-                      <span className="text-bad">
-                        Penalidade rupturas:{' '}
-                        <strong>−{formatNum(fullReport.score.regimePenalty, 2)}</strong>
-                      </span>
-                    )}
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                  {fullReport.score.pillars.map((p) => (
-                    <div
-                      key={p.key}
-                      title={p.descriptionPt}
-                      className="rounded-lg border border-control bg-surface px-2.5 py-1.5 tabular-nums"
-                    >
-                      <div className="truncate text-[13px] font-semibold text-muted">
-                        {p.labelPt}
-                      </div>
-                      <div className="mt-0.5 flex items-baseline justify-between">
-                        <span className="text-[13px] font-bold text-ink">
-                          {formatNum(p.score, 2)}
-                        </span>
-                        <span className="text-[13px] text-muted">
-                          {Math.round(p.weight * 100)}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
+
+              <section aria-labelledby="relatorio-sumario" className="rounded-xl border border-border bg-surface p-3.5">
+                <h3 id="relatorio-sumario" className="m-0 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Sumário
+                </h3>
+                <ul className="m-0 mt-1.5 flex list-disc flex-col gap-0.5 pl-4 text-ink">
+                  {summaryLines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={handleDownloadCsv}>
+                    <Download className="h-3.5 w-3.5" />
+                    Dados anuais (.csv)
+                  </Button>
+                  <Button variant="secondary" disabled={!link?.url} onClick={() => void handleCopyLink()}>
+                    {linkCopied ? <Check className="h-3.5 w-3.5 text-good" /> : <Link2 className="h-3.5 w-3.5" />}
+                    {linkCopied ? 'Link copiado' : 'Copiar link que reproduz'}
+                  </Button>
+                  {link && <span className="text-muted">{link.notePt}</span>}
+                </div>
+              </section>
+
+              {fullReport.verdict && <VerdictBlock verdict={fullReport.verdict} band={band} />}
+
+              <ReportSection id="relatorio-semente" title="Onde esta semente cai">
+                <SeedPlacementBlock
+                  band={band}
+                  overall={fullReport.score.overall}
+                  runYears={fullReport.endYear - fullReport.startYear}
+                  decreesCount={fullReport.decreesCount}
+                />
+              </ReportSection>
+
+              <ReportSection id="relatorio-cascata" title="Cascata da nota">
+                <ScoreWaterfall steps={waterfall!} score={fullReport.score} />
+              </ReportSection>
+
+              <ReportSection id="relatorio-virada" title="Pontos de virada">
+                <TurningPoints data={fullReport.turningPoints} />
+              </ReportSection>
+
+              <ReportSection id="relatorio-graficos" title="Gráficos">
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Pilares ano a ano (0 a 10)</h4>
+                    <PillarLinesChart series={fullReport.yearScores} />
+                  </div>
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Regimes e eventos</h4>
+                    <RegimeBand
+                      spans={spans}
+                      events={events}
+                      startYear={fullReport.startYear}
+                      endYear={fullReport.endYear}
+                    />
+                  </div>
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Pirâmide etária</h4>
+                    {pyramid ? (
+                      <AgePyramidChart rows={pyramid} startYear={fullReport.startYear} endYear={fullReport.endYear} />
+                    ) : (
+                      <p className="m-0 text-muted">
+                        {snapLoading ? 'Carregando os retratos...' : 'Retratos do Ano 0 e do ano final indisponíveis.'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </ReportSection>
 
               {/* 6 Key KPIs (single-line values, no awkward wraps) */}
               <div className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3 lg:grid-cols-6">
@@ -330,10 +501,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 />
                 <HeroKpiCard
                   label="PIB / capita"
-                  value={formatUsd(
-                    metrics[metrics.length - 1]?.gdpPerCapita ?? 0
-                  )}
-                  sub={`Início: ${formatUsd(metrics[0]?.gdpPerCapita ?? 0)}`}
+                  value={formatUsdText(metrics[metrics.length - 1]?.gdpPerCapita ?? 0)}
+                  sub={`Início: ${formatUsdText(metrics[0]?.gdpPerCapita ?? 0)}`}
                 />
                 <HeroKpiCard
                   label="Gini (Renda)"
@@ -434,7 +603,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       onClick={() => setModalTab('gemini')}
                       className="text-[13px] font-medium text-accent hover:underline"
                     >
-                      Inserir chave Gemini na aba de configuração
+                      Configurar a chave do Gemini
                     </button>
                   )}
 
@@ -485,6 +654,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               </section>
 
+              <ReportSection id="relatorio-indicadores" title={`Indicadores do Ano ${fullReport.startYear} ao Ano ${fullReport.endYear}`}>
               {/* Detailed Comparative Tables */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <MetricTableCard
@@ -499,7 +669,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   startYear={fullReport.startYear}
                   endYear={fullReport.endYear}
                   rows={fullReport.societyRows}
-                  footnote={`Regime: ${fullReport.governmentEndPt} (${fullReport.governmentAlignmentPt}) · Política: ${fullReport.religiousPolicyPt} · Governante: ${fullReport.finalRulerLabelPt}.`}
+                  footnote={`Regime: ${fullReport.governmentEndPt}${fullReport.governingPlatformPt ? ` · Governo: ${fullReport.governingPlatformPt}` : ''} · Política religiosa: ${fullReport.religiousPolicyPt} · Governante: ${fullReport.finalRulerLabelPt}.`}
                 />
               </div>
 
@@ -510,7 +680,35 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 rows={fullReport.economyRows}
                 footnote={`Sistema econômico: ${fullReport.economyEndPt}.`}
               />
+              </ReportSection>
 
+              <ReportSection id="relatorio-ganhos" title="Quem ganhou e quem perdeu">
+                <WinnersLosersBlock data={winners} loading={snapLoading} />
+              </ReportSection>
+
+              {fullReport.humanCost && (
+                <ReportSection id="relatorio-custo" title="Custo humano">
+                  <HumanCostBlock data={fullReport.humanCost} />
+                </ReportSection>
+              )}
+
+              {fullReport.politics && (
+                <ReportSection id="relatorio-politica" title="Política com medida">
+                  <PoliticsBlock data={fullReport.politics} />
+                </ReportSection>
+              )}
+
+              {fullReport.risks && (
+                <ReportSection id="relatorio-riscos" title="Riscos à frente">
+                  <RisksBlock data={fullReport.risks} />
+                </ReportSection>
+              )}
+
+              <ReportSection id="relatorio-sensibilidade" title="O que mudaria esta história">
+                <SensitivityBlock sens={sens} />
+              </ReportSection>
+
+              <ReportSection id="relatorio-sociedade" title="Religiões, valores e faixas de renda">
               {/* Breakdown Grid: Religions + Values + Income Brackets */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 {/* Religions */}
@@ -604,7 +802,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               </div>
+              </ReportSection>
 
+              <ReportSection id="relatorio-linhagens" title="Distritos, linhagens e líderes">
               {/* Districts + Lineages & Leaders */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {city && (
@@ -647,7 +847,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 <div className="rounded-xl border border-border bg-surface p-3.5">
                   <div className="mb-2 flex items-center justify-between">
                     <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Top 5 Linhagens & Líderes
+                      Linhagens e líderes
                     </h4>
                     {fullReport.survivingLineagesCount !== null && (
                       <span className="tabular-nums text-[13px] font-semibold text-accent">
@@ -669,7 +869,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                             <span className="text-muted">
                               <strong>{l.descendants}</strong>{' '}
                               {pluralPt(l.descendants, 'descendente', 'descendentes')} ·{' '}
-                              {formatUsd(l.wealth)}
+                              {formatUsdText(l.wealth)}
                             </span>
                           </li>
                         ))}
@@ -701,7 +901,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   )}
                 </div>
               </div>
+              </ReportSection>
 
+              <ReportSection id="relatorio-marcos" title="Marcos da trajetória" defaultOpen={false}>
               {/* Trajectory Milestones Table */}
               {fullReport.trajectoryCheckpoints.length > 0 && (
                 <div className="rounded-xl border border-border bg-surface p-3.5">
@@ -745,6 +947,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               )}
+              </ReportSection>
 
               {/* Society Challenges */}
               {fullReport.challengesSummary.length > 0 && (
@@ -790,6 +993,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
               )}
 
+              <ReportSection id="relatorio-historia" title="Marcos históricos" defaultOpen={false}>
               {/* Historical Milestones */}
               {fullReport.timelineMilestones.length > 0 && (
                 <div className="rounded-xl border border-border bg-surface p-3.5">
@@ -816,6 +1020,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   </div>
                 </div>
               )}
+              </ReportSection>
             </>
           )}
 
@@ -830,13 +1035,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[13px] text-muted">
-          <span>
-            Cache em memória: {Object.keys(narrative.diaryCache).length}{' '}
-            {pluralPt(Object.keys(narrative.diaryCache).length, 'diário', 'diários')} ·{' '}
-            {Object.keys(narrative.bioCache).length}{' '}
-            {pluralPt(Object.keys(narrative.bioCache).length, 'biografia', 'biografias')}
-          </span>
+        <div className="flex items-center justify-end border-t border-border px-5 py-2.5 text-[13px] text-muted">
           <button
             type="button"
             onClick={onClose}

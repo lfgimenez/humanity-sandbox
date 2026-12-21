@@ -22,7 +22,39 @@ import type {
   ValuesAxes,
   YearMetrics,
 } from '../../engine/types';
-import { DISTRICT_LABELS, formatNum, formatUsd } from '../utils/format';
+import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
+import type { SeedScoreSummary } from '../../engine/seedScores';
+import {
+  humanCost,
+  humanCostMarkdown,
+  winnersMarkdown,
+  type HumanCost,
+  type WinnersLosers,
+} from './reportPeople';
+import { questionFor } from '../copy/presetQuestions';
+import { reportSummaryLines } from './reportFormat';
+import {
+  bandCaveats,
+  buildVerdict,
+  politicsMarkdown,
+  politicsSummary,
+  risksAhead,
+  risksMarkdown,
+  sensitivityMarkdown,
+  type ControlEffect,
+  type PoliticsSummary,
+  type RisksAhead,
+  verdictConfidence,
+  type Verdict,
+  scoreWaterfall,
+  seedPlacement,
+  turningPoints,
+  turningPointsMarkdown,
+  yearlyScores,
+  type TurningPoint,
+  type YearScorePoint,
+} from './reportInsights';
+import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export function pluralPt(count: number, singular: string, plural: string): string {
@@ -77,6 +109,8 @@ export interface ScenarioFullReport {
   economyEndPt: string;
   religiousPolicyPt: string;
   governmentAlignmentPt: string;
+  /** P2-12: plataforma de quem governa (última eleição ou estilo do governante), separada do regime. */
+  governingPlatformPt: string | null;
   polarizationPct: number;
   finalRulerLabelPt: string;
   score: ScenarioScoreResult;
@@ -120,6 +154,18 @@ export interface ScenarioFullReport {
     annualScore: string;
   }>;
   timelineMilestones: Array<{ year: number; categoryPt: string; descriptionPt: string }>;
+  /** Nota do ano e pilares em cada ano (R4, R10). */
+  yearScores: YearScorePoint[];
+  /** R1: resposta à pergunta do cenário e três evidências (a confiança depende da faixa). */
+  verdict: Verdict | null;
+  /** R7: alternância, margem, duração dos governos, polarização e decretos. */
+  politics: PoliticsSummary | null;
+  /** R8: tendência do ambiente e do solo, fecundidade e dependência. */
+  risks: RisksAhead | null;
+  /** R6: mortes por causa, mortes prematuras e anos de vida perdidos. */
+  humanCost: HumanCost | null;
+  /** R4: maiores subidas e quedas da nota do ano. */
+  turningPoints: { rises: TurningPoint[]; falls: TurningPoint[] };
 }
 
 function computeAdaptiveReportInfantMortalityRate(metrics: YearMetrics[]): number {
@@ -212,8 +258,7 @@ function makeUsdRow(
 ): ReportMetricRow {
   const diff = Math.round(endNum) - Math.round(startNum);
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
-  const deltaText =
-    diff === 0 ? 'US$ 0' : `${sign}US$ ${Math.abs(diff).toLocaleString('pt-BR')}`;
+  const deltaText = diff === 0 ? 'US$ 0' : `${sign}US$ ${formatUsdShort(Math.abs(diff))}`;
   let deltaTone: ReportMetricRow['deltaTone'] = 'neutral';
   if (diff !== 0 && higherIsBetter !== 'neutral') {
     deltaTone =
@@ -224,11 +269,77 @@ function makeUsdRow(
 
   return {
     label,
-    startValue: formatUsd(startNum),
-    endValue: formatUsd(endNum),
+    startValue: formatUsdText(startNum),
+    endValue: formatUsdText(endNum),
     deltaText,
     deltaTone,
   };
+}
+
+/**
+ * P2-12: a plataforma de quem governa no fim. Vem do mandato da última eleição; sem eleição, do estilo
+ * e da posição do governante. O regime (as regras do jogo) aparece à parte.
+ */
+export function governingPlatform(events: SimulationEvent[], last: YearMetrics): string | null {
+  let lastElection: SimulationEvent | undefined;
+  for (const e of events) {
+    if (e.type === 'election' && e.year <= last.year) lastElection = e;
+  }
+  const ruler = last.activeRuler;
+  const mandate = lastElection?.metadata?.mandate;
+  if (typeof mandate === 'string' && (!ruler || ruler.tookOfficeYear <= lastElection!.year)) {
+    return mandate.charAt(0).toUpperCase() + mandate.slice(1);
+  }
+  if (ruler) return `${ruler.styleLabelPt} (${ruler.alignmentLabelPt})`;
+  return null;
+}
+
+/** Linhagens listadas no relatório, no máximo. */
+export const TOP_LINEAGES = 3;
+
+/**
+ * P2-13: as linhagens com mais descendentes vivos, sem repetir números empatados. Em população fechada,
+ * fundadores diferentes chegam aos mesmos descendentes; os empatados viram uma linha só, com os nomes juntos.
+ */
+export function distinctTopLineages(
+  lineageReport: LineageReport,
+  limit = TOP_LINEAGES
+): ScenarioFullReport['topLineages'] {
+  const groups = new Map<
+    string,
+    { names: string[]; countries: Set<string>; descendants: number; wealth: number }
+  >();
+  const sorted = [...lineageReport.entries]
+    .filter((e) => e.livingDescendantsCount > 0)
+    .sort((a, b) => b.livingDescendantsCount - a.livingDescendantsCount || b.totalLivingWealth - a.totalLivingWealth);
+  for (const e of sorted) {
+    const key = `${e.livingDescendantsCount}|${Math.round(e.totalLivingWealth)}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.names.push(e.founderName);
+      existing.countries.add(e.founderCountry);
+      continue;
+    }
+    if (groups.size >= limit) continue;
+    groups.set(key, {
+      names: [e.founderName],
+      countries: new Set([e.founderCountry]),
+      descendants: e.livingDescendantsCount,
+      wealth: e.totalLivingWealth,
+    });
+  }
+  const joinNames = (names: string[]) =>
+    names.length === 1
+      ? names[0]!
+      : names.length <= 3
+        ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+        : `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}`;
+  return [...groups.values()].map((g) => ({
+    founderName: joinNames(g.names),
+    country: [...g.countries].slice(0, 3).join(', '),
+    descendants: g.descendants,
+    wealth: g.wealth,
+  }));
 }
 
 export function buildScenarioFullReport(params: {
@@ -445,9 +556,9 @@ export function buildScenarioFullReport(params: {
       last.povertyCounts.high
   );
   const endCostIdx = computeLivingCostIndex(last.technology, last.priceIndex, last.economyId);
-  const extMax = formatUsd(Math.round(785 * endCostIdx));
-  const modMax = formatUsd(Math.round(2500 * endCostIdx));
-  const midMax = formatUsd(Math.round(25000 * endCostIdx));
+  const extMax = formatUsdText(785 * endCostIdx);
+  const modMax = formatUsdText(2500 * endCostIdx);
+  const midMax = formatUsdText(25000 * endCostIdx);
   const incomeBracketsEnd = [
     {
       label: `Pobreza extrema (< máx. ${extMax} / 25% mediana ou privação)`,
@@ -515,18 +626,7 @@ export function buildScenarioFullReport(params: {
     };
   });
 
-  const topLineages = lineageReport
-    ? [...lineageReport.entries]
-        .filter((e) => e.livingDescendantsCount > 0)
-        .sort((a, b) => b.livingDescendantsCount - a.livingDescendantsCount)
-        .slice(0, 5)
-        .map((e) => ({
-          founderName: e.founderName,
-          country: e.founderCountry,
-          descendants: e.livingDescendantsCount,
-          wealth: e.totalLivingWealth,
-        }))
-    : [];
+  const topLineages = lineageReport ? distinctTopLineages(lineageReport) : [];
 
   const timelineMilestones = events
     .filter(
@@ -581,13 +681,16 @@ export function buildScenarioFullReport(params: {
     return {
       year: m.year,
       pop: m.population,
-      gdpPerCapita: formatUsd(m.gdpPerCapita),
+      gdpPerCapita: formatUsdText(m.gdpPerCapita),
       gini: formatNum(m.incomeGini, 2),
       happiness: formatNum(m.avgHappiness, 1),
       envHealth: `${formatNum(m.environmentHealth, 1)}%`,
       annualScore: formatNum(computeSnapshotScore(m, undefined, { reference: metrics[0] }).overall, 2),
     };
   });
+
+  const yearScores = yearlyScores(metrics);
+  const score = computeScenarioScore(metrics, events);
 
   return {
     scenarioNamePt: scenario.namePt,
@@ -604,13 +707,14 @@ export function buildScenarioFullReport(params: {
     economyEndPt: activeEconomyNamePt,
     religiousPolicyPt: scenario.religiousPolicy.namePt,
     governmentAlignmentPt: last.politicalSpectrum.governmentAlignmentPt,
+    governingPlatformPt: civilizationEnded ? null : governingPlatform(events, last),
     polarizationPct: Math.round(last.politicalSpectrum.polarizationIndex * 100),
     finalRulerLabelPt: civilizationEnded
       ? 'Nenhum (população extinta)'
       : last.activeRuler
         ? `${last.activeRuler.titlePt} ${last.activeRuler.name} (${last.activeRuler.styleLabelPt})`
         : 'Autogestão sem chefe central',
-    score: computeScenarioScore(metrics, events),
+    score,
     popStart: first.population,
     popEnd: last.population,
     popPeak,
@@ -641,12 +745,37 @@ export function buildScenarioFullReport(params: {
     })),
     trajectoryCheckpoints,
     timelineMilestones,
+    yearScores,
+    verdict: buildVerdict({
+      questionPt: questionFor(scenario),
+      score,
+      metrics,
+      regimeChanges: regimeChangesCount,
+      extinct: civilizationEnded || last.population <= 0,
+    }),
+    turningPoints: turningPoints(yearScores, events),
+    humanCost: humanCost(metrics, events),
+    politics: politicsSummary(metrics, events),
+    risks: risksAhead(metrics),
   };
+}
+
+/** Dados do relatório que chegam depois, por botão (faixa de sementes, sensibilidade, retratos). */
+export interface ReportExtras {
+  /** R1, R2: faixa da nota em 20 sementes, quando calculada. */
+  band?: { summary: SeedScoreSummary; years: number } | null;
+  /** R5: renda por grupo entre o Ano 0 e o ano final (retratos carregados do motor). */
+  winners?: WinnersLosers | null;
+  /** R9: efeito estimado dos controles na nota (rodada rápida, por botão). */
+  sensitivity?: { effects: ControlEffect[]; years: number } | null;
+  /** R14: link que reproduz a história e a nota do que ele não guarda. */
+  link?: { url: string | null; notePt: string } | null;
 }
 
 export function formatReportAsMarkdown(
   report: ScenarioFullReport,
-  narrativeText: string
+  narrativeText: string,
+  extras: ReportExtras = {}
 ): string {
   const lines: string[] = [];
   lines.push(`# Relatório da Simulação — ${report.scenarioNamePt}`);
@@ -659,26 +788,67 @@ export function formatReportAsMarkdown(
     );
   }
   lines.push(
-    `- **Instituições:** Governo ${report.governmentEndPt} (${report.governmentAlignmentPt}, polarização ${report.polarizationPct}%) · Economia ${report.economyEndPt} · Política Religiosa ${report.religiousPolicyPt}`
+    `- **Instituições:** Regime ${report.governmentEndPt}${report.governingPlatformPt ? ` · Governo: ${report.governingPlatformPt}` : ''} · Polarização ${report.polarizationPct}% · Economia ${report.economyEndPt} · Política religiosa ${report.religiousPolicyPt}`
   );
   lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
+  const parts = scoreDecomposition(report.score);
   lines.push(
-    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
+    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: −${formatNum(parts.deductions, 2)} · Nota: ${formatNum(parts.overall, 2)})`
   );
+  if (extras.link) {
+    lines.push(`- **Reproduzir:** ${extras.link.url ?? 'sem link'} — ${extras.link.notePt}`);
+  }
   lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
+  lines.push('');
+  lines.push('## Sumário');
+  for (const l of reportSummaryLines(report, extras)) lines.push(`- ${l}`);
+  lines.push('');
+  if (report.verdict) {
+    lines.push(`## Veredito: ${report.verdict.questionPt}`);
+    lines.push(`**${report.verdict.answer}.** ${report.verdict.evidencesPt.join(' ')}`);
+    const confidence = extras.band ? verdictConfidence(report.verdict.answer, extras.band.summary) : null;
+    lines.push(confidence ? confidence.sentencePt : 'Confiança não medida: a faixa de 20 sementes não foi calculada.');
+    lines.push('');
+  }
+  lines.push('## Onde esta semente cai');
+  const placement = extras.band ? seedPlacement(report.score.overall, extras.band.summary) : null;
+  if (placement && extras.band) {
+    lines.push(
+      `${placement.sentencePt} Faixa de ${placement.n} sementes em ${extras.band.years} anos: p10 ${formatNum(placement.p10, 2)}, mediana ${formatNum(placement.median, 2)}, p90 ${formatNum(placement.p90, 2)}.`
+    );
+    for (const c of bandCaveats({
+      runYears: report.endYear - report.startYear,
+      bandYears: extras.band.years,
+      decreesCount: report.decreesCount,
+    })) {
+      lines.push(`> ${c}`);
+    }
+  } else {
+    lines.push('Faixa de sementes não calculada: confiança não medida.');
+  }
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Decomposição da Nota do cenário por pilares');
-  lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
-  lines.push('|---|---:|---:|---|');
-  for (const p of report.score.pillars) {
+  lines.push('## Cascata da Nota do cenário');
+  lines.push(
+    '> Cada pilar mistura o estado final (média dos últimos 20 anos, 60%) e a trajetória (todos os anos, 40%). Os pontos de cada pilar somam a média geométrica ponderada; os descontos levam até a nota.'
+  );
+  lines.push('| Parte | Peso | Nota do pilar | Pontos na nota |');
+  lines.push('|---|---:|---:|---:|');
+  const waterfall = scoreWaterfall(report.score);
+  for (const step of waterfall) {
+    const pillar = report.score.pillars.find((p) => p.key === step.key);
+    const pts = step.kind === 'total' ? formatNum(step.value, 2) : formatSigned(step.value, 2);
     lines.push(
-      `| ${p.labelPt} | ${Math.round(p.weight * 100)}% | ${formatNum(p.score, 2)} | ${p.descriptionPt} |`
+      step.kind === 'total'
+        ? `| **${step.labelPt}** | | | **${pts}** |`
+        : `| ${step.labelPt} | ${pillar ? `${Math.round(pillar.weight * 100)}%` : ''} | ${pillar ? formatNum(pillar.score, 2) : ''} | ${pts} |`
     );
   }
   lines.push('');
+
+  lines.push(...turningPointsMarkdown(report.turningPoints));
 
   const appendTable = (title: string, rows: ReportMetricRow[]) => {
     lines.push(`## ${title}`);
@@ -728,6 +898,12 @@ export function formatReportAsMarkdown(
   }
   lines.push('');
 
+  lines.push(...winnersMarkdown(extras.winners ?? null));
+  lines.push(...humanCostMarkdown(report.humanCost));
+  lines.push(...politicsMarkdown(report.politics));
+  lines.push(...risksMarkdown(report.risks));
+  lines.push(...sensitivityMarkdown(extras.sensitivity?.effects, extras.sensitivity?.years));
+
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(
       `## Linhagens (${report.survivingLineagesCount} vivas / ${report.extinctLineagesCount ?? 0} extintas)`
@@ -737,7 +913,7 @@ export function formatReportAsMarkdown(
     );
     for (const l of report.topLineages) {
       lines.push(
-        `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsd(l.wealth)}`
+        `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsdText(l.wealth)}`
       );
     }
     lines.push('');

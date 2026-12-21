@@ -136,6 +136,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({
       city={sim.city}
       currentSnapshots={sim.currentSnapshots}
       personsMetaMap={sim.personsMetaMap}
+      loadSnapshots={sim.loadSnapshots}
       narrative={narrative}
     />
   </>
