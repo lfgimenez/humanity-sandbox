@@ -1,13 +1,15 @@
-import { Check, Copy, Dices, Download, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import { Dices, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import {
   type MonteCarloFullReport,
   formatMonteCarloReportAsMarkdown,
   generateTemplateMonteCarloSummary,
+  monteCarloReportCsv,
 } from '../../narrative/advancedReports';
-import { formatNum } from '../../utils/format';
-import { triggerFileDownload } from '../../utils/scenarioIO';
+import { formatNum, formatSigned } from '../../utils/format';
+import { ReportExportBar, ReportSection, ReportSummary } from '../reports/ReportParts';
+import { GEMINI_KEY_LABEL } from '../../copy/gemini';
 import { GeminiKeyPanel } from './GeminiKeyPanel';
 import { Modal } from '../../primitives';
 import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
@@ -27,7 +29,6 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
 }) => {
 
   const [tab, setTab] = useState<'report' | 'gemini'>('report');
-  const [copied, setCopied] = useState(false);
 
   const cacheKey = report
     ? `mc:${report.scenarioNamePt}:${report.baseSeed}:${report.runs}:${report.years}`
@@ -43,33 +44,9 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
   const activeResult =
     cachedResult ?? (fallbackText ? { text: fallbackText, source: 'template' as const } : null);
 
-  useEffect(() => {
-    if (!open) setCopied(false);
-  }, [open]);
-
   if (!open || !report) return null;
 
-  const handleCopyMarkdown = async () => {
-    if (!activeResult) return;
-    const md = formatMonteCarloReportAsMarkdown(report, activeResult.text);
-    try {
-      await navigator.clipboard.writeText(md);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable
-    }
-  };
-
-  const handleDownloadMarkdown = () => {
-    if (!activeResult) return;
-    const md = formatMonteCarloReportAsMarkdown(report, activeResult.text);
-    triggerFileDownload(
-      `monte-carlo-${report.runs}runs-${report.years}anos.md`,
-      md,
-      'text/markdown;charset=utf-8'
-    );
-  };
+  const ins = report.insights;
 
   return (
     <Modal open={open} onClose={onClose} labelledBy="mc-report-title" size="5xl" tall>
@@ -122,7 +99,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
-                <span>Configurar Gemini API</span>
+                <span>{GEMINI_KEY_LABEL}</span>
                 {narrative.hasApiKey && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
               </button>
             </div>
@@ -187,31 +164,33 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                 </div>
               </div>
 
+              <ReportSummary lines={report.summary} />
+              {activeResult && (
+                <ReportExportBar
+                  baseName={`monte-carlo-${report.runs}-sementes-${report.years}-anos`}
+                  markdown={() => formatMonteCarloReportAsMarkdown(report, activeResult.text)}
+                  csv={() => monteCarloReportCsv(report)}
+                />
+              )}
+
               {/* Statistical AI / Template Narrative */}
-              <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <ReportSection title="Síntese estatística (modelo local ou Gemini)">
+                {activeResult && (
                   <div className="flex items-center gap-2">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                      Síntese Estatística (Templates / IA)
-                    </h3>
-                    {activeResult && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
-                          activeResult.source === 'gemini'
-                            ? 'bg-good/15 text-good'
-                            : 'bg-border text-ink'
-                        }`}
-                      >
-                        {activeResult.source === 'gemini'
-                          ? `Gemini (${activeResult.model ?? narrative.model})`
-                          : 'Templates locais'}
-                      </span>
-                    )}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
+                        activeResult.source === 'gemini' ? 'bg-good/15 text-good' : 'bg-border text-ink'
+                      }`}
+                    >
+                      {activeResult.source === 'gemini'
+                        ? `Gemini (${activeResult.model ?? narrative.model})`
+                        : 'Templates locais'}
+                    </span>
                   </div>
-                </div>
+                )}
 
                 {activeResult && (
-                  <div className="rounded-lg border border-border bg-surface p-3.5 text-[13px] leading-relaxed text-ink">
+                  <div className="rounded-lg border border-border bg-raised p-3.5 text-[13px] leading-relaxed text-ink">
                     {activeResult.text}
                   </div>
                 )}
@@ -244,7 +223,7 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                       onClick={() => setTab('gemini')}
                       className="text-[13px] font-medium text-accent hover:underline"
                     >
-                      Inserir chave Gemini na aba de configuração
+                      {GEMINI_KEY_LABEL}
                     </button>
                   )}
 
@@ -264,46 +243,108 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                       Usar templates locais
                     </button>
                   )}
-
-                  <div className="ml-auto flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copied ? 'Copiado' : 'Copiar (.md)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Baixar (.md)
-                    </button>
-                  </div>
                 </div>
-              </section>
+              </ReportSection>
+
+              {ins && (
+                <ReportSection
+                  title="O que separa as boas das más sementes"
+                  subtitle="Correlação entre sementes, não causa: o efeito é a nota média com o fator menos a nota média sem ele."
+                >
+                  <p className="m-0 text-ink">{ins.tercileText}</p>
+                  {ins.factors.length > 0 ? (
+                    <ul className="m-0 grid list-none gap-1.5 p-0">
+                      {ins.factors.map((f) => (
+                        <li key={f.label} className="flex items-baseline gap-2">
+                          <span
+                            className={`num w-12 shrink-0 text-right font-semibold ${f.effect < 0 ? 'text-bad' : 'text-good'}`}
+                          >
+                            {formatSigned(f.effect, 1)}
+                          </span>
+                          <span className="text-ink">{f.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="m-0 text-muted">Nenhum evento muda a nota média em 0,1 ponto ou mais.</p>
+                  )}
+                </ReportSection>
+              )}
+
+              {ins && (
+                <ReportSection title="Rupturas e extinção">
+                  <p className="m-0 text-ink">{ins.ruptureText}</p>
+                  <p className="m-0 text-ink">{ins.extinctionText}</p>
+                </ReportSection>
+              )}
+
+              {/* Final Regimes Distribution */}
+              {report.finalRegimes.length > 0 && (
+                <ReportSection
+                  title={`Regime final e pilares (Ano ${report.years})`}
+                  subtitle={`Estabilidade sem ruptura: ${formatNum(report.regimeStabilityPct, 1)}%. Pilares em média das sementes de cada regime.`}
+                >
+                  {ins && ins.regimes.length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left tabular-nums text-[13px]">
+                        <thead>
+                          <tr className="border-b border-border text-muted">
+                            <th className="py-1.5 font-medium">Regime final</th>
+                            <th className="py-1.5 text-right font-medium">Sementes</th>
+                            <th className="py-1.5 text-right font-medium">Nota</th>
+                            {report.pillars.map((p) => (
+                              <th key={p.key} className="py-1.5 text-right font-medium">
+                                {p.labelPt}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ins.regimes.map((r) => (
+                            <tr key={r.namePt} className="border-b border-border last:border-0">
+                              <td className="py-1.5 font-medium text-ink">{r.namePt}</td>
+                              <td className="py-1.5 text-right text-muted">
+                                {r.count}/{report.runs}
+                              </td>
+                              <td className="py-1.5 text-right font-semibold text-ink">{formatNum(r.meanOverall, 2)}</td>
+                              {report.pillars.map((p) => (
+                                <td key={p.key} className="py-1.5 text-right text-muted">
+                                  {formatNum(r.pillars[p.key], 2)}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 tabular-nums">
+                      {report.finalRegimes.map((reg) => (
+                        <div
+                          key={reg.governmentId}
+                          className="flex items-center gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[13px]"
+                        >
+                          <span className="font-semibold text-ink">{reg.namePt}</span>
+                          <span className="rounded bg-accent/15 px-1.5 py-0.5 font-bold text-accent">
+                            {reg.count}/{report.runs} ({formatNum(reg.sharePct, 1)}%)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ReportSection>
+              )}
 
               {/* 6 Pillars Probabilistic Breakdown */}
-              <div className="rounded-xl border border-border bg-surface p-3.5">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Nota do cenário por pilares (Média e Intervalo p10–p90)
-                </h4>
+              <ReportSection title="Nota do cenário por pilares (média e intervalo p10–p90)">
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {report.pillars.map((p) => (
-                    <div
-                      key={p.key}
-                      className="rounded-lg border border-border p-2.5 tabular-nums"
-                    >
+                    <div key={p.key} className="rounded-lg border border-border p-2.5 tabular-nums">
                       <div className="flex items-center justify-between text-[13px]">
                         <span className="font-semibold text-ink">
                           {p.labelPt} ({p.weightPct}%)
                         </span>
-                        <span className="font-bold text-accent">
-                          {formatNum(p.mean, 2)}
-                        </span>
+                        <span className="font-bold text-accent">{formatNum(p.mean, 2)}</span>
                       </div>
                       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-border">
                         <div className="h-full rounded-full bg-accent" style={{ width: `${p.mean * 10}%` }} />
@@ -314,47 +355,14 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     </div>
                   ))}
                 </div>
-              </div>
-
-              {/* Final Regimes Distribution */}
-              {report.finalRegimes.length > 0 && (
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Distribuição de Regimes Finais (Ano {report.years})
-                    </h4>
-                    <span className="text-[13px] text-muted">
-                      Estabilidade sem ruptura: {formatNum(report.regimeStabilityPct, 1)}%
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2 tabular-nums">
-                    {report.finalRegimes.map((reg) => (
-                      <div
-                        key={reg.governmentId}
-                        className="flex items-center gap-2 rounded-lg border border-border bg-raised px-2.5 py-1.5 text-[13px]"
-                      >
-                        <span className="font-semibold text-ink">
-                          {reg.namePt}
-                        </span>
-                        <span className="rounded bg-accent/15 px-1.5 py-0.5 font-bold text-accent">
-                          {reg.count}/{report.runs} ({formatNum(reg.sharePct, 1)}%)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              </ReportSection>
 
               {/* Full Final-Year Distribution Table */}
-              <div className="rounded-xl border border-border bg-surface p-3.5">
-                <div className="mb-2">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                    Distribuição Completa no Ano {report.years} ({report.runs} sementes)
-                  </h4>
-                  <p className="mt-0.5 text-[13px] text-muted">
-                    A Nota do cenário pondera o estado final, a trajetória histórica e penalidades por rupturas de regime.
-                  </p>
-                </div>
+              <ReportSection
+                title={`Distribuição completa no Ano ${report.years} (${report.runs} sementes)`}
+                subtitle="A Nota do cenário pondera o estado final, a trajetória histórica e penalidades por rupturas de regime."
+                defaultOpen={false}
+              >
                 <div className="overflow-x-auto">
                   <table className="w-full text-left tabular-nums text-[13px]">
                     <thead>
@@ -385,19 +393,15 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </ReportSection>
 
               {/* Temporal Milestones Table (Annual Snapshot Score) */}
               {report.milestones.length > 0 && (
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <div className="mb-2">
-                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Marcos Temporais — Nota do ano (Mediana p50)
-                    </h4>
-                    <p className="mt-0.5 text-[13px] text-muted">
-                      Exibe a Nota do ano de cada marco temporal (sem média acumulada de trajetória nem penalidade global).
-                    </p>
-                  </div>
+                <ReportSection
+                  title="Marcos temporais — Nota do ano (mediana p50)"
+                  subtitle="Exibe a Nota do ano de cada marco temporal (sem média acumulada de trajetória nem penalidade global)."
+                  defaultOpen={false}
+                >
                   <div className="overflow-x-auto">
                     <table className="w-full text-left tabular-nums text-[13px]">
                       <thead>
@@ -414,31 +418,19 @@ export const MonteCarloReportModal: React.FC<MonteCarloReportModalProps> = ({
                       <tbody>
                         {report.milestones.map((m) => (
                           <tr key={m.year} className="border-b border-border last:border-0">
-                            <td className="py-1.5 text-right font-semibold text-ink">
-                              {m.year}
-                            </td>
-                            <td className="py-1.5 text-right text-muted">
-                              {m.popMedian}
-                            </td>
-                            <td className="py-1.5 text-right text-muted">
-                              {m.gdpMedian}
-                            </td>
-                            <td className="py-1.5 text-right text-muted">
-                              {m.giniMedian}
-                            </td>
-                            <td className="py-1.5 text-right text-muted">
-                              {m.hapMedian}
-                            </td>
-                            <td className="py-1.5 text-right font-bold text-warn">
-                              {m.scoreMedian}
-                            </td>
+                            <td className="py-1.5 text-right font-semibold text-ink">{m.year}</td>
+                            <td className="py-1.5 text-right text-muted">{m.popMedian}</td>
+                            <td className="py-1.5 text-right text-muted">{m.gdpMedian}</td>
+                            <td className="py-1.5 text-right text-muted">{m.giniMedian}</td>
+                            <td className="py-1.5 text-right text-muted">{m.hapMedian}</td>
+                            <td className="py-1.5 text-right font-bold text-warn">{m.scoreMedian}</td>
                             <td className="py-1.5 text-right text-muted">{m.scoreBand}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </ReportSection>
               )}
             </>
           )}

@@ -14,9 +14,20 @@ import type {
   SimulationEvent,
   YearMetrics,
 } from '../../engine/types';
-import { formatNum, formatUsd } from '../utils/format';
+import { formatNum, formatUsdText } from '../utils/format';
 import { pluralPt } from './reportBuilder';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
+import {
+  type ComparatorDivergence,
+  type ComparatorRobustness,
+  type ComparatorYearRow,
+  comparatorYearSeries,
+  divergenceText,
+  findDivergenceYear,
+  widestPillarGap,
+} from './comparatorDivergence';
+import type { MonteCarloInsights } from './monteCarloInsights';
+import { type CsvTable, tablesToCsv } from './reportExport';
 
 export interface ComparatorPillarRow {
   key: ScorePillarKey;
@@ -65,6 +76,17 @@ export interface ComparatorFullReport {
   winnerLabelPt: string;
   pillarComparisons: ComparatorPillarRow[];
   metricComparisons: ComparatorMetricRow[];
+  /** R13: configurações dos dois lados, para o teste em 20 sementes. */
+  scenarioA: ScenarioConfig;
+  scenarioB: ScenarioConfig;
+  /** R13: Nota do ano e diferença por pilar (B − A), ano a ano. */
+  yearSeries: ComparatorYearRow[];
+  divergence: ComparatorDivergence | null;
+  divergenceText: string;
+  /** R13: pilar com a maior diferença média depois da separação. */
+  widestPillar: { labelPt: string; meanGap: number } | null;
+  /** R14: cinco linhas no topo do relatório. */
+  summary: string[];
 }
 
 function seriesStats(
@@ -210,12 +232,12 @@ export function buildComparatorReport(params: {
       metricsA,
       metricsB,
       (m) => m.gdpPerCapita,
-      (v) => formatUsd(v),
+      (v) => formatUsdText(v),
       {
         higherIsBetter: 'positive',
         decimalsForDelta: 0,
         formatDelta: (d) =>
-          d === 0 ? formatUsd(0) : `${d > 0 ? '+' : '−'}${formatUsd(Math.abs(d))}`,
+          d === 0 ? formatUsdText(0) : `${d > 0 ? '+' : '−'}${formatUsdText(Math.abs(d))}`,
       }
     ),
     makeCompRow(
@@ -301,7 +323,12 @@ export function buildComparatorReport(params: {
   const evA = summarizeEvents(eventsA);
   const evB = summarizeEvents(eventsB);
 
-  return {
+  const yearSeries = comparatorYearSeries(metricsA, metricsB);
+  const divergence = findDivergenceYear(yearSeries);
+  const lastYear = yearSeries[yearSeries.length - 1]?.year ?? 0;
+  const widest = widestPillarGap(yearSeries, divergence?.year ?? 0);
+
+  const report: ComparatorFullReport = {
     seed: sharedSeed,
     syncYear,
     sideA: {
@@ -332,7 +359,41 @@ export function buildComparatorReport(params: {
     winnerLabelPt,
     pillarComparisons,
     metricComparisons,
+    scenarioA,
+    scenarioB,
+    yearSeries,
+    divergence,
+    divergenceText: divergenceText(divergence, labelA, labelB, lastYear, yearSeries[yearSeries.length - 1]?.gap ?? null),
+    widestPillar: widest && Math.abs(widest.meanGap) >= 0.05 ? { labelPt: widest.labelPt, meanGap: widest.meanGap } : null,
+    summary: [],
   };
+  report.summary = comparatorSummaryLines(report);
+  return report;
+}
+
+/** R14: cinco linhas que resumem o relatório comparativo. */
+export function comparatorSummaryLines(report: ComparatorFullReport): string[] {
+  const { sideA, sideB } = report;
+  const lines: string[] = [];
+  lines.push(
+    `Nota do cenário: ${sideA.label} ${formatNum(sideA.score.overall, 2)} contra ${sideB.label} ${formatNum(sideB.score.overall, 2)}, na semente ${report.seed}. ${report.winnerLabelPt}.`
+  );
+  lines.push(
+    report.divergence
+      ? `As trajetórias se separam no Ano ${report.divergence.year}, com ${report.divergence.leader === 'A' ? sideA.label : sideB.label} à frente.`
+      : 'As trajetórias não se separam de forma persistente.'
+  );
+  lines.push(
+    report.widestPillar
+      ? `O pilar que mais separa os dois é ${report.widestPillar.labelPt}: B − A de ${signed2(report.widestPillar.meanGap)} em média${report.divergence ? ` depois do Ano ${report.divergence.year}` : ''}.`
+      : 'Nenhum pilar separa os dois por mais de 0,05 ponto em média.'
+  );
+  const gdp = report.metricComparisons.find((r) => r.label === 'PIB per capita');
+  if (gdp) lines.push(`PIB por pessoa no fim: ${gdp.finalA} em A e ${gdp.finalB} em B.`);
+  lines.push(
+    `Trocas de regime: ${sideA.regimeChangesCount} em A e ${sideB.regimeChangesCount} em B. Uma semente só é uma história possível: use o teste em 20 sementes para ver se a vantagem se mantém.`
+  );
+  return lines;
 }
 
 export function generateTemplateComparatorSummary(report: ComparatorFullReport): string {
@@ -374,7 +435,8 @@ export function generateTemplateComparatorSummary(report: ComparatorFullReport):
 
 export function formatComparatorReportAsMarkdown(
   report: ComparatorFullReport,
-  narrativeText: string
+  narrativeText: string,
+  robustness: ComparatorRobustness | null = null
 ): string {
   const { sideA, sideB } = report;
   const lines: string[] = [];
@@ -388,6 +450,11 @@ export function formatComparatorReportAsMarkdown(
   );
   lines.push(`> ${TOY_MODEL_NOTE_PT}`);
   lines.push('');
+  if (report.summary.length > 0) {
+    lines.push('## Resumo');
+    for (const l of report.summary) lines.push(`- ${l}`);
+    lines.push('');
+  }
   lines.push('## Síntese Analítica');
   lines.push(narrativeText);
   lines.push('');
@@ -400,6 +467,23 @@ export function formatComparatorReportAsMarkdown(
       `| ${p.labelPt} | ${p.weightPct}% | ${formatNum(p.scoreA, 2)} | ${formatNum(p.scoreB, 2)} | ${sign}${formatNum(Math.abs(p.delta), 2)} |`
     );
   }
+  lines.push('');
+  lines.push('## Quando as trajetórias se separam');
+  lines.push(report.divergenceText);
+  const marks = divergenceMarks(report);
+  if (marks.length > 0) {
+    lines.push('');
+    lines.push(`| Ano | Nota do ano A | Nota do ano B | B − A | ${PILLAR_LABELS.join(' | ')} |`);
+    lines.push(`|---:|---:|---:|---:|${PILLAR_LABELS.map(() => '---:').join('|')}|`);
+    for (const r of marks) {
+      lines.push(
+        `| ${r.year} | ${formatNum(r.scoreA, 2)} | ${formatNum(r.scoreB, 2)} | ${signed2(r.gap)} | ${PILLAR_KEYS.map((k) => signed2(r[k])).join(' | ')} |`
+      );
+    }
+  }
+  lines.push('');
+  lines.push('## A vantagem resiste a outras sementes?');
+  lines.push(robustness ? robustness.text : '_O teste em 20 sementes não foi rodado. Use o botão "Testar em 20 sementes" no relatório._');
   lines.push('');
   lines.push('## Estatísticas Comparativas (Final, Média Histórica, Pico e Mínimo)');
   lines.push('| Indicador | Final A | Final B | Δ Final | Média A | Média B | Pico A | Pico B |');
@@ -418,6 +502,70 @@ export function formatComparatorReportAsMarkdown(
     `- **Cenário B:** ${sideB.electionsCount} ${pluralPt(sideB.electionsCount, 'eleição', 'eleições')} · ${sideB.regimeChangesCount} ${pluralPt(sideB.regimeChangesCount, 'mudança de regime', 'mudanças de regime')} · ${sideB.globalEventsCount} eventos globais · Polarização final ${sideB.polarizationPct}%`
   );
   return lines.join('\n');
+}
+
+const PILLAR_KEYS = Object.keys(SCORE_PILLAR_META) as ScorePillarKey[];
+const PILLAR_LABELS = PILLAR_KEYS.map((k) => SCORE_PILLAR_META[k].labelPt);
+
+function signed2(v: number): string {
+  const r = Math.round(v * 100) / 100;
+  if (r === 0) return formatNum(0, 2);
+  return `${r > 0 ? '+' : '−'}${formatNum(Math.abs(r), 2)}`;
+}
+
+/** R13: anos de marco da série comparativa (início, quartos, separação e fim). */
+export function divergenceMarks(report: ComparatorFullReport): ComparatorYearRow[] {
+  const rows = report.yearSeries;
+  if (rows.length === 0) return [];
+  const last = rows.length - 1;
+  const idx = new Set([0, Math.round(last * 0.25), Math.round(last * 0.5), Math.round(last * 0.75), last]);
+  if (report.divergence) {
+    const d = rows.findIndex((r) => r.year === report.divergence!.year);
+    if (d >= 0) idx.add(d);
+  }
+  return [...idx].sort((a, b) => a - b).map((i) => rows[i]!);
+}
+
+/** R14: as tabelas do relatório comparativo, para CSV. A série anual vai inteira. */
+export function comparatorReportTables(
+  report: ComparatorFullReport,
+  robustness: ComparatorRobustness | null = null
+): CsvTable[] {
+  const tables: CsvTable[] = [
+    {
+      title: 'Nota do cenário por pilar',
+      header: ['Pilar', 'Peso (%)', 'Cenário A', 'Cenário B', 'B − A'],
+      rows: report.pillarComparisons.map((p) => [p.labelPt, p.weightPct, formatNum(p.scoreA, 2), formatNum(p.scoreB, 2), signed2(p.delta)]),
+    },
+    {
+      title: 'Estatísticas comparativas',
+      header: ['Indicador', 'Final A', 'Final B', 'Diferença final', 'Média A', 'Média B', 'Pico A', 'Pico B', 'Mínimo A', 'Mínimo B'],
+      rows: report.metricComparisons.map((r) => [r.label, r.finalA, r.finalB, r.deltaText, r.meanA, r.meanB, r.peakA, r.peakB, r.minA, r.minB]),
+    },
+    {
+      title: 'Série anual: Nota do ano e diferença por pilar (B − A)',
+      header: ['Ano', 'Nota do ano A', 'Nota do ano B', 'B − A', ...PILLAR_LABELS],
+      rows: report.yearSeries.map((r) => [
+        r.year,
+        formatNum(r.scoreA, 2),
+        formatNum(r.scoreB, 2),
+        formatNum(r.gap, 2),
+        ...PILLAR_KEYS.map((k) => formatNum(r[k], 2)),
+      ]),
+    },
+  ];
+  if (robustness) {
+    tables.push({
+      title: `Teste em ${robustness.seeds} sementes`,
+      header: ['Sementes', 'Anos', 'A vence', 'B vence', 'Empates', 'Mediana A − B', 'Veredito'],
+      rows: [[robustness.seeds, robustness.years, robustness.aWins, robustness.bWins, robustness.ties, formatNum(robustness.medianDiff, 2), robustness.verdict]],
+    });
+  }
+  return tables;
+}
+
+export function comparatorReportCsv(report: ComparatorFullReport, robustness: ComparatorRobustness | null = null): string {
+  return tablesToCsv(comparatorReportTables(report, robustness));
 }
 
 export interface MonteCarloDistRow {
@@ -468,6 +616,10 @@ export interface MonteCarloFullReport {
     scoreMedian: string;
     scoreBand: string;
   }>;
+  /** R12: o que separa as boas das más sementes. Nulo quando as sementes não foram guardadas. */
+  insights: MonteCarloInsights | null;
+  /** R14: cinco linhas no topo do relatório. */
+  summary: string[];
 }
 
 function makeDistRow(
@@ -491,7 +643,8 @@ function makeDistRow(
 
 export function buildMonteCarloReport(
   result: MonteCarloResult,
-  scenario: ScenarioConfig
+  scenario: ScenarioConfig,
+  insights: MonteCarloInsights | null = null
 ): MonteCarloFullReport {
   const sum = result.summary;
   const fs = sum.finalStats;
@@ -513,7 +666,7 @@ export function buildMonteCarloReport(
   const distributionRows: MonteCarloDistRow[] = [
     makeDistRow('Nota do cenário (0–10)', fs.overallScore, (v) => formatNum(v, 2), 2),
     makeDistRow('População (hab)', fs.population, (v) => `${Math.round(v)}`, 1),
-    makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsd(v), 0, (v) => formatUsd(v)),
+    makeDistRow('PIB per capita', fs.gdpPerCapita, (v) => formatUsdText(v), 0, (v) => formatUsdText(v)),
     makeDistRow('Gini de Renda', fs.incomeGini, (v) => formatNum(v, 3), 3),
     makeDistRow('Gini Patrimonial', fs.wealthGini, (v) => formatNum(v, 3), 3),
     makeDistRow('Felicidade Média', fs.avgHappiness, (v) => `${formatNum(v, 1)} pts`, 1),
@@ -546,7 +699,7 @@ export function buildMonteCarloReport(
       return {
         year: y,
         popMedian: Math.round(pop.p50),
-        gdpMedian: formatUsd(gdp.p50),
+        gdpMedian: formatUsdText(gdp.p50),
         giniMedian: formatNum(gini.p50, 3),
         hapMedian: `${formatNum(hap.p50, 1)} pts`,
         scoreMedian: formatNum(sc.p50, 2),
@@ -554,7 +707,7 @@ export function buildMonteCarloReport(
       };
     });
 
-  return {
+  const report: MonteCarloFullReport = {
     scenarioNamePt: result.scenarioNamePt || scenario.namePt,
     environmentNamePt:
       result.environmentNamePt || CITY_ENVIRONMENTS[scenario.environmentId ?? 'balanced'].namePt,
@@ -575,7 +728,40 @@ export function buildMonteCarloReport(
     pillars,
     distributionRows,
     milestones,
+    insights,
+    summary: [],
   };
+  report.summary = monteCarloSummaryLines(report);
+  return report;
+}
+
+/** R14: cinco linhas que resumem o relatório Monte Carlo. */
+export function monteCarloSummaryLines(report: MonteCarloFullReport): string[] {
+  const sc = report.overallScore;
+  const ins = report.insights;
+  const lines: string[] = [];
+  lines.push(
+    `Nota mediana ${formatNum(sc.p50, 2)} em ${report.runs} sementes de ${report.years} anos, com faixa de ${formatNum(sc.p10, 2)} a ${formatNum(sc.p90, 2)}.`
+  );
+  lines.push(
+    ins && ins.extinctSeeds > 0
+      ? ins.extinctionText.split('. ')[0]!.replace(/\.$/, '') + '.'
+      : `${formatNum(report.survivalPct, 0)}% das sementes chegam vivas ao Ano ${report.years}.`
+  );
+  const topRegime = report.finalRegimes[0];
+  lines.push(
+    `${formatNum(report.regimeStabilityPct, 0)}% das sementes não trocam de regime` +
+      (topRegime ? `; o regime final mais comum é ${topRegime.namePt} (${topRegime.count} de ${report.runs}).` : '.')
+  );
+  if (ins && ins.factors.length > 0) lines.push(`O que mais separa as sementes: ${ins.factors[0]!.text.charAt(0).toLowerCase()}${ins.factors[0]!.text.slice(1)}`);
+  else if (ins) lines.push(ins.tercileText);
+  else lines.push(`O desvio padrão da nota entre sementes é ${formatNum(sc.stdDev, 2)}.`);
+  const sorted = [...report.pillars].sort((a, b) => b.mean - a.mean);
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  if (best && worst)
+    lines.push(`Pilar mais forte: ${best.labelPt} (${formatNum(best.mean, 2)}); mais fraco: ${worst.labelPt} (${formatNum(worst.mean, 2)}).`);
+  return lines;
 }
 
 export function generateTemplateMonteCarloSummary(report: MonteCarloFullReport): string {
@@ -628,6 +814,11 @@ export function formatMonteCarloReportAsMarkdown(
   );
   lines.push(`> ${TOY_MODEL_NOTE_PT}`);
   lines.push('');
+  if (report.summary.length > 0) {
+    lines.push('## Resumo');
+    for (const l of report.summary) lines.push(`- ${l}`);
+    lines.push('');
+  }
   lines.push('## Síntese Estatística');
   lines.push(narrativeText);
   lines.push('');
@@ -663,6 +854,40 @@ export function formatMonteCarloReportAsMarkdown(
     }
     lines.push('');
   }
+  const ins = report.insights;
+  if (ins) {
+    lines.push('## O que separa as boas das más sementes');
+    lines.push(ins.tercileText);
+    if (ins.factors.length > 0) {
+      lines.push('');
+      lines.push('| Fator | Sementes | Efeito na nota | Terço de cima | Terço de baixo |');
+      lines.push('|---|---:|---:|---:|---:|');
+      for (const f of ins.factors) {
+        lines.push(
+          `| ${f.label} | ${f.seedsWith}/${ins.n} | ${f.effect > 0 ? '+' : '−'}${formatNum(Math.abs(f.effect), 2)} | ${f.inTop} | ${f.inBottom} |`
+        );
+      }
+      lines.push('');
+      lines.push('_Correlação entre sementes, não causa: o efeito é a nota média com o fator menos a nota média sem ele._');
+    }
+    lines.push('');
+    lines.push('## Rupturas e extinção');
+    lines.push(`- ${ins.ruptureText}`);
+    lines.push(`- ${ins.extinctionText}`);
+    lines.push('');
+    if (ins.regimes.length > 0) {
+      lines.push('## Regime final e pilares (média das sementes)');
+      const keys = report.pillars.map((p) => p.key);
+      lines.push(`| Regime final | Sementes | Nota | ${report.pillars.map((p) => p.labelPt).join(' | ')} |`);
+      lines.push(`|---|---:|---:|${keys.map(() => '---:').join('|')}|`);
+      for (const r of ins.regimes) {
+        lines.push(
+          `| ${r.namePt} | ${r.count} | ${formatNum(r.meanOverall, 2)} | ${keys.map((k) => formatNum(r.pillars[k], 2)).join(' | ')} |`
+        );
+      }
+      lines.push('');
+    }
+  }
   if (report.milestones.length > 0) {
     lines.push('## Marcos Temporais — Nota do ano (Mediana p50)');
     lines.push('| Ano | Pop. (p50) | PIB/cap (p50) | Gini (p50) | Felic. (p50) | Nota do ano (p50) | Faixa Anual p10–p90 |');
@@ -674,4 +899,63 @@ export function formatMonteCarloReportAsMarkdown(
     }
   }
   return lines.join('\n');
+}
+
+/** R14: as tabelas do relatório Monte Carlo, para CSV. */
+export function monteCarloReportTables(report: MonteCarloFullReport): CsvTable[] {
+  const ins = report.insights;
+  const tables: CsvTable[] = [
+    {
+      title: 'Nota do cenário por pilar',
+      header: ['Pilar', 'Peso (%)', 'Média', 'p10', 'p90'],
+      rows: report.pillars.map((p) => [p.labelPt, p.weightPct, formatNum(p.mean, 2), formatNum(p.p10, 2), formatNum(p.p90, 2)]),
+    },
+    {
+      title: `Distribuição no Ano ${report.years}`,
+      header: ['Indicador', 'Mín', 'p10', 'p50', 'Média', 'p90', 'Máx', 'DP'],
+      rows: report.distributionRows.map((r) => [r.label, r.min, r.p10, r.p50, r.mean, r.p90, r.max, r.stdDev]),
+    },
+    {
+      title: `Regimes finais (Ano ${report.years})`,
+      header: ['Regime final', 'Sementes', 'Participação (%)'],
+      rows: report.finalRegimes.map((r) => [r.namePt, r.count, formatNum(r.sharePct, 1)]),
+    },
+    {
+      title: 'Marcos temporais',
+      header: ['Ano', 'População (p50)', 'PIB por pessoa (p50)', 'Gini (p50)', 'Felicidade (p50)', 'Nota do ano (p50)', 'Faixa p10–p90'],
+      rows: report.milestones.map((m) => [m.year, m.popMedian, m.gdpMedian, m.giniMedian, m.hapMedian, m.scoreMedian, m.scoreBand]),
+    },
+  ];
+  if (ins) {
+    tables.push({
+      title: 'O que separa as boas das más sementes',
+      header: ['Fator', 'Sementes com o fator', 'Efeito na nota', 'Terço de cima', 'Terço de baixo'],
+      rows: ins.factors.map((f) => [f.label, f.seedsWith, formatNum(f.effect, 2), f.inTop, f.inBottom]),
+    });
+    tables.push({
+      title: 'Causas de ruptura',
+      header: ['Causa', 'Rupturas'],
+      rows: ins.ruptureCauses.map((c) => [c.cause, c.count]),
+    });
+    tables.push({
+      title: 'Causas de extinção',
+      header: ['Causa', 'Sementes'],
+      rows: ins.extinctionCauses.map((c) => [c.cause, c.count]),
+    });
+    tables.push({
+      title: 'Regime final e pilares',
+      header: ['Regime final', 'Sementes', 'Nota', ...report.pillars.map((p) => p.labelPt)],
+      rows: ins.regimes.map((r) => [
+        r.namePt,
+        r.count,
+        formatNum(r.meanOverall, 2),
+        ...report.pillars.map((p) => formatNum(r.pillars[p.key], 2)),
+      ]),
+    });
+  }
+  return tables;
+}
+
+export function monteCarloReportCsv(report: MonteCarloFullReport): string {
+  return tablesToCsv(monteCarloReportTables(report));
 }

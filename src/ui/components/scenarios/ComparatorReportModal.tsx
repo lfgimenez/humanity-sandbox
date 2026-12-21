@@ -1,13 +1,21 @@
-import { Award, Check, Columns2, Copy, Download, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import { Award, Columns2, Dices, KeyRound, RefreshCw, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { SeedScoreSummary } from '../../../engine/seedScores';
+import type { MonteCarloProgress, ScenarioConfig } from '../../../engine/types';
+import { runScoreAcrossSeedsPool } from '../../../engine/workerClient';
+import { GEMINI_KEY_LABEL } from '../../copy/gemini';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import {
   type ComparatorFullReport,
+  comparatorReportCsv,
   formatComparatorReportAsMarkdown,
   generateTemplateComparatorSummary,
 } from '../../narrative/advancedReports';
+import { type ComparatorRobustness, summarizeRobustness } from '../../narrative/comparatorDivergence';
+import { Button } from '../../primitives/Button';
 import { formatNum } from '../../utils/format';
-import { triggerFileDownload } from '../../utils/scenarioIO';
+import { ReportExportBar, ReportSection, ReportSummary } from '../reports/ReportParts';
+import { ComparatorDivergenceChart } from './ComparatorDivergenceChart';
 import { GeminiKeyPanel } from './GeminiKeyPanel';
 import { Modal } from '../../primitives';
 import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
@@ -19,7 +27,19 @@ interface ComparatorReportModalProps {
   narrative: NarrativeController;
   colorA: string;
   colorB: string;
+  /** R13: há decretos ao vivo ou bifurcação, que o teste em 20 sementes não refaz. */
+  hasInterventions?: boolean;
+  /** R13: nota em várias sementes. Sem valor, usa o pool de workers. */
+  runScoreAcrossSeeds?: (
+    scenario: ScenarioConfig,
+    seeds: readonly number[],
+    years: number,
+    options?: { signal?: AbortSignal; onProgress?: (p: MonteCarloProgress) => void }
+  ) => Promise<SeedScoreSummary>;
 }
+
+/** R13: sementes do teste de robustez, as mesmas do ranking. */
+export const ROBUSTNESS_SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   open,
@@ -28,10 +48,16 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   narrative,
   colorA,
   colorB,
+  hasInterventions = false,
+  runScoreAcrossSeeds = runScoreAcrossSeedsPool,
 }) => {
 
   const [tab, setTab] = useState<'report' | 'gemini'>('report');
-  const [copied, setCopied] = useState(false);
+  const [robustness, setRobustness] = useState<ComparatorRobustness | null>(null);
+  const [robustStatus, setRobustStatus] = useState<'idle' | 'running' | 'error'>('idle');
+  const [robustError, setRobustError] = useState<string | null>(null);
+  const [robustDone, setRobustDone] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const cacheKey = report
     ? `cmp:${report.seed}:${report.sideA.label}:${report.sideB.label}:${report.sideA.finalYear}:${report.sideB.finalYear}`
@@ -47,32 +73,57 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
   const activeResult =
     cachedResult ?? (fallbackText ? { text: fallbackText, source: 'template' as const } : null);
 
+  // O teste vale para este par de cenários e este horizonte; outro relatório começa sem ele.
+  const robustKey = report
+    ? `${report.scenarioA.id}:${report.scenarioB.id}:${Math.max(report.sideA.finalYear, report.sideB.finalYear)}`
+    : '';
   useEffect(() => {
-    if (!open) setCopied(false);
+    abortRef.current?.abort();
+    setRobustness(null);
+    setRobustStatus('idle');
+    setRobustError(null);
+  }, [robustKey]);
+  useEffect(() => {
+    if (!open) abortRef.current?.abort();
   }, [open]);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   if (!open || !report) return null;
 
-  const handleCopyMarkdown = async () => {
-    if (!activeResult) return;
-    const md = formatComparatorReportAsMarkdown(report, activeResult.text);
+  const robustYears = Math.max(1, report.sideA.finalYear, report.sideB.finalYear);
+  const runRobustness = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setRobustStatus('running');
+    setRobustError(null);
+    setRobustDone(0);
+    const total = ROBUSTNESS_SEEDS.length;
     try {
-      await navigator.clipboard.writeText(md);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable
+      const a = await runScoreAcrossSeeds(
+        { ...report.scenarioA, durationYears: robustYears },
+        ROBUSTNESS_SEEDS,
+        robustYears,
+        { signal: controller.signal, onProgress: (p) => setRobustDone(p.completedRuns) }
+      );
+      const b = await runScoreAcrossSeeds(
+        { ...report.scenarioB, durationYears: robustYears },
+        ROBUSTNESS_SEEDS,
+        robustYears,
+        { signal: controller.signal, onProgress: (p) => setRobustDone(total + p.completedRuns) }
+      );
+      setRobustness(summarizeRobustness(a, b, report.sideA.label, report.sideB.label, robustYears));
+      setRobustStatus('idle');
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setRobustStatus('idle');
+        return;
+      }
+      setRobustError(err instanceof Error ? err.message : String(err));
+      setRobustStatus('error');
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
-  };
-
-  const handleDownloadMarkdown = () => {
-    if (!activeResult) return;
-    const md = formatComparatorReportAsMarkdown(report, activeResult.text);
-    triggerFileDownload(
-      `comparativo-a-vs-b-sem-${report.seed}.md`,
-      md,
-      'text/markdown;charset=utf-8'
-    );
   };
 
   return (
@@ -125,7 +176,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
-                <span>Configurar Gemini API</span>
+                <span>{GEMINI_KEY_LABEL}</span>
                 {narrative.hasApiKey && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
               </button>
             </div>
@@ -195,13 +246,19 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                 </div>
               </div>
 
+              <ReportSummary lines={report.summary} />
+              {activeResult && (
+                <ReportExportBar
+                  baseName={`comparativo-a-vs-b-sem-${report.seed}`}
+                  markdown={() => formatComparatorReportAsMarkdown(report, activeResult.text, robustness)}
+                  csv={() => comparatorReportCsv(report, robustness)}
+                />
+              )}
+
               {/* Narrative Synthesis */}
-              <section className="space-y-2.5 rounded-xl border border-border bg-raised p-4">
+              <ReportSection title="Análise comparativa (modelo local ou Gemini)">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                      Análise Comparativa (Templates / IA)
-                    </h3>
                     {activeResult && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
@@ -252,7 +309,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                       onClick={() => setTab('gemini')}
                       className="text-[13px] font-medium text-accent hover:underline"
                     >
-                      Inserir chave Gemini na aba de configuração
+                      {GEMINI_KEY_LABEL}
                     </button>
                   )}
 
@@ -273,32 +330,62 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                     </button>
                   )}
 
-                  <div className="ml-auto flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyMarkdown()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copied ? 'Copiado' : 'Copiar (.md)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadMarkdown}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Baixar (.md)
-                    </button>
-                  </div>
                 </div>
-              </section>
+              </ReportSection>
+
+
+              <ReportSection
+                title="Quando as trajetórias se separam"
+                subtitle="Diferença de Nota do ano, B menos A, no total e por pilar. Acima de zero, B vai melhor."
+              >
+                <p className="m-0 text-ink">{report.divergenceText}</p>
+                <ComparatorDivergenceChart rows={report.yearSeries} divergenceYear={report.divergence?.year ?? null} />
+              </ReportSection>
+
+              <ReportSection
+                title="A vantagem resiste a outras sementes?"
+                subtitle={`Roda os dois cenários nas sementes 1 a ${ROBUSTNESS_SEEDS.length}, com ${robustYears} anos, e compara semente a semente.`}
+              >
+                {robustness ? (
+                  <p className="m-0 text-ink">{robustness.text}</p>
+                ) : (
+                  <p className="m-0 text-muted">
+                    A comparação acima usa uma semente só. O teste diz se a vantagem vale para outras histórias.
+                  </p>
+                )}
+                {hasInterventions && (
+                  <p className="m-0 text-[12px] text-warn">
+                    Decretos aprovados ao vivo e bifurcações não entram no teste: ele roda as configurações dos dois cenários desde o Ano 0.
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant={robustness ? 'secondary' : 'primary'}
+                    disabled={robustStatus === 'running'}
+                    onClick={() => void runRobustness()}
+                  >
+                    <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+                    {robustStatus === 'running'
+                      ? `Rodando ${robustDone} de ${ROBUSTNESS_SEEDS.length * 2}…`
+                      : robustness
+                        ? 'Testar de novo'
+                        : `Testar em ${ROBUSTNESS_SEEDS.length} sementes`}
+                  </Button>
+                  {robustStatus === 'running' && (
+                    <Button variant="ghost" onClick={() => abortRef.current?.abort()}>
+                      Cancelar
+                    </Button>
+                  )}
+                </div>
+                {robustError && (
+                  <p role="alert" className="m-0 text-[13px] text-bad">
+                    {robustError}
+                  </p>
+                )}
+              </ReportSection>
 
               {/* 6 Pillars Comparison */}
-              <div className="rounded-xl border border-border bg-surface p-3.5">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Decomposição da Nota do cenário por pilares (0–10)
-                </h4>
+              <ReportSection title="Nota do cenário por pilar (0–10)">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {report.pillarComparisons.map((p) => (
                     <div
@@ -340,13 +427,10 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                     </div>
                   ))}
                 </div>
-              </div>
+              </ReportSection>
 
               {/* Deep Statistical Table */}
-              <div className="rounded-xl border border-border bg-surface p-3.5">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Estatísticas Completas (Final, Média Histórica, Pico e Mínimo)
-                </h4>
+              <ReportSection title="Estatísticas completas (final, média histórica, pico e mínimo)">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left tabular-nums text-[13px]">
                     <thead>
@@ -385,7 +469,7 @@ export const ComparatorReportModal: React.FC<ComparatorReportModalProps> = ({
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </ReportSection>
             </>
           )}
 
