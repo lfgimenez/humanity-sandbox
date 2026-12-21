@@ -212,6 +212,21 @@ export const SIMULATION_CONFIG = {
   },
 
   culture: {
+    /**
+     * E2: share of the effective public budget that goes to temples at full funding
+     * (`religiousPolicy.templeFunding` = 1). A confessional state at 0.9 spends 4.5% of the budget, a
+     * moderate official religion at 0.5 spends 2.5% and a secular state at 0.05 spends 0.25%, the range of
+     * religious affairs budgets from Denmark to Iran. The money pays clergy and congregations: it is paid
+     * to believers in proportion to their religiosity, inside the transfer line, and crowds out the other
+     * lines in proportion.
+     */
+    templeFundingBudgetShare: 0.05,
+    /**
+     * E2: funded temples raise the religious fit of believers whose faith the state funds, by up to this
+     * much at full funding and full religiosity. With a happiness weight of 0.05, that is at most 1.5
+     * points of happiness for a devout believer.
+     */
+    templeFundingFitBonus: 0.3,
     tieDriftRate: 0.004,
     institutionalDriftRate: 0.01,
     educationTraditionDecay: 0.012,

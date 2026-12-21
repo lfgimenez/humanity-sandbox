@@ -552,7 +552,8 @@ export function stepYear(
     state.activeGovernment,
     state.activeEconomy,
     gdp,
-    eventEffects
+    eventEffects,
+    state.activeReligionPolicy
   );
   const { healthBudgetPerCapita, educationBudgetPerStudent } = fiscalRes;
 
@@ -955,6 +956,7 @@ export function stepYear(
     infraBudget: fiscalRes.infraBudget,
     transferBudget: fiscalRes.transferBudget,
     familyPolicyBudget: fiscalRes.familyPolicyBudget,
+    templeBudget: fiscalRes.templeBudget,
     pensionContributions: fiscalRes.pensionContributions,
     pensionBenefitsPaid: fiscalRes.pensionBenefitsPaid,
     pensionRefunds: fiscalRes.pensionRefunds,

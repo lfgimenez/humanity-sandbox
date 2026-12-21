@@ -871,6 +871,8 @@ export interface TaxationAndBudgetResult {
   transfersPaid: number;
   /** E1: family policy benefits paid this year, carved out of the effective budget and counted in `transferBudget`. */
   familyPolicyBudget: number;
+  /** E2: temple funding paid this year, carved out of the effective budget and counted in `transferBudget`. */
+  templeBudget: number;
 }
 
 /**
@@ -907,7 +909,8 @@ export function runTaxationAndBudgetStep(
   gov: GovernmentModule,
   econ: EconomicSystemModule,
   gdp: number,
-  eventEffects: EventAggregatedEffects
+  eventEffects: EventAggregatedEffects,
+  relPolicy?: Pick<ReligiousPolicyModule, 'templeFunding' | 'stateAtheism'>
 ): TaxationAndBudgetResult {
   const living = persons.filter((p) => p.alive);
   const pop = living.length;
@@ -932,6 +935,7 @@ export function runTaxationAndBudgetStep(
     pensionRefunds: 0,
     transfersPaid: 0,
     familyPolicyBudget: 0,
+    templeBudget: 0,
   };
   if (pop === 0) return empty;
 
@@ -1105,7 +1109,22 @@ export function runTaxationAndBudgetStep(
     }
   }
   city.familyPolicyFundedShare = familyPolicyFundedShare;
-  const allocatableBudget = effectiveBudget - familyPolicyBudget;
+
+  // E2: temple funding pays clergy and congregations, in proportion to the believers' religiosity.
+  let templeBudget = 0;
+  const templeFunding = relPolicy && !relPolicy.stateAtheism ? clamp(relPolicy.templeFunding, 0, 1) : 0;
+  if (templeFunding > 0) {
+    const believers = living.filter((p) => p.religion !== 'sem religião' && p.religiosity > 0);
+    const religiositySum = believers.reduce((sum, p) => sum + p.religiosity, 0);
+    if (religiositySum > 0) {
+      templeBudget = Math.max(
+        0,
+        (effectiveBudget - familyPolicyBudget) * templeFunding * SIMULATION_CONFIG.culture.templeFundingBudgetShare
+      );
+      for (const b of believers) b.annualIncome += (templeBudget * b.religiosity) / religiositySum;
+    }
+  }
+  const allocatableBudget = effectiveBudget - familyPolicyBudget - templeBudget;
 
   // Budget allocation across health, education, security, infra, redistribution
   const healthBudget = weightSum > 0 ? allocatableBudget * (gov.healthSpending / weightSum) : 0;
@@ -1113,10 +1132,10 @@ export function runTaxationAndBudgetStep(
   const securityBudget = weightSum > 0 ? allocatableBudget * (gov.securitySpending / weightSum) : 0;
   const infraBudget = weightSum > 0 ? allocatableBudget * (gov.infraSpending / weightSum) : 0;
   const needTransferBudget = weightSum > 0 ? allocatableBudget * (redistrWeight / weightSum) : 0;
-  const transferBudget = needTransferBudget + familyPolicyBudget;
+  const transferBudget = needTransferBudget + familyPolicyBudget + templeBudget;
 
   // Income-tested social transfers prioritize unemployed adults, low-income earners, needy retirees, and children
-  let transfersPaid = familyPolicyBudget;
+  let transfersPaid = familyPolicyBudget + templeBudget;
   if (needTransferBudget > 0) {
     const needWeights: number[] = [];
     let totalNeed = 0;
@@ -1212,6 +1231,7 @@ export function runTaxationAndBudgetStep(
     pensionRefunds,
     transfersPaid,
     familyPolicyBudget,
+    templeBudget,
   };
 }
 
