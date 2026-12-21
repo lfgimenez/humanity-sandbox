@@ -32,6 +32,7 @@ import {
   type WinnersLosers,
 } from './reportPeople';
 import { questionFor } from '../copy/presetQuestions';
+import { decreeEffectMarkdown, type DecreeEffectReport } from './decreeEffect';
 import { reportSummaryLines } from './reportFormat';
 import {
   bandCaveats,
@@ -770,6 +771,8 @@ export interface ReportExtras {
   sensitivity?: { effects: ControlEffect[]; years: number } | null;
   /** R14: link que reproduz a história e a nota do que ele não guarda. */
   link?: { url: string | null; notePt: string } | null;
+  /** U1: efeito medido de cada decreto, quando o usuário pediu. */
+  decreeEffects?: DecreeEffectReport[] | null;
 }
 
 export function formatReportAsMarkdown(
@@ -901,6 +904,7 @@ export function formatReportAsMarkdown(
   lines.push(...winnersMarkdown(extras.winners ?? null));
   lines.push(...humanCostMarkdown(report.humanCost));
   lines.push(...politicsMarkdown(report.politics));
+  lines.push(...decreeEffectMarkdown(extras.decreeEffects));
   lines.push(...risksMarkdown(report.risks));
   lines.push(...sensitivityMarkdown(extras.sensitivity?.effects, extras.sensitivity?.years));
 

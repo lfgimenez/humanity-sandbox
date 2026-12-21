@@ -3,7 +3,7 @@ import { LANDSLIDE_SHARE, type PoliticsSummary } from '../../narrative/reportIns
 import { formatNum, formatSigned } from '../../utils/format';
 
 /** R7: política com números. */
-export const PoliticsBlock: React.FC<{ data: PoliticsSummary }> = ({ data }) => (
+export const PoliticsBlock: React.FC<{ data: PoliticsSummary; effectSlot?: React.ReactNode }> = ({ data, effectSlot }) => (
   <div className="flex flex-col gap-2.5">
     <dl className="m-0 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3">
       <Item label="Eleições" value={String(data.elections)} sub={`${data.incumbentDefeats} derrotas do governo`} />
@@ -39,10 +39,13 @@ export const PoliticsBlock: React.FC<{ data: PoliticsSummary }> = ({ data }) => 
           ))}
         </ul>
       )}
-      <p className="m-0 mt-1 text-muted">
-        O efeito de cada decreto não é medido aqui: isso pede rodar a mesma semente sem ele.
-      </p>
+      {!effectSlot && (
+        <p className="m-0 mt-1 text-muted">
+          O efeito de cada decreto não é medido aqui: isso pede rodar a mesma semente sem ele.
+        </p>
+      )}
     </div>
+    {effectSlot}
   </div>
 );
 

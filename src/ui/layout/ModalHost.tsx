@@ -133,6 +133,7 @@ export const ModalHost: React.FC<ModalHostProps> = ({
       endCause={sim.endCause}
       lineageReport={sim.lineageReport}
       decreesAppliedCount={sim.appliedDecrees.length}
+      appliedDecrees={sim.appliedDecrees}
       city={sim.city}
       currentSnapshots={sim.currentSnapshots}
       personsMetaMap={sim.personsMetaMap}

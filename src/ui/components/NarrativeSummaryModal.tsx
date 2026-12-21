@@ -13,6 +13,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getChallengePrivatePrepLabels } from '../../engine/challenges';
 import type {
   CityState,
+  DecreeId,
   LineageReport,
   PersonStaticMeta,
   PersonYearSnapshot,
@@ -44,6 +45,9 @@ import { VerdictBlock } from './report/VerdictBlock';
 import { WinnersLosersBlock } from './report/WinnersLosersBlock';
 import { HumanCostBlock } from './report/HumanCostBlock';
 import { PoliticsBlock } from './report/PoliticsBlock';
+import { DecreeEffectBlock } from './report/DecreeEffectBlock';
+import { useDecreeEffect } from '../hooks/useDecreeEffect';
+import { manualPatchCount, manualPatchNote } from '../narrative/decreeEffect';
 import { RisksBlock } from './report/RisksBlock';
 import { SensitivityBlock } from './report/SensitivityBlock';
 import { useReportSensitivity } from '../hooks/useReportSensitivity';
@@ -68,6 +72,8 @@ interface NarrativeSummaryModalProps {
   endCause?: string | null;
   lineageReport: LineageReport | null;
   decreesAppliedCount: number;
+  /** U1: decretos aprovados (ano e id), para medir o efeito de cada um. */
+  appliedDecrees?: Array<{ year: number; decreeId: DecreeId }>;
   city?: CityState | null;
   currentSnapshots?: PersonYearSnapshot[];
   personsMetaMap?: Map<number, PersonStaticMeta>;
@@ -77,6 +83,10 @@ interface NarrativeSummaryModalProps {
 }
 
 type ModalTab = 'report' | 'gemini';
+
+const NO_DECREES: Array<{ year: number; decreeId: DecreeId }> = [];
+const firstYearOf = (m: YearMetrics[]) => m[0]?.year ?? 0;
+const lastYearOf = (m: YearMetrics[]) => m[m.length - 1]?.year ?? 0;
 
 export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   open,
@@ -90,6 +100,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   endCause = null,
   lineageReport,
   decreesAppliedCount,
+  appliedDecrees = NO_DECREES,
   city,
   currentSnapshots,
   personsMetaMap,
@@ -101,6 +112,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
   const [linkCopied, setLinkCopied] = useState(false);
   const band = useSeedBand(scenario);
   const sens = useReportSensitivity(scenario);
+  const effectYears = Math.max(0, lastYearOf(metrics) - firstYearOf(metrics));
+  const decreeEffect = useDecreeEffect(scenario, appliedDecrees, effectYears);
   const [snapPair, setSnapPair] = useState<{
     endYear: number;
     y0: PersonYearSnapshot[];
@@ -232,8 +245,9 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
       band: band.summary ? { summary: band.summary, years: band.years } : null,
       winners,
       sensitivity: sens.effects ? { effects: sens.effects, years: sens.years } : null,
+      decreeEffects: decreeEffect.reports,
     }),
-    [band.summary, band.years, winners, sens.effects, sens.years, link]
+    [band.summary, band.years, winners, sens.effects, sens.years, link, decreeEffect.reports]
   );
 
   const summaryLines = useMemo(
@@ -694,7 +708,19 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               {fullReport.politics && (
                 <ReportSection id="relatorio-politica" title="Política com medida">
-                  <PoliticsBlock data={fullReport.politics} />
+                  <PoliticsBlock
+                    data={fullReport.politics}
+                    effectSlot={
+                      appliedDecrees.length > 0 ? (
+                        <DecreeEffectBlock
+                          controller={decreeEffect}
+                          years={effectYears}
+                          seed={scenario.seed}
+                          note={manualPatchNote(manualPatchCount(events))}
+                        />
+                      ) : undefined
+                    }
+                  />
                 </ReportSection>
               )}
 
