@@ -75,3 +75,8 @@ A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o 
 - **População aberta** (F-05): `ScenarioConfig.openPopulation` (padrão `false`). Falta um interruptor na criação de cenário, com o texto "população aberta (chegam colonos quando a cidade é atraente e perdeu gente)". O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. A linha do tempo já recebe eventos `migration` por ano com chegada; o painel pode somar `YearMetrics.immigrants`.
 - **Causa da extinção** (D-26): o texto de fim pode passar a ser "Envelhecimento populacional e fecundidade abaixo da reposição" em histórias que antes diziam "catástrofe". Nada a mudar na interface; só conferir textos fixos que citem a causa antiga.
 - **Versão da nota** (D-28): `SCORE_MODEL_VERSION` (2). Relatórios, exportações e o cache do comparador podem gravar a versão junto da nota e avisar quando compararem notas de versões diferentes.
+
+## Achados do motor no Pacote K (fora do escopo dos itens)
+
+- **Armadilha fiscal da educação no comunismo utópico:** em 15% a 25% das sementes a escolaridade média vai a 0. O regime não cobra imposto, e o orçamento de escola depende só de saques do tesouro. Quando o tesouro zera, não há fonte de receita. O fenômeno existia antes do Pacote K e aparece com ou sem M-23. Um pacote de motor pode dar ao fundo comum uma parcela para serviços públicos.
+- **Armadilha tecnológica no `baseline`:** em cerca de 1 de cada 6 sementes, o PIB per capita do Ano 500 fica num modo baixo (tecnologia 7 a 10 contra 16 no modo alto, menos de US$ 140 mil contra mais de US$ 500 mil). Testes que comparam o PIB do `baseline` precisam de muitas sementes (D-27).
