@@ -22,7 +22,8 @@ import type {
   ValuesAxes,
   YearMetrics,
 } from '../../engine/types';
-import { DISTRICT_LABELS, formatNum, formatUsd } from '../utils/format';
+import { DISTRICT_LABELS, formatNum, formatUsdShort, formatUsdText } from '../utils/format';
+import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export function pluralPt(count: number, singular: string, plural: string): string {
@@ -77,6 +78,8 @@ export interface ScenarioFullReport {
   economyEndPt: string;
   religiousPolicyPt: string;
   governmentAlignmentPt: string;
+  /** P2-12: plataforma de quem governa (última eleição ou estilo do governante), separada do regime. */
+  governingPlatformPt: string | null;
   polarizationPct: number;
   finalRulerLabelPt: string;
   score: ScenarioScoreResult;
@@ -212,8 +215,7 @@ function makeUsdRow(
 ): ReportMetricRow {
   const diff = Math.round(endNum) - Math.round(startNum);
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
-  const deltaText =
-    diff === 0 ? 'US$ 0' : `${sign}US$ ${Math.abs(diff).toLocaleString('pt-BR')}`;
+  const deltaText = diff === 0 ? 'US$ 0' : `${sign}US$ ${formatUsdShort(Math.abs(diff))}`;
   let deltaTone: ReportMetricRow['deltaTone'] = 'neutral';
   if (diff !== 0 && higherIsBetter !== 'neutral') {
     deltaTone =
@@ -224,11 +226,29 @@ function makeUsdRow(
 
   return {
     label,
-    startValue: formatUsd(startNum),
-    endValue: formatUsd(endNum),
+    startValue: formatUsdText(startNum),
+    endValue: formatUsdText(endNum),
     deltaText,
     deltaTone,
   };
+}
+
+/**
+ * P2-12: a plataforma de quem governa no fim. Vem do mandato da última eleição; sem eleição, do estilo
+ * e da posição do governante. O regime (as regras do jogo) aparece à parte.
+ */
+export function governingPlatform(events: SimulationEvent[], last: YearMetrics): string | null {
+  let lastElection: SimulationEvent | undefined;
+  for (const e of events) {
+    if (e.type === 'election' && e.year <= last.year) lastElection = e;
+  }
+  const ruler = last.activeRuler;
+  const mandate = lastElection?.metadata?.mandate;
+  if (typeof mandate === 'string' && (!ruler || ruler.tookOfficeYear <= lastElection!.year)) {
+    return mandate.charAt(0).toUpperCase() + mandate.slice(1);
+  }
+  if (ruler) return `${ruler.styleLabelPt} (${ruler.alignmentLabelPt})`;
+  return null;
 }
 
 export function buildScenarioFullReport(params: {
@@ -445,9 +465,9 @@ export function buildScenarioFullReport(params: {
       last.povertyCounts.high
   );
   const endCostIdx = computeLivingCostIndex(last.technology, last.priceIndex, last.economyId);
-  const extMax = formatUsd(Math.round(785 * endCostIdx));
-  const modMax = formatUsd(Math.round(2500 * endCostIdx));
-  const midMax = formatUsd(Math.round(25000 * endCostIdx));
+  const extMax = formatUsdText(785 * endCostIdx);
+  const modMax = formatUsdText(2500 * endCostIdx);
+  const midMax = formatUsdText(25000 * endCostIdx);
   const incomeBracketsEnd = [
     {
       label: `Pobreza extrema (< máx. ${extMax} / 25% mediana ou privação)`,
@@ -581,7 +601,7 @@ export function buildScenarioFullReport(params: {
     return {
       year: m.year,
       pop: m.population,
-      gdpPerCapita: formatUsd(m.gdpPerCapita),
+      gdpPerCapita: formatUsdText(m.gdpPerCapita),
       gini: formatNum(m.incomeGini, 2),
       happiness: formatNum(m.avgHappiness, 1),
       envHealth: `${formatNum(m.environmentHealth, 1)}%`,
@@ -604,6 +624,7 @@ export function buildScenarioFullReport(params: {
     economyEndPt: activeEconomyNamePt,
     religiousPolicyPt: scenario.religiousPolicy.namePt,
     governmentAlignmentPt: last.politicalSpectrum.governmentAlignmentPt,
+    governingPlatformPt: civilizationEnded ? null : governingPlatform(events, last),
     polarizationPct: Math.round(last.politicalSpectrum.polarizationIndex * 100),
     finalRulerLabelPt: civilizationEnded
       ? 'Nenhum (população extinta)'
@@ -659,18 +680,19 @@ export function formatReportAsMarkdown(
     );
   }
   lines.push(
-    `- **Instituições:** Governo ${report.governmentEndPt} (${report.governmentAlignmentPt}, polarização ${report.polarizationPct}%) · Economia ${report.economyEndPt} · Política Religiosa ${report.religiousPolicyPt}`
+    `- **Instituições:** Regime ${report.governmentEndPt}${report.governingPlatformPt ? ` · Governo: ${report.governingPlatformPt}` : ''} · Polarização ${report.polarizationPct}% · Economia ${report.economyEndPt} · Política religiosa ${report.religiousPolicyPt}`
   );
   lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
+  const parts = scoreDecomposition(report.score);
   lines.push(
-    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Final: ${formatNum(report.score.finalSnapshotScore, 2)} · Trajetória: ${formatNum(report.score.trajectoryAverageScore, 2)}${report.score.regimePenalty > 0 ? ` · Penalidade por rupturas: −${formatNum(report.score.regimePenalty, 2)}` : ''})`
+    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: −${formatNum(parts.deductions, 2)} · Nota: ${formatNum(parts.overall, 2)})`
   );
   lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);
   lines.push('');
-  lines.push('## Decomposição da Nota do cenário por pilares');
+  lines.push('## Pilares da Nota do cenário');
   lines.push('| Pilar | Peso | Nota (0–10) | Critério |');
   lines.push('|---|---:|---:|---|');
   for (const p of report.score.pillars) {
@@ -737,7 +759,7 @@ export function formatReportAsMarkdown(
     );
     for (const l of report.topLineages) {
       lines.push(
-        `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsd(l.wealth)}`
+        `- **${l.founderName}** (${l.country}): ${l.descendants} ${pluralPt(l.descendants, 'descendente vivo', 'descendentes vivos')} · patrimônio ${formatUsdText(l.wealth)}`
       );
     }
     lines.push('');

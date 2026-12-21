@@ -32,7 +32,8 @@ import {
   type ReportMetricRow,
 } from '../narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
-import { formatNum, formatUsd } from '../utils/format';
+import { formatNum, formatUsdText } from '../utils/format';
+import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -134,6 +135,11 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     personsMetaMap,
   ]);
 
+  const scoreParts = useMemo(
+    () => (fullReport ? scoreDecomposition(fullReport.score) : null),
+    [fullReport]
+  );
+
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
   const cachedResult = summaryKey ? narrative.summaryCache[summaryKey] : undefined;
   const isLoading = Boolean(summaryKey && narrative.loadingSummaryKey === summaryKey);
@@ -193,7 +199,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 id="narrative-summary-title"
                 className="text-sm font-bold text-ink"
               >
-                Relatório Completo do Cenário & Narrativa
+                Relatório da simulação
               </h2>
               {fullReport && (
                 <p className="text-[13px] text-muted">
@@ -227,7 +233,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                Relatório Completo
+                Relatório
               </button>
               <button
                 type="button"
@@ -241,7 +247,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 }`}
               >
                 <KeyRound className="h-3 w-3" />
-                <span>Configurar Gemini API</span>
+                <span>Análise com IA</span>
                 {narrative.hasApiKey && (
                   <span className="h-1.5 w-1.5 rounded-full bg-good" />
                 )}
@@ -251,7 +257,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fechar relatório e narrativa"
+              aria-label="Fechar relatório"
               className="rounded-lg p-1.5 text-muted transition hover:bg-raised hover:text-ink"
             >
               <X className="h-4 w-4" />
@@ -283,18 +289,14 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
                   <div className="flex flex-wrap gap-3 tabular-nums text-[13px] text-muted">
                     <span>
-                      Ano final: <strong>{formatNum(fullReport.score.finalSnapshotScore, 2)}</strong>
+                      Pilares: <strong>{formatNum(scoreParts!.pillars, 2)}</strong>
+                    </span>
+                    <span className={scoreParts!.deductions > 0 ? 'text-bad' : undefined}>
+                      Descontos: <strong>−{formatNum(scoreParts!.deductions, 2)}</strong>
                     </span>
                     <span>
-                      Média trajetória:{' '}
-                      <strong>{formatNum(fullReport.score.trajectoryAverageScore, 2)}</strong>
+                      Nota: <strong>{formatNum(scoreParts!.overall, 2)}</strong>
                     </span>
-                    {fullReport.score.regimePenalty > 0 && (
-                      <span className="text-bad">
-                        Penalidade rupturas:{' '}
-                        <strong>−{formatNum(fullReport.score.regimePenalty, 2)}</strong>
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -330,10 +332,8 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 />
                 <HeroKpiCard
                   label="PIB / capita"
-                  value={formatUsd(
-                    metrics[metrics.length - 1]?.gdpPerCapita ?? 0
-                  )}
-                  sub={`Início: ${formatUsd(metrics[0]?.gdpPerCapita ?? 0)}`}
+                  value={formatUsdText(metrics[metrics.length - 1]?.gdpPerCapita ?? 0)}
+                  sub={`Início: ${formatUsdText(metrics[0]?.gdpPerCapita ?? 0)}`}
                 />
                 <HeroKpiCard
                   label="Gini (Renda)"
@@ -434,7 +434,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       onClick={() => setModalTab('gemini')}
                       className="text-[13px] font-medium text-accent hover:underline"
                     >
-                      Inserir chave Gemini na aba de configuração
+                      Configurar a chave do Gemini
                     </button>
                   )}
 
@@ -499,7 +499,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                   startYear={fullReport.startYear}
                   endYear={fullReport.endYear}
                   rows={fullReport.societyRows}
-                  footnote={`Regime: ${fullReport.governmentEndPt} (${fullReport.governmentAlignmentPt}) · Política: ${fullReport.religiousPolicyPt} · Governante: ${fullReport.finalRulerLabelPt}.`}
+                  footnote={`Regime: ${fullReport.governmentEndPt}${fullReport.governingPlatformPt ? ` · Governo: ${fullReport.governingPlatformPt}` : ''} · Política religiosa: ${fullReport.religiousPolicyPt} · Governante: ${fullReport.finalRulerLabelPt}.`}
                 />
               </div>
 
@@ -669,7 +669,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                             <span className="text-muted">
                               <strong>{l.descendants}</strong>{' '}
                               {pluralPt(l.descendants, 'descendente', 'descendentes')} ·{' '}
-                              {formatUsd(l.wealth)}
+                              {formatUsdText(l.wealth)}
                             </span>
                           </li>
                         ))}
@@ -830,13 +830,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[13px] text-muted">
-          <span>
-            Cache em memória: {Object.keys(narrative.diaryCache).length}{' '}
-            {pluralPt(Object.keys(narrative.diaryCache).length, 'diário', 'diários')} ·{' '}
-            {Object.keys(narrative.bioCache).length}{' '}
-            {pluralPt(Object.keys(narrative.bioCache).length, 'biografia', 'biografias')}
-          </span>
+        <div className="flex items-center justify-end border-t border-border px-5 py-2.5 text-[13px] text-muted">
           <button
             type="button"
             onClick={onClose}
