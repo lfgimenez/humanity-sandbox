@@ -56,6 +56,14 @@ export const SIMULATION_CONFIG = {
   },
 
   economy: {
+    /**
+     * E3b: floor on effective equalization. Hours, effort, skill and household needs keep some income
+     * dispersion that no tax, pool or transfer erases: no real society has an adult income Gini below
+     * about 0.20 to 0.25 (Slovakia and Slovenia, the lowest in the OECD, sit near 0.22). When the
+     * redistributed incomes of the adults are flatter than this Gini, they spread back along each
+     * adult's persistent productivity (`roleTier`), keeping the total, until they reach it.
+     */
+    minEffectiveIncomeGini: 0.2,
     /** Informal sector produces 40% of formal baseline productivity */
     informalProductivityRatio: 0.4,
     subsistenceCostAdult: 900,

@@ -2,6 +2,7 @@ import { computeEffectiveEconomyTech, computeLivingCostIndex, SIMULATION_CONFIG 
 import { getCityEnvironment } from './environments';
 import type { EventAggregatedEffects } from './events';
 import { computeInstitutionalEfficiency, ECONOMY_PRESETS, GOVERNMENT_PRESETS } from './institutions';
+import { computeGini } from './metrics';
 import type { SeededPRNG } from './prng';
 import type {
   CityState,
@@ -884,6 +885,37 @@ export function computeFamilyPolicyCost(boost: number, fertileWomen: number, gdp
   return Math.max(0, boost) * Math.max(0, fertileWomen) * Math.max(0, gdpPerCapita) * Math.max(0, perWoman);
 }
 
+/**
+ * E3b: floor on effective equalization. When the adults' incomes are flatter than `floorGini`, each income
+ * moves toward a share of the total proportional to the adult's persistent productivity (`roleTier`), just
+ * enough to reach the floor. The total income does not change. Returns the blend used (0 = untouched).
+ */
+export function applyIncomeDispersionFloor(adults: Person[], floorGini: number): number {
+  const n = adults.length;
+  if (n < 2 || floorGini <= 0) return 0;
+  const incomes = adults.map((p) => Math.max(0, p.annualIncome));
+  const total = incomes.reduce((s, v) => s + v, 0);
+  if (total <= 0 || computeGini(incomes) >= floorGini) return 0;
+  const tierSum = adults.reduce((s, p) => s + Math.max(0, p.roleTier), 0);
+  if (tierSum <= 0) return 0;
+  const targets = adults.map((p) => (total * Math.max(0, p.roleTier)) / tierSum);
+  const blend = (lambda: number) => incomes.map((v, i) => (1 - lambda) * v + lambda * targets[i]!);
+  let lambda = 1;
+  if (computeGini(blend(1)) > floorGini) {
+    let lo = 0;
+    let hi = 1;
+    for (let iter = 0; iter < 30; iter++) {
+      const mid = (lo + hi) / 2;
+      if (computeGini(blend(mid)) < floorGini) lo = mid;
+      else hi = mid;
+    }
+    lambda = hi;
+  }
+  const next = blend(lambda);
+  for (let i = 0; i < n; i++) adults[i]!.annualIncome = next[i]!;
+  return lambda;
+}
+
 export interface ConsumptionStepResult {
   householdConsumption: number;
   privateHouseholdSavings: number;
@@ -1168,6 +1200,12 @@ export function runTaxationAndBudgetStep(
       }
     }
   }
+
+  // E3b: no redistribution erases the income differences that come from persistent productivity.
+  applyIncomeDispersionFloor(
+    living.filter((p) => year - p.birthYear >= 18),
+    SIMULATION_CONFIG.economy.minEffectiveIncomeGini
+  );
 
   // Public security index (0..1) driven by funded per-capita security budget & state execution capacity
   const costIdx = computeLivingCostIndex(city.technology, city.priceIndex, econ.id);
