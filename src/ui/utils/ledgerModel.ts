@@ -45,6 +45,7 @@ export function buildLedgerSections(l: YearLedger): LedgerSection[] {
         { key: 'security', label: 'Segurança', value: l.securityBudget, kind: 'flow' },
         { key: 'infra', label: 'Infraestrutura', value: l.infraBudget, kind: 'flow' },
         { key: 'transfers', label: 'Transferências às famílias', value: l.transferBudget, kind: 'flow' },
+        { key: 'familyPolicy', label: 'Das transferências, política familiar', value: l.familyPolicyBudget ?? 0, kind: 'flow' },
         { key: 'budget', label: 'Orçamento que virou serviço', value: l.effectivePublicBudget, kind: 'total' },
         { key: 'diverted', label: 'Desviado por corrupção', value: l.divertedCorruption, kind: 'loss' },
         {

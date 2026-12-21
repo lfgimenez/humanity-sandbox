@@ -196,6 +196,19 @@ export const SIMULATION_CONFIG = {
     /** Loss against the recent peak at which the response is full. */
     familyPolicyFullLoss: 0.4,
     familyPolicyPeakWindowYears: 100,
+    /**
+     * E1: the family policy is paid by the public budget. Yearly cost per woman aged 15 to 49, per unit
+     * of fertility boost (multiplier − 1), as a share of GDP per capita. With about 22% of the city being
+     * women of fertile age, the full response (boost 0.15) costs about 1.6% of GDP, close to what France
+     * and the Nordic countries spend on family benefits. The money is paid to those women as a benefit.
+     */
+    familyPolicyCostPerWoman: 0.5,
+    /**
+     * E1: the family policy takes at most this share of the effective public budget. What it takes
+     * crowds out health, education, security, infrastructure and transfers in proportion. When the cap
+     * binds, the boost shrinks in the same proportion as the unfunded cost.
+     */
+    familyPolicyMaxBudgetShare: 0.2,
   },
 
   culture: {

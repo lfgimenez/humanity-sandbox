@@ -199,6 +199,10 @@ export interface CityState {
   recentInfantSurvival10y?: number;
   /** P2-18b: fertility multiplier from the family policy response to population decline (1 = none). */
   familyPolicyFertilityMultiplier?: number;
+  /** E1: multiplier the family policy asks for, before funding. The next budget pays for it. */
+  familyPolicyDesiredMultiplier?: number;
+  /** E1: share of the family policy cost the last budget could pay (1 = fully funded). */
+  familyPolicyFundedShare?: number;
   /** Trailing 10-year births, infant deaths, and deterministic expected q0 for M-10 IMR */
   recentInfantHistory10y?: Array<{
     year: number;

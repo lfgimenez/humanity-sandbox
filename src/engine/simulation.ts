@@ -650,11 +650,14 @@ export function stepYear(
     const recentPeakPopulation = state.metrics
       .slice(-window)
       .reduce((mx, m) => Math.max(mx, m.population), livingNow);
-    state.city.familyPolicyFertilityMultiplier = computeFamilyPolicyFertilityMultiplier({
+    const desired = computeFamilyPolicyFertilityMultiplier({
       population: livingNow,
       recentPeakPopulation,
       gov: state.activeGovernment,
     });
+    // E1: the next budget pays for what is asked now; the boost applied now is what this year's budget funded.
+    state.city.familyPolicyDesiredMultiplier = desired;
+    state.city.familyPolicyFertilityMultiplier = 1 + (desired - 1) * (state.city.familyPolicyFundedShare ?? 1);
   }
   const nextIdRef = { value: state.nextPersonId };
   const {
@@ -951,6 +954,7 @@ export function stepYear(
     securityBudget: fiscalRes.securityBudget,
     infraBudget: fiscalRes.infraBudget,
     transferBudget: fiscalRes.transferBudget,
+    familyPolicyBudget: fiscalRes.familyPolicyBudget,
     pensionContributions: fiscalRes.pensionContributions,
     pensionBenefitsPaid: fiscalRes.pensionBenefitsPaid,
     pensionRefunds: fiscalRes.pensionRefunds,

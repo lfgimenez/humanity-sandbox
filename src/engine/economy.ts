@@ -869,6 +869,17 @@ export interface TaxationAndBudgetResult {
   pensionBenefitsPaid: number;
   pensionRefunds: number;
   transfersPaid: number;
+  /** E1: family policy benefits paid this year, carved out of the effective budget and counted in `transferBudget`. */
+  familyPolicyBudget: number;
+}
+
+/**
+ * E1: yearly cost of the family policy. Proportional to the fertility boost asked for (multiplier − 1),
+ * to the number of women aged 15 to 49 and to GDP per capita.
+ */
+export function computeFamilyPolicyCost(boost: number, fertileWomen: number, gdpPerCapita: number): number {
+  const perWoman = SIMULATION_CONFIG.fertility.familyPolicyCostPerWoman;
+  return Math.max(0, boost) * Math.max(0, fertileWomen) * Math.max(0, gdpPerCapita) * Math.max(0, perWoman);
 }
 
 export interface ConsumptionStepResult {
@@ -920,6 +931,7 @@ export function runTaxationAndBudgetStep(
     pensionBenefitsPaid: 0,
     pensionRefunds: 0,
     transfersPaid: 0,
+    familyPolicyBudget: 0,
   };
   if (pop === 0) return empty;
 
@@ -1073,16 +1085,39 @@ export function runTaxationAndBudgetStep(
     }
   }
 
+  // E1: the family policy asked for last year is paid first, up to a share of the budget. What it takes
+  // crowds out every other line in proportion; when the cap binds, the boost shrinks (funded share < 1).
+  const familyBoost = Math.max(0, (city.familyPolicyDesiredMultiplier ?? 1) - 1);
+  let familyPolicyBudget = 0;
+  let familyPolicyFundedShare = 1;
+  if (familyBoost > 0) {
+    const fertileWomen = living.filter((p) => {
+      const age = year - p.birthYear;
+      return p.sex === 'F' && age >= 15 && age <= 49;
+    });
+    const cost = computeFamilyPolicyCost(familyBoost, fertileWomen.length, gdp / pop);
+    if (cost > 0) {
+      const cap = effectiveBudget * SIMULATION_CONFIG.fertility.familyPolicyMaxBudgetShare;
+      familyPolicyBudget = Math.min(cost, Math.max(0, cap));
+      familyPolicyFundedShare = familyPolicyBudget / cost;
+      const benefit = familyPolicyBudget / fertileWomen.length;
+      for (const w of fertileWomen) w.annualIncome += benefit;
+    }
+  }
+  city.familyPolicyFundedShare = familyPolicyFundedShare;
+  const allocatableBudget = effectiveBudget - familyPolicyBudget;
+
   // Budget allocation across health, education, security, infra, redistribution
-  const healthBudget = weightSum > 0 ? effectiveBudget * (gov.healthSpending / weightSum) : 0;
-  const educationBudget = weightSum > 0 ? effectiveBudget * (gov.educationSpending / weightSum) : 0;
-  const securityBudget = weightSum > 0 ? effectiveBudget * (gov.securitySpending / weightSum) : 0;
-  const infraBudget = weightSum > 0 ? effectiveBudget * (gov.infraSpending / weightSum) : 0;
-  const transferBudget = weightSum > 0 ? effectiveBudget * (redistrWeight / weightSum) : 0;
+  const healthBudget = weightSum > 0 ? allocatableBudget * (gov.healthSpending / weightSum) : 0;
+  const educationBudget = weightSum > 0 ? allocatableBudget * (gov.educationSpending / weightSum) : 0;
+  const securityBudget = weightSum > 0 ? allocatableBudget * (gov.securitySpending / weightSum) : 0;
+  const infraBudget = weightSum > 0 ? allocatableBudget * (gov.infraSpending / weightSum) : 0;
+  const needTransferBudget = weightSum > 0 ? allocatableBudget * (redistrWeight / weightSum) : 0;
+  const transferBudget = needTransferBudget + familyPolicyBudget;
 
   // Income-tested social transfers prioritize unemployed adults, low-income earners, needy retirees, and children
-  let transfersPaid = 0;
-  if (transferBudget > 0) {
+  let transfersPaid = familyPolicyBudget;
+  if (needTransferBudget > 0) {
     const needWeights: number[] = [];
     let totalNeed = 0;
     const avgInc = Math.max(500, gdp / pop);
@@ -1102,12 +1137,12 @@ export function runTaxationAndBudgetStep(
     }
     if (totalNeed > 0) {
       for (let i = 0; i < living.length; i++) {
-        const payout = (transferBudget * needWeights[i]!) / totalNeed;
+        const payout = (needTransferBudget * needWeights[i]!) / totalNeed;
         living[i]!.annualIncome += payout;
         transfersPaid += payout;
       }
     } else {
-      const equal = transferBudget / pop;
+      const equal = needTransferBudget / pop;
       for (const p of living) {
         p.annualIncome += equal;
         transfersPaid += equal;
@@ -1176,6 +1211,7 @@ export function runTaxationAndBudgetStep(
     pensionBenefitsPaid,
     pensionRefunds,
     transfersPaid,
+    familyPolicyBudget,
   };
 }
 
