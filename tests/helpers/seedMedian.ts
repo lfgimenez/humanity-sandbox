@@ -8,6 +8,10 @@ import type { ScenarioConfig, SimulationState } from '../../src/engine/types';
 
 export const CALIBRATION_SEEDS: readonly number[] = [42, 1, 2, 3, 4];
 
+/** Pacote K (D-27): 20 seeds, as the ranking requires (MIN_SEEDS_FOR_RANKING), for comparisons between scenarios
+ * whose distribution is bimodal and where 5 seeds do not represent it. */
+export const RANKING_SEEDS: readonly number[] = Array.from({ length: 20 }, (_, i) => i + 1);
+
 export function median(values: readonly number[]): number {
   if (values.length === 0) return NaN;
   const s = [...values].sort((a, b) => a - b);

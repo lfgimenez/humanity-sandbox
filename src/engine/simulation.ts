@@ -9,6 +9,7 @@ import {
 import { applyDecreeToState, applyPolicyPatchToState } from './decrees';
 import {
   applyAnnualImmigration,
+  computeOpenPopulationInflow,
   runEducationStep,
   runFamiliesStep,
   runHealthStep,
@@ -702,7 +703,33 @@ export function stepYear(
   state.households = state.households.filter((h) => h.memberIds.length > 0);
 
   let immigrants = 0;
-  if ((state.scenario.immigrationPerYear ?? 0) > 0) {
+  // F-05 (Pacote K): optional open population; the fixed rate of the scenario adds to it.
+  let openInflow = 0;
+  if (state.scenario.openPopulation === true) {
+    const prev = state.metrics[state.metrics.length - 1];
+    const livingNow = state.persons.filter((p) => p.alive).length;
+    if (prev && livingNow > 0) {
+      const window = SIMULATION_CONFIG.migration.openPopulation.peakWindowYears;
+      const recentPeakPopulation = state.metrics
+        .slice(-window)
+        .reduce((mx, m) => Math.max(mx, m.population), livingNow);
+      openInflow = computeOpenPopulationInflow({
+        population: livingNow,
+        recentPeakPopulation,
+        unemploymentRate: prev.unemploymentRate,
+        avgHunger: prev.avgHunger,
+        incomeToSubsistence:
+          (prev.medianAdultIncome ?? 0) / Math.max(1, prev.subsistenceCostAdult ?? 1),
+        security: state.city.security,
+        civilLiberty: state.activeGovernment.civilLiberty,
+        threatened:
+          state.activeEvents.some((e) => e.type === 'internal_conflict') ||
+          state.activeChallenges.some((c) => c.phase === 'active'),
+      });
+    }
+  }
+  const inflowRate = (state.scenario.immigrationPerYear ?? 0) + openInflow;
+  if (inflowRate > 0) {
     const immPersonIdRef = { value: state.nextPersonId };
     const immHhIdRef = { value: state.nextHouseholdId };
     immigrants = applyAnnualImmigration(
@@ -710,7 +737,7 @@ export function stepYear(
       state.persons,
       state.households,
       state.city,
-      state.scenario.immigrationPerYear ?? 0,
+      inflowRate,
       immPersonIdRef,
       immHhIdRef,
       yearLogs,

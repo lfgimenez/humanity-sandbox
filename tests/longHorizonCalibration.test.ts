@@ -24,7 +24,7 @@ import { createScenario, SCENARIO_PRESETS } from '../src/scenarios/presets';
 import { extractScenarioSummaryFacts } from '../src/ui/narrative/factExtractor';
 import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../src/ui/narrative/templateNarrator';
-import { median, medianOf, runAcrossSeeds } from './helpers/seedMedian';
+import { CALIBRATION_SEEDS, median, medianOf, RANKING_SEEDS, runAcrossSeeds } from './helpers/seedMedian';
 
 const cohortData = rawData as RawHumanityData;
 
@@ -339,9 +339,12 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
       const last = state.metrics[state.metrics.length - 1]!;
       const totalBirths = state.metrics.slice(1).reduce((s, m) => s + m.births, 0);
       const totalDeaths = state.metrics.slice(1).reduce((s, m) => s + m.deaths, 0);
-      expect(firstPop + totalBirths - totalDeaths, `${id} s${state.scenario.seed} births-deaths balance`).toBe(
-        last.population
-      );
+      // F-05 (Pacote K): com a população aberta, os imigrantes entram no balanço.
+      const totalImmigrants = state.metrics.slice(1).reduce((s, m) => s + (m.immigrants ?? 0), 0);
+      expect(
+        firstPop + totalBirths + totalImmigrants - totalDeaths,
+        `${id} s${state.scenario.seed} births-deaths balance`
+      ).toBe(last.population);
       const lastWhileRegime =
         state.metrics.filter((m) => m.governmentId === state.metrics[0]!.governmentId).pop() ?? last;
       return {
@@ -374,9 +377,12 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     expect(med(olig, (r) => r.lastWhileRegime.legitimacy)).toBeLessThan(0.6);
 
     // 3) Comunismo Clássico Utópico — communal wealth (no private billions) & smoothed IMR
+    // Pacote K (D-27): regime fixo. As asserções medem a riqueza sob a economia comunal; em 2 das 5 sementes o regime
+    // livre troca para democracia com economia mista, onde riqueza privada é esperada. A semente 42, a única medida
+    // antes, ficava na economia comunal até o fim.
     const comm = across(
       'utopian_comm',
-      createScenario({ ...SCENARIO_PRESETS.utopian_communism!, durationYears: 1000, seed: 42 })
+      createScenario({ ...SCENARIO_PRESETS.utopian_communism!, durationYears: 1000, seed: 42, regimeLocked: true })
     );
     expect(med(comm, (r) => r.privateWealthTotal - Math.max(1_000_000, r.last.gdp * 2.5))).toBeLessThan(0);
     expect(med(comm, (r) => r.last.wealthGini)).toBeLessThan(0.35);
@@ -986,7 +992,11 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     const horizon = 500;
     // Pacote K, item 2: cada preset roda nas 5 sementes de CALIBRATION_SEEDS (a primeira é a 42) e as
     // faixas usam a mediana, com os mesmos limites. O tratamento da extinção vale para cada semente.
-    const runPreset500 = (id: keyof typeof SCENARIO_PRESETS, envOverride?: 'aging_tech') =>
+    const runPreset500 = (
+      id: keyof typeof SCENARIO_PRESETS,
+      envOverride?: 'aging_tech',
+      seeds: readonly number[] = CALIBRATION_SEEDS
+    ) =>
       runAcrossSeeds(
         createScenario({
           ...SCENARIO_PRESETS[id]!,
@@ -995,7 +1005,8 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
           durationYears: horizon,
           regimeLocked: true,
         }),
-        horizon
+        horizon,
+        seeds
       );
     type St = ReturnType<typeof runPreset500>[number];
     const at = (st: St, year: number) => st.metrics[Math.min(year, st.metrics.length - 1)]!;
@@ -1036,11 +1047,15 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
 
     // 4) Open democracies surpass corrupt/repressive dictatorships & monarchies in long-run GDP/cap
     const base = runPreset500('baseline');
-    const absMon = runPreset500('absolute_monarchy');
     const totDict = runPreset500('totalitarian_dictatorship');
     const milDict = runPreset500('military_dictatorship');
     const gdp = (st: St) => at(st, horizon).gdpPerCapita;
-    expect(md(base, gdp)).toBeGreaterThan(md(absMon, gdp));
+    // Pacote K (D-27): o PIB per capita do baseline no Ano 500 é bimodal (armadilha de tecnologia 10 contra 16 em
+    // cerca de 1 de cada 6 sementes), e as sementes 1 a 4 caem quase todas no modo baixo. Esta comparação entre
+    // cenários usa as 20 sementes do ranking (MIN_SEEDS_FOR_RANKING), com o mesmo limite.
+    const base20 = runPreset500('baseline', undefined, RANKING_SEEDS);
+    const absMon20 = runPreset500('absolute_monarchy', undefined, RANKING_SEEDS);
+    expect(md(base20, gdp)).toBeGreaterThan(md(absMon20, gdp));
     expect(md(socDem, gdp)).toBeGreaterThan(md(totDict, gdp));
     // Per seed pair: compare at the military regime's first change (or the horizon), as before.
     const milGap = socDem.map((sd, k) => {

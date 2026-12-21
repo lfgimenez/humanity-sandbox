@@ -69,3 +69,8 @@ A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o 
 - **Gini abaixo de 0,15:** só `utopian_communism` tem Gini baixo de fato (mediana 0,061 nas 20 sementes, sem extinção), por causa do compartilhamento comunitário de 85%. Em `state_capitalism_tech` (17 de 20 extintas), `custom_minarchy_ind` (12 de 20) e `custom_socdem_aging` (19 de 20) a mediana cai abaixo de 0,15 porque `battery:check` conta o Gini 0 das execuções extintas; entre as vivas, a mediana é 0,41, 0,22 e 0,33. O critério deveria ignorar execuções extintas, como o de salto da expectativa de vida já faz. As três extinções frequentes são dinâmica (Pacote C), não nota.
 - **Eixo `nationalism`:** mediana do máximo absoluto 0,125. M-35 não foi aplicado (D-15); o patch está nas notas da sessão.
 - **Catástrofe composta:** maior em 8 de 20 sementes. Ver D-17: o par diverge por completo depois do Ano 45 e, em várias sementes, a versão sem catástrofe se extingue.
+
+## Pendências de interface do Pacote K
+
+- **População aberta** (F-05): `ScenarioConfig.openPopulation` (padrão `false`). Falta um interruptor na criação de cenário, com o texto "população aberta (chegam colonos quando a cidade é atraente e perdeu gente)". O importador e o exportador de cenários (`scenarioIO`) não leem nem gravam o campo. A linha do tempo já recebe eventos `migration` por ano com chegada; o painel pode somar `YearMetrics.immigrants`.
+- **Causa da extinção** (D-26): o texto de fim pode passar a ser "Envelhecimento populacional e fecundidade abaixo da reposição" em histórias que antes diziam "catástrofe". Nada a mudar na interface; só conferir textos fixos que citem a causa antiga.

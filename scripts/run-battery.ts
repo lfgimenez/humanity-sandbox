@@ -4,6 +4,7 @@
 //   npx vite-node scripts/run-battery.ts -- --seeds 42 --years 500
 //   npx vite-node scripts/run-battery.ts -- --seeds 1-20 --years 500 --out battery/bateria.csv
 //   npx vite-node scripts/run-battery.ts -- --seeds 42 --only baseline,anarchy
+//   npx vite-node scripts/run-battery.ts -- --seeds 1-20 --open --out battery/aberta.csv   (F-05: população aberta)
 //
 // Depois: npx vite-node scripts/check-acceptance.ts -- battery/bateria.csv
 import fs from 'node:fs';
@@ -26,6 +27,7 @@ function parseSeeds(spec: string): number[] {
   }
   return out;
 }
+const openPopulation = process.argv.includes('--open');
 const r = (v: unknown, d = 2): string => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '');
 
 const seeds = parseSeeds(arg('seeds', '42'));
@@ -45,7 +47,12 @@ const rows: string[] = [COLUMNS.join(',')];
 for (const sc of scenarios) {
   for (const seed of seeds) {
     const t0 = Date.now();
-    const st: any = runSimulation(rawData as any, { ...sc, seed, durationYears: years }, years, { lightMode: true });
+    const st: any = runSimulation(
+      rawData as any,
+      { ...sc, seed, durationYears: years, ...(openPopulation ? { openPopulation: true } : {}) },
+      years,
+      { lightMode: true }
+    );
     const score: any = computeScenarioScore(st.metrics, st.events);
     const m: any[] = st.metrics;
     const first = m[0];

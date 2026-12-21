@@ -60,14 +60,23 @@ describe('alvos do refinamento (motor)', () => {
   }, 300_000);
 
   // Pacote K, item 5. Saiu do teste "Pacote #6" de longHorizonCalibration: com uma semente só (42), a
-  // cláusula de sobrevivência nunca era conferida porque as duas sociedades se extinguiam. Limite de 30
-  // pessoas no Ano 500, agora na mediana de 5 sementes (extinção conta como 0).
-  it.fails('K-5: sociedades ricas e envelhecidas mantêm 30 pessoas ou mais no Ano 500 (mediana de 5 sementes)', () => {
+  // cláusula "quem sobrevive tem 30 pessoas ou mais no Ano 500" nunca era conferida. Com população fechada e
+  // fecundidade de 1,3 a 1,8, a extinção dessas sociedades é aritmética, não defeito (DECISOES.md, D-27). O alvo
+  // passou a valer para a população aberta (F-05), que é o remédio: mesmo limite de 30 pessoas, mediana de 5
+  // sementes, extinção conta como 0.
+  it('K-5: com população aberta, sociedades ricas e envelhecidas mantêm 30 pessoas ou mais no Ano 500 (mediana de 5 sementes)', () => {
     for (const [id, env] of [['state_capitalism_tech', undefined], ['social_democracy', 'aging_tech']] as const) {
       const pops = CALIBRATION_SEEDS.map((seed) => {
         const st = runSimulation(
           rawData as any,
-          createScenario({ ...SCENARIO_PRESETS[id]!, ...(env ? { environmentId: env } : {}), seed, durationYears: 500, regimeLocked: true }),
+          createScenario({
+            ...SCENARIO_PRESETS[id]!,
+            ...(env ? { environmentId: env } : {}),
+            seed,
+            durationYears: 500,
+            regimeLocked: true,
+            openPopulation: true,
+          }),
           500,
           { lightMode: true }
         );

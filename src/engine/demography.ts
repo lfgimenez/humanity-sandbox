@@ -283,6 +283,45 @@ export function updateHousingAndHomelessStatus(
   syncDistrictHousingCountsAndHomeless(households, persons, city);
 }
 
+export interface OpenPopulationInput {
+  population: number;
+  /** Highest population of the last `peakWindowYears` years. */
+  recentPeakPopulation: number;
+  unemploymentRate: number;
+  avgHunger: number;
+  /** Median adult income over adult subsistence cost (1 = subsistence). */
+  incomeToSubsistence: number;
+  security: number;
+  civilLiberty: number;
+  /** Internal conflict or a challenge in its impact phase. */
+  threatened: boolean;
+}
+
+/**
+ * F-05 (Pacote K): expected settlers per year under an open population. Zero when there is hunger above
+ * the cutoff or a threat; otherwise attractiveness (jobs, income, security, liberty) times a flow made of
+ * chain migration (a share of the population, zero by default) and room left by people lost against the
+ * recent peak (capped per year).
+ */
+export function computeOpenPopulationInflow(input: OpenPopulationInput): number {
+  const cfg = SIMULATION_CONFIG.migration.openPopulation;
+  if (input.population <= 0 || input.threatened || input.avgHunger >= cfg.hungerCutoff) return 0;
+  const attractiveness = clamp(
+    0.35 * (1 - clamp(input.unemploymentRate / 0.25, 0, 1)) +
+      0.25 * clamp((input.incomeToSubsistence - 1) / 2, 0, 1) +
+      0.2 * clamp(input.security, 0, 1) +
+      0.2 * clamp(input.civilLiberty, 0, 1),
+    0,
+    1
+  );
+  const hungerDamping = 1 - input.avgHunger / cfg.hungerCutoff;
+  // Room is the share of people lost against the recent peak: empty homes, fields and jobs of a town that
+  // shrank. A growing city has no room term, so the open population does not change its trajectory.
+  const loss = clamp(1 - input.population / Math.max(1, input.recentPeakPopulation), 0, 1);
+  const room = cfg.roomCapPerYear * clamp(loss / cfg.fullRoomLoss, 0, 1);
+  return attractiveness * hungerDamping * (cfg.baseRate * input.population + room);
+}
+
 /**
  * Optional deterministic annual immigration (M-05): disabled by default (immigrationPerYear = 0).
  */
