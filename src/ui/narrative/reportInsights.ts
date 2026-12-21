@@ -100,7 +100,8 @@ export function yearlyScores(metrics: readonly YearMetrics[]): YearScorePoint[] 
   const reference = metrics[0]!;
   const list = metrics as YearMetrics[];
   return list.map((m, i) => {
-    const snap = computeSnapshotScore(m, computeSmoothedInfantMortalityRate(list, i, 10), { reference });
+    const smoothedImr = computeSmoothedInfantMortalityRate(list, i, 10);
+    const snap = computeSnapshotScore(m, smoothedImr, { reference });
     const pillars = {} as Record<ScorePillarKey, number>;
     for (const p of snap.pillars) pillars[p.key] = p.score;
     return { year: m.year, overall: snap.overall, pillars };
