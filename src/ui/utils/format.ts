@@ -135,3 +135,9 @@ export const RELIGION_LABEL_PT: Record<string, string> = {
 export function formatUsdText(value: number): string {
   return `US$ ${formatUsdShort(value)}`;
 }
+
+/** Lista em português: "A", "A e B", "A, B e C". */
+export function joinPt(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}

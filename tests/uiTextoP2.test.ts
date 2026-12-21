@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { joinPt } from '../src/ui/utils/format';
+
+describe('P2-14: lista em português', () => {
+  it('junta com vírgula e "e" no último', () => {
+    expect(joinPt([])).toBe('');
+    expect(joinPt(['A'])).toBe('A');
+    expect(joinPt(['A', 'B'])).toBe('A e B');
+    expect(joinPt(['Cristianismo', 'Islamismo', 'Hinduísmo', 'Budismo'])).toBe(
+      'Cristianismo, Islamismo, Hinduísmo e Budismo'
+    );
+  });
+});

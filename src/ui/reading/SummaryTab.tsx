@@ -5,7 +5,7 @@ import { explainEvent } from '../copy/eventExplanations';
 import { Button } from '../primitives/Button';
 import { RELIGION_COLORS } from '../theme/chartPalette';
 import { classifyEvent } from '../utils/eventMarks';
-import { formatNum, formatUsdText, RELIGION_LABEL_PT } from '../utils/format';
+import { formatNum, formatUsdText, joinPt, RELIGION_LABEL_PT } from '../utils/format';
 import { MarkGlyph } from '../transport/EventMark';
 
 interface SummaryTabProps {
@@ -36,6 +36,11 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ scenario, metrics, curre
           <span className="num">{formatUsdText(currentMetrics.gdpPerCapita)}</span> por pessoa.
         </>
       );
+      return out;
+    }
+    if (currentMetrics.population === 0) {
+      const extinctYear = metrics.find((m) => m.population === 0)?.year ?? currentMetrics.year;
+      out.push(<>A população se extinguiu no ano {extinctYear}.</>);
       return out;
     }
     const incomeWord = trendWord(first.gdpPerCapita, currentMetrics.gdpPerCapita, first.gdpPerCapita * 0.02);
@@ -83,11 +88,11 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({ scenario, metrics, curre
             ? `O regime mudou uma vez, no ano ${changes[0]!.year}.`
             : `O regime mudou ${changes.length} vezes, a última no ano ${changes[changes.length - 1]!.year}.`}
         {vanished.length > 0 &&
-          ` ${vanished.map((r) => RELIGION_LABEL_PT[r] ?? r).join(' e ')} ${vanished.length > 1 ? 'desapareceram' : 'desapareceu'} da cidade.`}
+          ` ${joinPt(vanished.map((r) => RELIGION_LABEL_PT[r] ?? r))} ${vanished.length > 1 ? 'desapareceram' : 'desapareceu'} da cidade.`}
       </>
     );
     return out;
-  }, [first, currentMetrics, events, viewYear]);
+  }, [first, currentMetrics, metrics, events, viewYear]);
 
   const religion = useMemo(() => {
     if (!currentMetrics) return [];
