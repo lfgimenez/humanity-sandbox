@@ -170,7 +170,7 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
           value={view}
           onChange={onChangeView}
           items={tabs.map((t) => ({ id: t.id, label: t.label }))}
-          className="max-sm:max-w-full max-sm:overflow-x-auto"
+          className="max-sm:max-w-full max-sm:overflow-x-auto scroll-hide"
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full max-sm:flex-nowrap max-sm:justify-between">
           {view === 'city' && (
@@ -346,9 +346,9 @@ const CivilizationStageImpl: React.FC<CivilizationStageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface px-3.5 py-2 text-[13px]">
           <span className="hidden text-muted xl:inline">{FOOTER_HINTS[view]}</span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="label">{MAP_COLOR_MODE_LABELS[colorMode]}</span>
+            <span className="label max-sm:w-full">{MAP_COLOR_MODE_LABELS[colorMode]}</span>
             {legendItems.map((item) => (
-              <span key={item.label} className="hidden items-center gap-1.5 text-muted sm:inline-flex">
+              <span key={item.label} className="inline-flex items-center gap-1.5 text-muted">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 rounded-pill"

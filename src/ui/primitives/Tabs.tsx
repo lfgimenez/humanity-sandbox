@@ -83,7 +83,7 @@ export function Tabs<T extends string = string>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cx(
               'flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition',
-              variant === 'pill' ? 'flex-none' : 'flex-1',
+              variant === 'pill' ? 'flex-none max-sm:px-1.5' : 'flex-1',
               size === 'touch' ? 'min-h-11' : 'min-h-9',
               variant === 'line'
                 ? cx(

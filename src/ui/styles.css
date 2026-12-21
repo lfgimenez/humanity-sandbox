@@ -153,6 +153,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Rolagem horizontal sem barra visível (abas e faixas no celular): a rolagem continua. */
+.scroll-hide {
+  scrollbar-width: none;
+}
+.scroll-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* Discreet custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
