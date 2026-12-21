@@ -13,7 +13,7 @@ import {
 } from '../src/ui/narrative/reportBuilder';
 import { summarizeSeedScores } from '../src/engine/seedScores';
 import { toPersonStaticMeta } from '../src/engine/metrics';
-import { MIN_GROUP_SIZE, humanCost, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
+import { MIN_GROUP_SIZE, agePyramid, humanCost, regimeSpans, incomeQuintiles, winnersAndLosers } from '../src/ui/narrative/reportPeople';
 import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
   answerForScore,
@@ -365,5 +365,25 @@ describe('Relatório da simulação: R8 riscos à frente', () => {
 
   it('a exportação traz o bloco', () => {
     expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Riscos à frente');
+  });
+});
+
+describe('Relatório da simulação: R10 dados dos gráficos', () => {
+  const meta = new Map(sim.persons.map((p) => [p.id, toPersonStaticMeta(p)]));
+  it('a pirâmide soma os vivos com sexo conhecido e põe homens em negativo', () => {
+    const last = sim.metrics[sim.metrics.length - 1]!.year;
+    const rows = agePyramid(sim.snapshotsByYear[0]!, sim.snapshotsByYear[last]!, meta);
+    expect(rows).toHaveLength(9);
+    expect(rows[0]!.bandPt).toBe('80+');
+    const alive0 = sim.snapshotsByYear[0]!.filter((s) => s.alive).length;
+    expect(rows.reduce((a, r) => a - r.menStart + r.womenStart, 0)).toBe(alive0);
+    for (const r of rows) expect(r.menEnd).toBeLessThanOrEqual(0);
+  });
+
+  it('os trechos de regime cobrem todos os anos sem buraco', () => {
+    const spans = regimeSpans(sim.metrics);
+    expect(spans[0]!.fromYear).toBe(0);
+    expect(spans[spans.length - 1]!.toYear).toBe(sim.metrics[sim.metrics.length - 1]!.year);
+    for (let i = 1; i < spans.length; i++) expect(spans[i]!.fromYear).toBe(spans[i - 1]!.toYear + 1);
   });
 });

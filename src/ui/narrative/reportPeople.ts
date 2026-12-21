@@ -1,5 +1,6 @@
+import { GOVERNMENT_PRESETS } from '../../engine/institutions';
 import { computePrematureDeathRate } from '../../engine/scoring';
-import type { PersonStaticMeta, PersonYearSnapshot, SimulationEvent, YearMetrics } from '../../engine/types';
+import type { GovernmentPresetId, PersonStaticMeta, PersonYearSnapshot, SimulationEvent, YearMetrics } from '../../engine/types';
 import { DISTRICT_LABELS, RELIGION_LABEL_PT, formatNum, formatSigned, formatUsdText } from '../utils/format';
 
 /** Blocos sobre pessoas do relatório da simulação (R5 e R10). Funções puras sobre os retratos anuais. */
@@ -337,4 +338,81 @@ export function humanCostMarkdown(h: HumanCost | null): string[] {
   }
   lines.push('');
   return lines;
+}
+
+// ---------------------------------------------------------------------------------------------
+// R10: pirâmide etária e faixa de regimes
+// ---------------------------------------------------------------------------------------------
+
+export interface PyramidRow {
+  bandPt: string;
+  /** Homens ficam negativos para o gráfico de barras espelhado. */
+  menStart: number;
+  womenStart: number;
+  menEnd: number;
+  womenEnd: number;
+}
+
+/** Faixas de 10 anos até 80 e mais. */
+export const PYRAMID_BANDS = 9;
+
+function pyramidCounts(snaps: readonly PersonYearSnapshot[], meta: ReadonlyMap<number, PersonStaticMeta>) {
+  const men = new Array<number>(PYRAMID_BANDS).fill(0);
+  const women = new Array<number>(PYRAMID_BANDS).fill(0);
+  for (const s of snaps) {
+    if (!s.alive) continue;
+    const sex = meta.get(s.personId)?.sex;
+    if (!sex) continue;
+    const band = Math.min(PYRAMID_BANDS - 1, Math.max(0, Math.floor(s.age / 10)));
+    if (sex === 'F') women[band]! += 1;
+    else men[band]! += 1;
+  }
+  return { men, women };
+}
+
+/** R10: pirâmide etária do Ano 0 contra o ano final, da faixa mais velha para a mais nova. */
+export function agePyramid(
+  snap0: readonly PersonYearSnapshot[],
+  snapN: readonly PersonYearSnapshot[],
+  meta: ReadonlyMap<number, PersonStaticMeta>
+): PyramidRow[] {
+  const a = pyramidCounts(snap0, meta);
+  const b = pyramidCounts(snapN, meta);
+  const rows: PyramidRow[] = [];
+  for (let i = PYRAMID_BANDS - 1; i >= 0; i--) {
+    rows.push({
+      bandPt: i === PYRAMID_BANDS - 1 ? `${i * 10}+` : `${i * 10}–${i * 10 + 9}`,
+      menStart: -a.men[i]!,
+      womenStart: a.women[i]!,
+      menEnd: -b.men[i]!,
+      womenEnd: b.women[i]!,
+    });
+  }
+  return rows;
+}
+
+export interface RegimeSpan {
+  governmentId: GovernmentPresetId;
+  namePt: string;
+  fromYear: number;
+  toYear: number;
+}
+
+/** R10: trechos contínuos de cada regime ao longo dos anos. */
+export function regimeSpans(metrics: readonly YearMetrics[]): RegimeSpan[] {
+  const spans: RegimeSpan[] = [];
+  for (const m of metrics) {
+    const last = spans[spans.length - 1];
+    if (last && last.governmentId === m.governmentId) {
+      last.toYear = m.year;
+      continue;
+    }
+    spans.push({
+      governmentId: m.governmentId,
+      namePt: GOVERNMENT_PRESETS[m.governmentId]?.namePt ?? m.governmentId,
+      fromYear: m.year,
+      toYear: m.year,
+    });
+  }
+  return spans;
 }

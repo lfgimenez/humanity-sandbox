@@ -44,7 +44,8 @@ import { WinnersLosersBlock } from './report/WinnersLosersBlock';
 import { HumanCostBlock } from './report/HumanCostBlock';
 import { PoliticsBlock } from './report/PoliticsBlock';
 import { RisksBlock } from './report/RisksBlock';
-import { winnersAndLosers } from '../narrative/reportPeople';
+import { AgePyramidChart, PillarLinesChart, RegimeBand } from './report/ReportCharts';
+import { agePyramid, regimeSpans, winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
@@ -136,6 +137,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
       priceIndexN: metrics[metrics.length - 1]!.priceIndex,
     });
   }, [open, snapPair, personsMetaMap, metrics, firstYear]);
+
+  const pyramid = useMemo(
+    () => (open && snapPair && personsMetaMap ? agePyramid(snapPair.y0, snapPair.yN, personsMetaMap) : null),
+    [open, snapPair, personsMetaMap]
+  );
+  const spans = useMemo(() => (open ? regimeSpans(metrics) : []), [open, metrics]);
 
   const facts = useMemo(() => {
     if (!open) return null;
@@ -389,6 +396,34 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
               <ReportSection id="relatorio-virada" title="Pontos de virada">
                 <TurningPoints data={fullReport.turningPoints} />
+              </ReportSection>
+
+              <ReportSection id="relatorio-graficos" title="Gráficos">
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Pilares ano a ano (0 a 10)</h4>
+                    <PillarLinesChart series={fullReport.yearScores} />
+                  </div>
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Regimes e eventos</h4>
+                    <RegimeBand
+                      spans={spans}
+                      events={events}
+                      startYear={fullReport.startYear}
+                      endYear={fullReport.endYear}
+                    />
+                  </div>
+                  <div>
+                    <h4 className="m-0 mb-1 text-[12px] font-semibold text-ink">Pirâmide etária</h4>
+                    {pyramid ? (
+                      <AgePyramidChart rows={pyramid} startYear={fullReport.startYear} endYear={fullReport.endYear} />
+                    ) : (
+                      <p className="m-0 text-muted">
+                        {snapLoading ? 'Carregando os retratos...' : 'Retratos do Ano 0 e do ano final indisponíveis.'}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </ReportSection>
 
               {/* 6 Key KPIs (single-line values, no awkward wraps) */}
