@@ -616,6 +616,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
           </button>
         </div>
       )}
+      <h1 className="sr-only">Comparar lado a lado</h1>
       {/* Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">

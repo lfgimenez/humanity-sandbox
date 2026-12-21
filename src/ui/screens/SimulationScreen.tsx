@@ -67,6 +67,7 @@ export const SimulationScreen: React.FC<SimulationScreenProps> = ({
 
     {/* Main Civilization Stage + Contextual Inspector */}
     <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 pb-[84px] lg:grid-cols-12 lg:pb-3">
+      <h1 className="sr-only">Simular: {sim.scenario.namePt}</h1>
       <section className="h-[62dvh] min-h-[320px] sm:h-[55dvh] lg:h-auto lg:min-h-[340px] lg:col-span-7 xl:col-span-8">
         <ErrorBoundary regionLabel="palco">
           <CivilizationStage

@@ -72,7 +72,7 @@ export const ValidationScreen: React.FC = () => {
     <div className="mx-auto grid w-full max-w-[1100px] gap-4 p-4 sm:p-5">
       <header>
         <div className="label">Comparar · validação</div>
-        <h2 className="m-0 mt-1 text-[22px] font-semibold text-ink">O modelo parte de um mundo parecido com o real?</h2>
+        <h1 className="m-0 mt-1 text-[22px] font-semibold text-ink">O modelo parte de um mundo parecido com o real?</h1>
         <p className="m-0 mt-1 max-w-[70ch] text-[13px] text-muted">
           Roda o cenário Baseline por 50 anos em {VALIDATION_SEEDS.length} sementes e compara cinco indicadores, no Ano 0 e no
           Ano 50, com valores de referência do mundo real. O desvio mostra onde o modelo se afasta da realidade. Ele não prova
