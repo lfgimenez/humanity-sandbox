@@ -806,6 +806,10 @@ export interface ScenarioScoreResult {
   regimePenalty: number;
   gradeLabelPt: string;
   pillars: ScorePillarBreakdown[];
+  /** P1-4: média geométrica ponderada dos pilares, antes dos descontos. */
+  pillarAggregate?: number;
+  /** P1-4: desconto por contração severa da população. */
+  contractionPenalty?: number;
 }
 
 export interface SimulationRunOptions {

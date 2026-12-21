@@ -6,7 +6,7 @@ import {
   type ScoreWeightProfileId,
   type ScoreWeights,
 } from '../../../engine/scoring';
-import { MIN_SEEDS_FOR_RANKING } from '../../../engine/seedScores';
+import { MIN_SEEDS_FOR_RANKING, rescoreSeed, summarizeSeedScores } from '../../../engine/seedScores';
 import type { MonteCarloProgress, MonteCarloResult, ScenarioConfig } from '../../../engine/types';
 import { SCENARIO_CATEGORY_ORDER, SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { MonteCarloReportModal } from '../../components/scenarios/MonteCarloReportModal';
@@ -67,7 +67,7 @@ interface RankingScreenProps {
     scenario: ScenarioConfig,
     runs: number,
     years: number,
-    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void }
+    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void; seeds?: readonly number[] }
   ) => Promise<MonteCarloResult>;
   currentScenario: ScenarioConfig;
   narrative: NarrativeController;
@@ -151,25 +151,42 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
     });
   }, [runRequest, ranking, onRequestHandled]);
 
-  const rows = useMemo(() => buildRanking(ranking.entries), [ranking.entries]);
+  // P1-10: as notas de cada semente guardam os pilares; trocar o perfil só repondera, sem rodar de novo.
+  const weightsKey = JSON.stringify(choice.weights ?? null);
+  const entries = useMemo(
+    () =>
+      ranking.entries.map((e) => ({
+        ...e,
+        summary: summarizeSeedScores(e.summary.scores.map((s) => rescoreSeed(s, choice.weights))),
+      })),
+    [ranking.entries, weightsKey]
+  );
+  const rows = useMemo(() => buildRanking(entries), [entries]);
   const totals = useMemo(() => rankingTotals(rows), [rows]);
   const running = ranking.status === 'running';
 
   // F-06: guarda a ordem do lote anterior com outro perfil de pesos, para mostrar quem subiu e quem desceu.
+  // Ao trocar o perfil, a tabela muda na hora e mostra quem subiu e quem desceu.
   const lastDoneRef = useRef<{ label: string; ranks: Record<string, number> } | null>(null);
   const [previousProfile, setPreviousProfile] = useState<{ label: string; ranks: Record<string, number> } | null>(null);
   useEffect(() => {
-    if (ranking.status !== 'done' || !ranking.lastJob) return;
-    const current = { label: ranking.lastJob.profileLabel, ranks: rankMap(rows) };
+    if (ranking.status === 'running') {
+      lastDoneRef.current = null;
+      setPreviousProfile(null);
+      return;
+    }
+    if (rows.length === 0) return;
+    const current = { label: choice.label, ranks: rankMap(rows) };
     const before = lastDoneRef.current;
-    setPreviousProfile(before && before.label !== current.label ? before : null);
+    if (before && before.label !== current.label) setPreviousProfile(before);
     lastDoneRef.current = current;
-  }, [ranking.status]);
+  }, [rows, choice.label, ranking.status]);
   const changes = useMemo(
     () => (previousProfile ? rankChanges(rows, previousProfile.ranks) : null),
     [rows, previousProfile]
   );
-  const detail = detailKey ? (ranking.entries.find((e) => e.key === detailKey) ?? null) : null;
+  const detail = detailKey ? (entries.find((e) => e.key === detailKey) ?? null) : null;
+  const detailYears = ranking.lastJob?.years ?? years;
   const report = useMemo(
     () => (detail && detailResult ? buildMonteCarloReport(detailResult, detail.scenario) : null),
     [detail, detailResult]
@@ -181,8 +198,10 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
     setDetailError(null);
     if (!detail) return;
     const controller = new AbortController();
-    runMonteCarlo(detail.scenario, Math.max(2, detail.summary.n), detail.scenario.durationYears, {
+    // P1-3: as mesmas sementes e o mesmo horizonte da tabela, para as medianas baterem.
+    runMonteCarlo(detail.scenario, Math.max(2, detail.summary.n), detailYears, {
       signal: controller.signal,
+      seeds: detail.summary.seeds,
     })
       .then(setDetailResult)
       .catch((err: unknown) => {
@@ -190,7 +209,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
         setDetailError(err instanceof Error ? err.message : String(err));
       });
     return () => controller.abort();
-  }, [detail, runMonteCarlo]);
+  }, [detailKey, ranking.entries, detailYears, runMonteCarlo]);
   const batchSize = chosen.length * runs * years;
 
   const toggle = (key: string) =>
@@ -268,13 +287,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                 <p className="text-[12px] text-muted">
                   Sementes 1 a {headerJob.runs}, as mesmas para todos os cenários. A faixa vai do percentil 10 ao 90.
                   Clique no nome de um cenário para ver as faixas ao longo do tempo. Perfil de pesos:{' '}
-                  {headerJob.profileLabel}.
-                </p>
-              )}
-              {headerJob && headerJob.profileLabel !== choice.label && !running && (
-                <p role="status" className="text-[12px] text-warn">
-                  A tabela usa o perfil {headerJob.profileLabel}. Rode de novo para ver o perfil{' '}
-                  {choice.label}.
+                  {choice.label}. Trocar o perfil reordena a tabela na hora.
                 </p>
               )}
             </>

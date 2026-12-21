@@ -39,7 +39,7 @@ interface CompareScreenProps {
     scenario: ScenarioConfig,
     runs: number,
     years: number,
-    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void }
+    options?: { signal?: AbortSignal; onProgress?: (progress: MonteCarloProgress) => void; seeds?: readonly number[] }
   ) => Promise<MonteCarloResult>;
 }
 

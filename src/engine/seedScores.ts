@@ -1,14 +1,24 @@
 import rawCohortData from '../../humanidade_100.json';
 import type { RawHumanityData } from '../data/rawTypes';
-import { computeScenarioScore, type ScoreOptions } from './scoring';
+import { computeScenarioScore, reweightScore, type ScoreOptions, type ScoreWeights } from './scoring';
 import { runSimulation } from './simulation';
-import type { ScenarioConfig } from './types';
+import type { ScenarioConfig, ScorePillarKey } from './types';
 
 /** S-07: score of one seed of a scenario. */
 export interface SeedScore {
   seed: number;
   overall: number;
   extinct: boolean;
+  /** P1-10: nota de cada pilar, para reponderar sem rodar de novo. */
+  pillars?: Record<ScorePillarKey, number>;
+  /** P1-10: descontos (trocas de regime e contração severa). */
+  deductions?: number;
+}
+
+/** P1-10: a nota da semente com outros pesos. Sem os pilares guardados, devolve a nota original. */
+export function rescoreSeed(score: SeedScore, weights?: ScoreWeights): SeedScore {
+  if (!score.pillars) return score;
+  return { ...score, overall: reweightScore(score.pillars, score.deductions ?? 0, score.extinct, weights) };
 }
 
 /** S-07: scenario score across seeds, as median and p10–p90 band. */
@@ -74,10 +84,14 @@ export function scoreSeed(
   const rawData = options.rawData ?? (rawCohortData as RawHumanityData);
   const st = runSimulation(rawData, { ...scenario, seed, durationYears: years }, years, { lightMode: true });
   const last = st.metrics[st.metrics.length - 1];
+  const result = computeScenarioScore(st.metrics, st.events, options.scoreOptions);
+  const pillars = Object.fromEntries(result.pillars.map((p) => [p.key, p.score])) as Record<ScorePillarKey, number>;
   return {
     seed,
-    overall: computeScenarioScore(st.metrics, st.events, options.scoreOptions).overall,
+    overall: result.overall,
     extinct: !last || last.population <= 0,
+    pillars,
+    deductions: Number((result.regimePenalty + (result.contractionPenalty ?? 0)).toFixed(2)),
   };
 }
 

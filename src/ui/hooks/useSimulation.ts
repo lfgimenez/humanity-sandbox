@@ -392,6 +392,7 @@ export function useSimulation() {
       options?: {
         signal?: AbortSignal;
         onProgress?: (progress: MonteCarloProgress) => void;
+        seeds?: readonly number[];
       }
     ): Promise<MonteCarloResult> => {
       return runMonteCarloPool(targetScenario, runs, years, options);

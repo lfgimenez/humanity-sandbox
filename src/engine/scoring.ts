@@ -495,7 +495,8 @@ export function computeScenarioScore(
     Math.min(REGIME_PENALTY_CAP, (regimeChangesCount / centuries) * REGIME_PENALTY_PER_CHANGE_PER_CENTURY).toFixed(2)
   );
 
-  let overall = aggregatePillars(blendedPillars) - regimePenalty - severeContractionGlobalPenalty;
+  const pillarAggregate = aggregatePillars(blendedPillars);
+  let overall = pillarAggregate - regimePenalty - severeContractionGlobalPenalty;
   if (options?.normativeFreedomPenalty && last.population > 0 && blendedFreedom < NORMATIVE_FREEDOM_THRESHOLD) {
     overall = Math.min(overall, NORMATIVE_FREEDOM_CAP);
   }
@@ -511,5 +512,29 @@ export function computeScenarioScore(
     regimePenalty,
     gradeLabelPt: gradeLabelForScore(finalOverall),
     pillars: blendedPillars,
+    pillarAggregate: round2(pillarAggregate),
+    contractionPenalty: severeContractionGlobalPenalty,
   };
+}
+
+/**
+ * P1-10: a nota de novo com outros pesos, a partir dos pilares já calculados. Os pesos só entram na
+ * média geométrica dos pilares; os descontos e o teto da extinção não dependem deles. Dá o mesmo
+ * resultado que rodar `computeScenarioScore` com os novos pesos (sem o teto normativo de liberdade).
+ */
+export function reweightScore(
+  pillarScores: Record<ScorePillarKey, number>,
+  deductions: number,
+  extinct: boolean,
+  weights?: ScoreWeights
+): number {
+  const pillars = (Object.keys(SCORE_PILLAR_META) as ScorePillarKey[]).map((key) => ({
+    key,
+    ...SCORE_PILLAR_META[key],
+    weight: resolveWeight(key, weights),
+    score: pillarScores[key] ?? 0,
+  }));
+  let overall = aggregatePillars(pillars) - deductions;
+  if (extinct) overall = Math.min(overall, 1.5);
+  return round2(overall);
 }
