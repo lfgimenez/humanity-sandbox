@@ -23,8 +23,11 @@ import type {
   YearMetrics,
 } from '../../engine/types';
 import { DISTRICT_LABELS, formatNum, formatSigned, formatUsdShort, formatUsdText } from '../utils/format';
+import type { SeedScoreSummary } from '../../engine/seedScores';
 import {
+  bandCaveats,
   scoreWaterfall,
+  seedPlacement,
   turningPoints,
   turningPointsMarkdown,
   yearlyScores,
@@ -681,9 +684,16 @@ export function buildScenarioFullReport(params: {
   };
 }
 
+/** Dados do relatório que chegam depois, por botão (faixa de sementes, sensibilidade, retratos). */
+export interface ReportExtras {
+  /** R1, R2: faixa da nota em 20 sementes, quando calculada. */
+  band?: { summary: SeedScoreSummary; years: number } | null;
+}
+
 export function formatReportAsMarkdown(
   report: ScenarioFullReport,
-  narrativeText: string
+  narrativeText: string,
+  extras: ReportExtras = {}
 ): string {
   const lines: string[] = [];
   lines.push(`# Relatório da Simulação — ${report.scenarioNamePt}`);
@@ -704,6 +714,23 @@ export function formatReportAsMarkdown(
     `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: −${formatNum(parts.deductions, 2)} · Nota: ${formatNum(parts.overall, 2)})`
   );
   lines.push(`> ${TOY_MODEL_NOTE_PT} Esta nota vem de uma semente (${SINGLE_SEED_NOTE_PT}).`);
+  lines.push('');
+  lines.push('## Onde esta semente cai');
+  const placement = extras.band ? seedPlacement(report.score.overall, extras.band.summary) : null;
+  if (placement && extras.band) {
+    lines.push(
+      `${placement.sentencePt} Faixa de ${placement.n} sementes em ${extras.band.years} anos: p10 ${formatNum(placement.p10, 2)}, mediana ${formatNum(placement.median, 2)}, p90 ${formatNum(placement.p90, 2)}.`
+    );
+    for (const c of bandCaveats({
+      runYears: report.endYear - report.startYear,
+      bandYears: extras.band.years,
+      decreesCount: report.decreesCount,
+    })) {
+      lines.push(`> ${c}`);
+    }
+  } else {
+    lines.push('Faixa de sementes não calculada: confiança não medida.');
+  }
   lines.push('');
   lines.push('## Síntese Narrativa');
   lines.push(narrativeText);

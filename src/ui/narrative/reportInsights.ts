@@ -1,8 +1,9 @@
 import { computeSmoothedInfantMortalityRate, computeSnapshotScore, SCORE_PILLAR_META } from '../../engine/scoring';
+import type { SeedScoreSummary } from '../../engine/seedScores';
 import type { ScenarioScoreResult, ScorePillarKey, SimulationEvent, YearMetrics } from '../../engine/types';
 import { scoreDecomposition } from '../reading/scoreDecomposition';
 import { classifyEvent } from '../utils/eventMarks';
-import { formatSigned } from '../utils/format';
+import { formatNum, formatSigned } from '../utils/format';
 
 /** Blocos analíticos do relatório da simulação (seção 4 de VALIDACAO-CHROME.md). Funções puras. */
 
@@ -222,4 +223,70 @@ export function turningPointsMarkdown(tp: { rises: TurningPoint[]; falls: Turnin
   }
   lines.push('');
   return lines;
+}
+
+// ---------------------------------------------------------------------------------------------
+// R2: onde esta semente cai
+// ---------------------------------------------------------------------------------------------
+
+export interface SeedPlacement {
+  /** Percentil desta história entre as sementes da faixa (0 a 100). */
+  percentile: number;
+  /** Quantas sementes da faixa tiveram nota menor que esta. */
+  below: number;
+  n: number;
+  median: number;
+  p10: number;
+  p90: number;
+  /** Nota desta história menos a mediana da faixa. */
+  distanceToMedian: number;
+  zone: 'topo' | 'acima' | 'abaixo' | 'fundo';
+  /** Frase curta: "Esta semente está no topo: 7,6, contra mediana 7,5." */
+  sentencePt: string;
+}
+
+/** R2: percentil e distância da mediana desta história na faixa de sementes. */
+export function seedPlacement(overall: number, band: SeedScoreSummary): SeedPlacement | null {
+  if (band.n === 0) return null;
+  let below = 0;
+  let equal = 0;
+  for (const s of band.scores) {
+    if (s.overall < overall - 1e-9) below += 1;
+    else if (Math.abs(s.overall - overall) <= 1e-9) equal += 1;
+  }
+  const percentile = Math.round(((below + equal / 2) / band.n) * 100);
+  const distanceToMedian = Math.round((overall - band.median) * 100) / 100;
+  const zone: SeedPlacement['zone'] =
+    overall >= band.p90 ? 'topo' : overall <= band.p10 ? 'fundo' : overall >= band.median ? 'acima' : 'abaixo';
+  const zonePt = {
+    topo: 'no topo da faixa',
+    acima: 'acima da mediana',
+    abaixo: 'abaixo da mediana',
+    fundo: 'no fundo da faixa',
+  }[zone];
+  return {
+    percentile,
+    below,
+    n: band.n,
+    median: band.median,
+    p10: band.p10,
+    p90: band.p90,
+    distanceToMedian,
+    zone,
+    sentencePt: `Esta semente está ${zonePt}: ${formatNum(overall, 2)}, contra mediana ${formatNum(band.median, 2)} (${formatSigned(distanceToMedian, 2)}). Fica acima de ${below} de ${band.n} sementes, no percentil ${percentile}.`,
+  };
+}
+
+/** Ressalvas da comparação com a faixa: outro horizonte ou decretos que a faixa não refaz. */
+export function bandCaveats(params: { runYears: number; bandYears: number; decreesCount: number }): string[] {
+  const out: string[] = [];
+  if (params.runYears !== params.bandYears) {
+    out.push(
+      `A faixa usa ${params.bandYears} anos e esta história tem ${params.runYears}; a comparação é aproximada.`
+    );
+  }
+  if (params.decreesCount > 0) {
+    out.push('A faixa roda o cenário sem os decretos aprovados durante a simulação.');
+  }
+  return out;
 }

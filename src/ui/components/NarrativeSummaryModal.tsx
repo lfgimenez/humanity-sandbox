@@ -38,6 +38,8 @@ import { scoreWaterfall } from '../narrative/reportInsights';
 import { ReportSection } from './report/ReportSection';
 import { ScoreWaterfall } from './report/ScoreWaterfall';
 import { TurningPoints } from './report/TurningPoints';
+import { SeedPlacementBlock } from './report/SeedPlacementBlock';
+import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
@@ -80,6 +82,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 }) => {
   const [modalTab, setModalTab] = useState<ModalTab>('report');
   const [copied, setCopied] = useState(false);
+  const band = useSeedBand(scenario);
 
   const facts = useMemo(() => {
     if (!open) return null;
@@ -149,6 +152,11 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
     [fullReport]
   );
 
+  const reportExtras = useMemo(
+    () => ({ band: band.summary ? { summary: band.summary, years: band.years } : null }),
+    [band.summary, band.years]
+  );
+
   const summaryKey = facts ? buildSummaryCacheKey(narrative.runKey, facts.endYear) : '';
   const cachedResult = summaryKey ? narrative.summaryCache[summaryKey] : undefined;
   const isLoading = Boolean(summaryKey && narrative.loadingSummaryKey === summaryKey);
@@ -173,7 +181,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
   const handleCopyMarkdown = async () => {
     if (!activeResult || !fullReport) return;
-    const md = formatReportAsMarkdown(fullReport, activeResult.text);
+    const md = formatReportAsMarkdown(fullReport, activeResult.text, reportExtras);
     try {
       await navigator.clipboard.writeText(md);
       setCopied(true);
@@ -185,7 +193,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
 
   const handleDownloadMarkdown = () => {
     if (!activeResult || !fullReport) return;
-    const md = formatReportAsMarkdown(fullReport, activeResult.text);
+    const md = formatReportAsMarkdown(fullReport, activeResult.text, reportExtras);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -310,6 +318,15 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                 </div>
 
               </div>
+
+              <ReportSection id="relatorio-semente" title="Onde esta semente cai">
+                <SeedPlacementBlock
+                  band={band}
+                  overall={fullReport.score.overall}
+                  runYears={fullReport.endYear - fullReport.startYear}
+                  decreesCount={fullReport.decreesCount}
+                />
+              </ReportSection>
 
               <ReportSection id="relatorio-cascata" title="Cascata da nota">
                 <ScoreWaterfall steps={waterfall!} score={fullReport.score} />

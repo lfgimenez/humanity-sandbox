@@ -10,8 +10,12 @@ import {
   formatReportAsMarkdown,
   governingPlatform,
 } from '../src/ui/narrative/reportBuilder';
+import { summarizeSeedScores } from '../src/engine/seedScores';
+import { seedBandKey } from '../src/ui/hooks/useSeedBand';
 import {
+  bandCaveats,
   scoreWaterfall,
+  seedPlacement,
   turningPoints,
   waterfallSumCents,
   yearlyScores,
@@ -127,5 +131,40 @@ describe('Relatório da simulação: R4 pontos de virada', () => {
     if (report.turningPoints.rises.length + report.turningPoints.falls.length > 0) {
       expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('## Pontos de virada');
     }
+  });
+});
+
+describe('Relatório da simulação: R2 onde esta semente cai', () => {
+  const band = summarizeSeedScores(
+    [5, 5.5, 6, 6.2, 6.4, 6.6, 6.8, 7, 7.2, 7.4].map((overall, i) => ({ seed: i + 1, overall, extinct: false }))
+  );
+
+  it('dá o percentil, a distância da mediana e a zona', () => {
+    const top = seedPlacement(7.5, band)!;
+    expect(top.below).toBe(10);
+    expect(top.percentile).toBe(100);
+    expect(top.zone).toBe('topo');
+    expect(top.distanceToMedian).toBeCloseTo(7.5 - band.median, 2);
+    const mid = seedPlacement(6.4, band)!;
+    expect(mid.below).toBe(4);
+    expect(mid.percentile).toBe(45);
+    expect(mid.zone).toBe('abaixo');
+    expect(seedPlacement(4, band)!.zone).toBe('fundo');
+  });
+
+  it('avisa quando o horizonte ou os decretos diferem', () => {
+    expect(bandCaveats({ runYears: 100, bandYears: 100, decreesCount: 0 })).toEqual([]);
+    expect(bandCaveats({ runYears: 500, bandYears: 300, decreesCount: 1 })).toHaveLength(2);
+  });
+
+  it('a chave da faixa ignora a semente e muda com o cenário', () => {
+    expect(seedBandKey({ ...scenario, seed: 1 }, 60)).toBe(seedBandKey({ ...scenario, seed: 2 }, 60));
+    expect(seedBandKey(scenario, 60)).not.toBe(seedBandKey(scenario, 100));
+  });
+
+  it('a exportação diz quando a faixa não foi medida e mostra o percentil quando foi', () => {
+    const report = fullReport();
+    expect(formatReportAsMarkdown(report, 'Síntese.')).toContain('confiança não medida');
+    expect(formatReportAsMarkdown(report, 'Síntese.', { band: { summary: band, years: 60 } })).toContain('percentil');
   });
 });
