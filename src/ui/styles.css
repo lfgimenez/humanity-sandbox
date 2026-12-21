@@ -104,6 +104,15 @@ body,
   margin: 0;
 }
 
+/* Em tela larga a casca tem a altura da janela e quem rola é o palco ou o painel por dentro.
+   A página nunca ganha barra de rolagem própria, que deslocaria o cabeçalho em 6 px. */
+@media (min-width: 1024px) {
+  html,
+  body {
+    overflow: hidden;
+  }
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-text);

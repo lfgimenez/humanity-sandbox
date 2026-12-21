@@ -172,7 +172,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden">
       <div className="flex min-h-screen flex-col bg-bg text-ink lg:h-screen lg:overflow-hidden">
         <AppHeader
           mode={appMode}
