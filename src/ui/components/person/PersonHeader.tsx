@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import type { PersonStaticMeta, PersonYearSnapshot } from '../../../engine/types';
 import type { SelectedPersonDetails } from '../../hooks/useSimulation';
 import { Button } from '../../primitives/Button';
-import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, formatNum, formatUsdText } from '../../utils/format';
+import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, formatSigned, formatUsdText } from '../../utils/format';
 
 interface PersonHeaderProps {
   meta: PersonStaticMeta;
@@ -39,7 +39,7 @@ const StatBar: React.FC<{ label: string; value: number; max: number; color: stri
 const ValueChip: React.FC<{ label: string; v: number }> = ({ label, v }) => (
   <div className="rounded border border-border bg-raised py-1">
     <div className="text-muted">{label}</div>
-    <div className="font-semibold text-ink">{v >= 0 ? `+${formatNum(v, 1)}` : formatNum(v, 1)}</div>
+    <div className="font-semibold text-ink">{formatSigned(v, 1)}</div>
   </div>
 );
 
@@ -131,7 +131,7 @@ export const PersonHeader: React.FC<PersonHeaderProps> = ({
             <div className="flex items-center gap-1">
               <Sparkles className="h-3 w-3 text-muted" />
               <span>
-                {currentSnap.religion} ({Math.round(currentSnap.religiosity * 100)}%)
+                {currentSnap.religion} · religiosidade {Math.round(currentSnap.religiosity * 100)}%
               </span>
             </div>
             {currentSnap.alive && loadPrivateFaith && selectedPersonId !== null && (

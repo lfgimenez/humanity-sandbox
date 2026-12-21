@@ -11,3 +11,13 @@ describe('P2-14: lista em português', () => {
     );
   });
 });
+
+import { formatSigned } from '../src/ui/utils/format';
+
+describe('P2-15: eixo de valores sem zero negativo', () => {
+  it('mostra 0,0 para valor que arredonda a zero', () => {
+    expect(formatSigned(-0.04, 1)).toBe('0,0');
+    expect(formatSigned(0.3, 1)).toBe('+0,3');
+    expect(formatSigned(-0.3, 1)).toBe('−0,3');
+  });
+});

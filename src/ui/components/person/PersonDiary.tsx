@@ -74,6 +74,10 @@ export const PersonDiary: React.FC<PersonDiaryProps> = ({
     activeEconomyNamePt,
   ]);
 
+  const diaryAge = diaryFacts
+    ? selectedDetails?.snapshots.find((s) => s.year === diaryFacts.year)?.age ?? null
+    : null;
+
   const diaryCacheKey = diaryFacts
     ? buildDiaryCacheKey(narrative.runKey, diaryFacts.personId, diaryFacts.year)
     : '';
@@ -114,6 +118,7 @@ export const PersonDiary: React.FC<PersonDiaryProps> = ({
             <BookOpen className="h-3.5 w-3.5 text-accent" />
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
               Diário Anual · Ano {diaryFacts.year}
+              {diaryAge !== null && ` · ${diaryAge} ${diaryAge === 1 ? 'ano' : 'anos'} de idade`}
             </span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[13px] font-semibold ${
