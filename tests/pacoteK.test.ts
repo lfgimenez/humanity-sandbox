@@ -93,3 +93,21 @@ describe('Pacote K — item 6: versão da nota', () => {
     expect(scoring.SCORE_MODEL_VERSION).toBe(2);
   });
 });
+
+describe('Pacote K — item 7: carregador da coorte', () => {
+  it('"saúde de primeira" na biografia reduz a fragilidade, mesmo sem renda alta', async () => {
+    const { loadInitialCohort } = await import('../src/data/loader');
+    const { SeededPRNG } = await import('../src/engine/prng');
+    const fragilityOf = (bio: string): number => {
+      const data = JSON.parse(JSON.stringify(rawData)) as typeof rawData;
+      const emma = data.personagens.find((p) => p.id === 5)!;
+      emma.renda = 'renda média';
+      emma.bio = bio;
+      const world = loadInitialCohort(data as never, new SeededPRNG(42));
+      return world.persons.find((p) => p.id === 5)!.healthFragility;
+    };
+    const withPhrase = fragilityOf('Ex-professora, viúva, vive de pensão e imóvel próprio, com saúde de primeira linha.');
+    const without = fragilityOf('Ex-professora, viúva, vive de pensão e imóvel próprio.');
+    expect(without - withPhrase).toBeCloseTo(0.12, 5);
+  });
+});

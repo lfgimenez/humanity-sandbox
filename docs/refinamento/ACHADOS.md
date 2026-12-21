@@ -60,9 +60,9 @@ A trilha do motor não editou `src/ui`. Esta lista diz o que mudou no motor e o 
 - **Métricas novas** (S-03, S-04): `YearMetrics.prematureDeaths`, `dependencyRatio`, `medianAdultIncome` e `subsistenceCostAdult`. O painel de estatísticas pode mostrar razão de dependência e mortes prematuras.
 
 ### Outros achados da trilha do motor
-- **Premissa desatualizada:** `src/engine/assumptions.ts`, item `city-environments`, ainda descreve a calibração pré-M-11. O texto da nota (`overall-composite-score`) foi reescrito em S-08.
+- **Premissa desatualizada:** resolvida no Pacote K (D-29).
 - **`computeGini` com soma zero** devolve 0 e alimenta a dinâmica (legitimidade, felicidade, sucessão). A nota já trata o caso pela suficiência (D-18). Um pacote de motor pode decidir outro valor.
-- **Carregador da coorte:** a condição `bio.includes('saúde de primeira')` em `src/data/loader.ts` nunca casa, porque a biografia chega sem acentos. Corrigir muda a fragilidade de uma pessoa da coorte e recalibra todas as histórias; ficou de fora de M-33.
+- **Carregador da coorte:** resolvido no Pacote K (D-29). A correção não mudou nenhuma história, porque a única pessoa com a frase já tinha renda alta.
 - **Testes de calibração de semente única:** os testes de longo prazo com uma semente (42, 500 a 1.000 anos) quebram com qualquer mudança de dinâmica, porque o modelo é caótico. Isso impediu M-23, M-34 e M-35 (D-15). Proposta: trocar essas asserções pela mediana de 5 sementes.
 
 ### Bateria final (Pacote F, 20 sementes, 500 anos): critérios que falham

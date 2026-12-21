@@ -89,9 +89,9 @@ export const MODEL_ASSUMPTIONS: readonly ModelAssumption[] = [
   },
   {
     id: 'city-environments',
-    topicPt: 'Ambientes, teto espacial e calibração inicial da cidade',
+    topicPt: 'Ambientes, densidade e calibração inicial da cidade',
     assumptionPt:
-      'O módulo de Ambiente ajusta condições iniciais (saúde ambiental, fertilidade do solo, tecnologia, capital, moradia, segurança) e multiplicadores regionais. Na calibração atual da linha de base (pré-M-11), foodMultiplier (0,90× árido), initialTechnology (1,55× Metrópole Tech) e initialCapitalMultiplier (+45% no Polo Industrial) são neutralizados na normalização do Ano 0 em PIB e colheita (1,55× eleva apenas o custo de vida inicial). O teto espacial atual usa baseSpatialPopCap = 100 × 12 × 1,4 (1.680) mais bônus de verticalização tecnológica (observado até 2.824 hab.).',
+      'O módulo de Ambiente define as condições iniciais (saúde ambiental, fertilidade e teto do solo, tecnologia, capital, moradia, segurança) e os multiplicadores do bioma. Desde M-11, a produtividade e a colheita são calibradas uma vez, contra uma referência fixa (economia mista na cidade equilibrada). Por isso o multiplicador de alimento (0,90 no árido), a tecnologia inicial (1,55 na Metrópole Tecnológica) e o capital inicial (+45% no Polo Industrial) já valem no Ano 0: o PIB per capita e a colheita do Ano 0 mudam com o ambiente e com o sistema econômico. Não há teto populacional fixo: acima de 180 unidades de moradia, o custo de construir cresce com a densidade, e a tecnologia (verticalização) adia esse aumento.',
   },
   {
     id: 'overall-composite-score',
