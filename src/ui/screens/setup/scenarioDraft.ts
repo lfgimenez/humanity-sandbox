@@ -150,17 +150,17 @@ export function countChangedControls(draft: ScenarioConfig, base: ScenarioConfig
   return n;
 }
 
-export function customName(changed: number): string {
-  return changed === 1
-    ? 'Cenário próprio, 1 controle alterado'
-    : `Cenário próprio, ${changed} controles alterados`;
+/** Nome de um cenário alterado: mantém o nome da base ("Democracia Social, 1 controle alterado"). */
+export function customName(changed: number, baseName = 'Cenário próprio'): string {
+  const root = baseName.replace(/,\s*\d+ controles? alterados?$/, '');
+  return changed === 1 ? `${root}, 1 controle alterado` : `${root}, ${changed} controles alterados`;
 }
 
 /** Cenário pronto para rodar, com nome e id coerentes com o que foi mexido. */
 export function finalizeScenario(draft: ScenarioConfig, base: ScenarioConfig): ScenarioConfig {
   const changed = countChangedControls(draft, base);
   if (changed === 0) return { ...draft, id: base.id, namePt: base.namePt, descriptionPt: base.descriptionPt };
-  return { ...draft, id: 'custom', namePt: customName(changed) };
+  return { ...draft, id: 'custom', namePt: customName(changed, base.namePt) };
 }
 
 export function cloneScenario(s: ScenarioConfig): ScenarioConfig {

@@ -32,14 +32,14 @@ describe('Interface: Novo experimento (H3)', () => {
     expect(finalizeScenario(draft, base).namePt).toBe(base.namePt);
   });
 
-  it('conta os controles mexidos e nomeia como cenário próprio', () => {
+  it('conta os controles mexidos e mantém o nome da base', () => {
     const tax = MAIN_PARAMS[0]!;
     let draft = cloneScenario(base);
     draft = setParam(draft, tax, Math.min(0.85, getParam(draft, tax) + 0.2));
-    expect(finalizeScenario(draft, base).namePt).toBe('Cenário próprio, 1 controle alterado');
+    expect(finalizeScenario(draft, base).namePt).toBe(`${base.namePt}, 1 controle alterado`);
     expect(finalizeScenario(draft, base).id).toBe('custom');
     draft = setParam(draft, MAIN_PARAMS[1]!, 0.95);
-    expect(finalizeScenario(draft, base).namePt).toBe('Cenário próprio, 2 controles alterados');
+    expect(finalizeScenario(draft, base).namePt).toBe(`${base.namePt}, 2 controles alterados`);
   });
 
   it('trocar o governo conta uma vez; os controles passam a ser comparados com o novo modelo', () => {
