@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SimulationWorkerClient } from '../../../engine/workerClient';
+import { runSeedMetricsPool } from '../../../engine/workerClient';
 import type { ScenarioConfig, YearMetrics } from '../../../engine/types';
 import { SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { Badge } from '../../primitives/Badge';
@@ -15,19 +15,12 @@ import {
   summarizeValidation,
 } from './validationModel';
 
-/** Roda o baseline por 50 anos num worker próprio e devolve a série de métricas. */
-async function runBaseline(seed: number): Promise<YearMetrics[]> {
+/** Roda o baseline por 50 anos nas sementes de validação, em paralelo no pool de workers. */
+async function runBaselineSeeds(): Promise<YearMetrics[][]> {
   const baseline = SCENARIO_PRESETS.baseline;
   if (!baseline) throw new Error('O cenário baseline não existe.');
-  const scenario: ScenarioConfig = { ...baseline, seed, durationYears: 50 };
-  const client = new SimulationWorkerClient();
-  try {
-    await client.init(scenario);
-    const done = await client.run(50);
-    return done.metrics;
-  } finally {
-    client.terminate();
-  }
+  const scenario: ScenarioConfig = { ...baseline, durationYears: 50 };
+  return runSeedMetricsPool(scenario, VALIDATION_SEEDS, 50);
 }
 
 function CellView({ cell, digits }: { cell: ValidationCell; digits: number }) {
@@ -64,8 +57,7 @@ export const ValidationScreen: React.FC = () => {
     setRunning(true);
     setError(null);
     try {
-      const series: YearMetrics[][] = [];
-      for (const seed of VALIDATION_SEEDS) series.push(await runBaseline(seed));
+      const series = await runBaselineSeeds();
       if (aliveRef.current) setRows(evaluateValidation(series));
     } catch (err) {
       if (aliveRef.current) setError(err instanceof Error ? err.message : 'A validação falhou.');

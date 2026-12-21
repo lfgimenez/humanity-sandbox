@@ -22,6 +22,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
   WorkerStepDeltaPayload,
+  YearMetrics,
 } from './types';
 
 export interface MonteCarloPoolOptions {
@@ -29,6 +30,11 @@ export interface MonteCarloPoolOptions {
   onProgress?: (progress: MonteCarloProgress) => void;
   /** Optional factory override for unit tests */
   workerFactory?: () => Worker;
+  /**
+   * Sementes exatas. Sem valor, usa `semente + i × 7919`. O ranking passa as suas (1 a N) para que
+   * o detalhe mostre as mesmas histórias da tabela.
+   */
+  seeds?: readonly number[];
 }
 
 function createAbortError(): Error {
@@ -174,9 +180,12 @@ export function runMonteCarloPool(
   years?: number,
   options: MonteCarloPoolOptions = {}
 ): Promise<MonteCarloResult> {
-  const safeRuns = Math.max(2, Math.min(100, Math.floor(runs)));
   const targetYears = years ?? scenario.durationYears;
-  const seeds = Array.from({ length: safeRuns }, (_, i) => (scenario.seed + i * 7919) >>> 0);
+  const seeds =
+    options.seeds && options.seeds.length > 0
+      ? options.seeds.slice(0, 100).map((s) => s >>> 0)
+      : Array.from({ length: Math.max(2, Math.min(100, Math.floor(runs))) }, (_, i) => (scenario.seed + i * 7919) >>> 0);
+  const safeRuns = seeds.length;
   return runSeedPool<MonteCarloSeedRunResult>(
     safeRuns,
     (seedIndex, id) => ({
@@ -193,6 +202,36 @@ export function runMonteCarloPool(
         : new Error('Resposta inesperada em RUN_MONTE_CARLO_SEED'),
     options
   ).then((results) => aggregateMonteCarloRuns(scenario, targetYears, results));
+}
+
+/**
+ * Séries anuais de um cenário em várias sementes, calculadas no pool de workers em modo leve.
+ * Devolve só as métricas, sem o estado completo, para não travar a thread principal ao receber
+ * (P0-2: a Validação recebia o estado inteiro de cada semente e congelava a página).
+ */
+export function runSeedMetricsPool(
+  scenario: ScenarioConfig,
+  seeds: readonly number[],
+  years: number,
+  options: SeedPoolOptions = {}
+): Promise<YearMetrics[][]> {
+  if (seeds.length === 0) return Promise.resolve([]);
+  return runSeedPool<YearMetrics[]>(
+    seeds.length,
+    (seedIndex, id) => ({
+      id,
+      type: 'RUN_MONTE_CARLO_SEED',
+      scenario: { ...scenario, durationYears: years },
+      seed: seeds[seedIndex]!,
+      seedIndex,
+      years,
+    }),
+    (res) =>
+      res.ok && res.type === 'MONTE_CARLO_SEED_COMPLETED'
+        ? { seedIndex: res.result.seedIndex, value: res.result.metrics }
+        : new Error('Resposta inesperada em RUN_MONTE_CARLO_SEED'),
+    options
+  );
 }
 
 export interface ScoreAcrossSeedsPoolOptions extends SeedPoolOptions {
