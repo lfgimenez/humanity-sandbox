@@ -34,7 +34,7 @@ import {
 } from '../narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../narrative/templateNarrator';
 import { formatNum, formatUsdText } from '../utils/format';
-import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { formatDeduction, scoreDecomposition } from '../reading/scoreDecomposition';
 import { scoreWaterfall } from '../narrative/reportInsights';
 import { ReportSection } from './report/ReportSection';
 import { ScoreWaterfall } from './report/ScoreWaterfall';
@@ -413,7 +413,7 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
                       Pilares: <strong>{formatNum(scoreParts!.pillars, 2)}</strong>
                     </span>
                     <span className={scoreParts!.deductions > 0 ? 'text-bad' : undefined}>
-                      Descontos: <strong>−{formatNum(scoreParts!.deductions, 2)}</strong>
+                      Descontos: <strong>{formatDeduction(scoreParts!.deductions)}</strong>
                     </span>
                     <span>
                       Nota: <strong>{formatNum(scoreParts!.overall, 2)}</strong>

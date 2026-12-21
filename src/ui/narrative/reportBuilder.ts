@@ -54,7 +54,7 @@ import {
   type TurningPoint,
   type YearScorePoint,
 } from './reportInsights';
-import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { formatDeduction, scoreDecomposition } from '../reading/scoreDecomposition';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 
 export function pluralPt(count: number, singular: string, plural: string): string {
@@ -793,7 +793,7 @@ export function formatReportAsMarkdown(
   lines.push(`- **Governante Final:** ${report.finalRulerLabelPt}`);
   const parts = scoreDecomposition(report.score);
   lines.push(
-    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: −${formatNum(parts.deductions, 2)} · Nota: ${formatNum(parts.overall, 2)})`
+    `- **Nota do cenário (0–10):** **${formatNum(report.score.overall, 2)} / 10,00** — ${report.score.gradeLabelPt} (Pilares: ${formatNum(parts.pillars, 2)} · Descontos: ${formatDeduction(parts.deductions)} · Nota: ${formatNum(parts.overall, 2)})`
   );
   if (extras.link) {
     lines.push(`- **Reproduzir:** ${extras.link.url ?? 'sem link'} — ${extras.link.notePt}`);

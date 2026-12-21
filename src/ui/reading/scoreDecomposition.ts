@@ -1,6 +1,6 @@
 import { aggregatePillars } from '../../engine/scoring';
 import type { ScenarioScoreResult } from '../../engine/types';
-import { roundTo } from '../utils/format';
+import { formatNum, roundTo } from '../utils/format';
 
 export interface ScoreDecomposition {
   /** Média geométrica ponderada dos seis pilares. */
@@ -21,4 +21,10 @@ export function scoreDecomposition(score: ScenarioScoreResult): ScoreDecompositi
     deductions: Math.max(0, roundTo(pillars - score.overall, 2)),
     overall: score.overall,
   };
+}
+
+/** Descontos com sinal de menos, sem "−0,00" quando não há desconto. */
+export function formatDeduction(deductions: number): string {
+  const text = formatNum(deductions, 2);
+  return roundTo(deductions, 2) === 0 ? text : `−${text}`;
 }

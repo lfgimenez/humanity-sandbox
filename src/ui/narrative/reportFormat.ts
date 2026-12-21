@@ -4,7 +4,7 @@ import type { ScenarioConfig, ScorePillarKey, YearMetrics } from '../../engine/t
 import { SCENARIO_PRESETS } from '../../scenarios/presets';
 import { buildShareHash } from '../utils/shareLink';
 import { formatNum, formatSigned } from '../utils/format';
-import { scoreDecomposition } from '../reading/scoreDecomposition';
+import { formatDeduction, scoreDecomposition } from '../reading/scoreDecomposition';
 import type { ReportExtras, ScenarioFullReport } from './reportBuilder';
 import { seedPlacement, verdictConfidence, type YearScorePoint } from './reportInsights';
 
@@ -22,7 +22,7 @@ export function reportSummaryLines(report: ScenarioFullReport, extras: ReportExt
   }
   const placement = extras.band ? seedPlacement(report.score.overall, extras.band.summary) : null;
   lines.push(
-    `Nota ${formatNum(report.score.overall, 2)} (${report.score.gradeLabelPt}): pilares ${formatNum(parts.pillars, 2)}, descontos −${formatNum(parts.deductions, 2)}${placement ? `; percentil ${placement.percentile} entre ${placement.n} sementes` : ''}.`
+    `Nota ${formatNum(report.score.overall, 2)} (${report.score.gradeLabelPt}): pilares ${formatNum(parts.pillars, 2)}, descontos ${formatDeduction(parts.deductions)}${placement ? `; percentil ${placement.percentile} entre ${placement.n} sementes` : ''}.`
   );
   lines.push(
     report.civilizationEnded
