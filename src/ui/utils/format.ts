@@ -96,11 +96,20 @@ export function fixedKey(value: number, decimals: number): string {
   return value.toFixed(decimals);
 }
 
-/** Renda em dólares por ano no formato curto: "117 mil" ou "842". A unidade "US$" vai à parte. */
+/** Uma casa decimal abaixo de 100 ("12,2"), inteiro com separador de milhar a partir daí ("1.234"). */
+function scaled(n: number): string {
+  if (n >= 100) return Math.round(n).toLocaleString('pt-BR');
+  // Math.round evita o erro de ponto flutuante de toFixed (3,15 viraria "3,1").
+  return formatNum(Math.round(n * 10) / 10, 1).replace(/,0$/, '');
+}
+
+/** Renda em dólares por ano no formato curto: "117 mil", "12,2 mi", "3,4 bi" ou "842". A unidade "US$" vai à parte. */
 export function formatUsdShort(value: number): string {
   if (!Number.isFinite(value)) return '0';
   const abs = Math.abs(value);
   const sign = value < 0 ? '−' : '';
+  if (abs >= 1e9) return `${sign}${scaled(abs / 1e9)} bi`;
+  if (abs >= 1e6) return `${sign}${scaled(abs / 1e6)} mi`;
   if (abs >= 1000) return `${sign}${formatNum(abs / 1000, abs >= 100000 ? 0 : 1).replace(/,0$/, '')} mil`;
   return `${sign}${Math.round(abs).toLocaleString('pt-BR')}`;
 }
