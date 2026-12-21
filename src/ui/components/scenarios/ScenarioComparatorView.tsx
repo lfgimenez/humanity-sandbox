@@ -988,6 +988,10 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
         narrative={narrative}
         colorA={colorA}
         colorB={colorB}
+        hasInterventions={
+          Boolean(initialForkSpec) ||
+          (currentDecrees.length > 0 && (presetAId === '__current__' || presetBId === '__current__'))
+        }
       />
     </main>
   );
