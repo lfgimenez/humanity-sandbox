@@ -69,6 +69,14 @@ export const SIMULATION_CONFIG = {
     maxTechGrowthRate: 0.03,
     /** Share of net investment allocated to physical productive capital vs urban expansion */
     investmentToCapitalShare: 0.8,
+    /**
+     * P2-19: incentive cost of taxation (Laffer). Above the threshold, effort, formal labor supply
+     * and investment fall with the square of the excess rate, weighted by the economy's `market`
+     * share and by civil liberty minus repression (administered or coerced labor already carries
+     * its cost in productiveEfficiency and in the repression drag).
+     */
+    taxDistortionThreshold: 0.5,
+    taxDistortionStrength: 7.9,
     /** Housing units are households (avg ~2 people), so unit cost reflects a family dwelling */
     housingExpansionCostPerUnit: 5600,
     jobExpansionCostPerSlot: 3700,

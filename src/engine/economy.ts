@@ -20,6 +20,24 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
+ * P2-19: incentive cost of very high taxation. Returns 1 up to the threshold and falls with the
+ * square of the excess rate, weighted by the market share of the economy and by the room to evade
+ * (civil liberty minus repression). Moderate taxes keep
+ * their full benefit (public capital, schooling, health); confiscatory taxes shrink output.
+ */
+export function computeTaxDistortionMult(gov: GovernmentModule, econ: EconomicSystemModule): number {
+  const { taxDistortionThreshold, taxDistortionStrength } = SIMULATION_CONFIG.economy;
+  const excess = Math.max(0, gov.taxRate - taxDistortionThreshold);
+  if (excess <= 0) return 1;
+  // Workers respond to the tax wedge by cutting effort or moving off the books. Both need a
+  // market to exit into and room to evade (civil liberty net of repression). Where labor is
+  // compelled, that cost already sits in the repression drag of institutional efficiency.
+  const exitWeight =
+    clamp(econ.market ?? 0, 0, 1) * clamp((gov.civilLiberty ?? 0) - (gov.repression ?? 0), 0, 1);
+  return clamp(1 - taxDistortionStrength * exitWeight * excess * excess, 0.5, 1);
+}
+
+/**
  * Diminishing technological returns near the frontier, preventing unbounded exponential runaway
  * over multi-century horizons while keeping century-scale dynamics intact.
  */
@@ -465,7 +483,13 @@ export function runProductionStep(
   const targetWageCompression = clamp(econ.wageCompression ?? 0, 0, 0.85);
   const targetRegimeProdMult = Math.max(
     0.1,
-    instEff * ruleOfLawProdMult * econ.productiveEfficiency * utopianSolidarityFactor
+    instEff *
+      ruleOfLawProdMult *
+      econ.productiveEfficiency *
+      utopianSolidarityFactor *
+      // P2-19: the incentive cost of taxation builds up with the regime multiplier (rate-limited),
+      // because effort and investment adjust over years, not overnight.
+      computeTaxDistortionMult(gov, econ)
   );
   const targetCapScale =
     econ.privateProperty > 0.15
@@ -1197,6 +1221,7 @@ export function runCapitalAndInfrastructureStep(
     propertySecurity *
     returnIncentive *
     (1 - 0.1 * gov.taxRate) *
+    computeTaxDistortionMult(gov, econ) *
     (statelessMarket ? 0.35 : 1) *
     Math.min(1, eventEffects.productionMultiplier);
   const privateInvestment = clamp(
@@ -1774,10 +1799,13 @@ export function runLaborMarketStep(
 
   const formalCapacityMult = gov && isStatelessMarketBreakdown(gov, econ, city) ? 0.85 : 1;
   const shockMult = Math.max(0.4, 1 - eventEffects.unemploymentShock) * formalCapacityMult;
+  // P2-19: a heavy tax wedge moves urban hiring off the books, so fewer formal slots in industry
+  // and services are filled. Farm jobs are left out: food supply does not depend on payroll tax.
+  const taxWedgeMult = gov ? computeTaxDistortionMult(gov, econ) : 1;
   const available: Record<FormalSector, number> = {
     agriculture: Math.max(1, Math.floor(city.jobs.agriculture * shockMult)),
-    industry: Math.max(1, Math.floor(city.jobs.industry * shockMult)),
-    services: Math.max(1, Math.floor(city.jobs.services * shockMult)),
+    industry: Math.max(1, Math.floor(city.jobs.industry * shockMult * taxWedgeMult)),
+    services: Math.max(1, Math.floor(city.jobs.services * shockMult * taxWedgeMult)),
   };
 
   const { roleTierMin, roleTierMax } = SIMULATION_CONFIG.economy;
