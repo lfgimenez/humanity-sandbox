@@ -7,9 +7,11 @@ import { SCENARIO_PRESETS } from '../src/scenarios/presets';
 
 // Caso visto no site: Capitalismo de Estado, semente 1, 500 anos. Um habitante sozinho do Ano 369 ao 383,
 // com eleições e uma troca de regime no ano da extinção, e a causa "catástrofe ambiental" com ambiente em 96%.
+// Depois da P2-18b (política familiar), a semente 1 passou a sobreviver com 23 habitantes. O caso usa a
+// semente 3, que se extingue no Ano 423 pelo mesmo caminho. As asserções não mudaram.
 const st = runSimulation(
   rawData as RawHumanityData,
-  { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 1, durationYears: 500 },
+  { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 3, durationYears: 500 },
   500,
   { lightMode: true }
 );
