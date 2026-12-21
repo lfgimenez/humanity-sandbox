@@ -1,3 +1,4 @@
+import type { YearLedger } from '../../engine/ledger';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exportMetricsCSV, exportSimulationJSON } from '../../engine/simulation';
 import type {
@@ -398,6 +399,25 @@ export function useSimulation() {
     []
   );
 
+  /** F-03: os livros-razão anuais vêm do estado completo do motor. Chame só com a simulação pausada. */
+  const loadLedgers = useCallback(async (): Promise<YearLedger[]> => {
+    const client = clientRef.current;
+    if (!client) return [];
+    const fullState = await client.getState();
+    return fullState.ledgers;
+  }, []);
+
+  /**
+   * M-19: a fé privada de uma pessoa. O motor ainda não a põe no instantâneo nem na linha do tempo da pessoa,
+   * então a leitura vem do estado completo, só quando a pessoa pede (o ano atual, com a simulação pausada).
+   */
+  const loadPrivateFaith = useCallback(async (personId: number): Promise<string | null> => {
+    const client = clientRef.current;
+    if (!client) return null;
+    const fullState = await client.getState();
+    return fullState.persons.find((p) => p.id === personId)?.privateReligion ?? null;
+  }, []);
+
   const exportCurrentJson = useCallback(async () => {
     const client = clientRef.current;
     if (!client) return;
@@ -497,6 +517,8 @@ export function useSimulation() {
   }, [metrics, viewYear]);
 
   return {
+    loadLedgers,
+    loadPrivateFaith,
     ready,
     error,
     scenario,

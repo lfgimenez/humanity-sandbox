@@ -134,6 +134,7 @@ export function countChangedControls(draft: ScenarioConfig, base: ScenarioConfig
   if ((draft.religiousPolicy.officialReligion ?? null) !== (base.religiousPolicy.officialReligion ?? null)) n += 1;
   if ((draft.environmentId ?? 'balanced') !== (base.environmentId ?? 'balanced')) n += 1;
   if ((draft.immigrationPerYear ?? 0) !== (base.immigrationPerYear ?? 0)) n += 1;
+  if (Boolean(draft.regimeLocked) !== Boolean(base.regimeLocked)) n += 1;
 
   for (const spec of ALL_PARAMS) {
     const ref = referenceValue(draft, spec);
@@ -174,12 +175,20 @@ export function cloneScenario(s: ScenarioConfig): ScenarioConfig {
   };
 }
 
+/** Liga ou desliga a trava de regime. Desligada, o campo some do cenário, como nos modelos prontos. */
+export function setRegimeLocked(draft: ScenarioConfig, locked: boolean): ScenarioConfig {
+  const { regimeLocked: _omit, ...rest } = draft;
+  void _omit;
+  return locked ? { ...rest, regimeLocked: true } : rest;
+}
+
 /** Troca o modelo pronto e preserva o que é do experimento: semente, horizonte e desafios. */
 export function withPreset(preset: ScenarioConfig, prev: ScenarioConfig): ScenarioConfig {
   return {
     ...cloneScenario(preset),
     environmentId: preset.environmentId ?? 'balanced',
     immigrationPerYear: preset.immigrationPerYear ?? 0,
+    ...(preset.regimeLocked ? { regimeLocked: true } : {}),
     seed: prev.seed,
     durationYears: prev.durationYears,
     challenges: (prev.challenges ?? []).map((c) => ({ ...c })),

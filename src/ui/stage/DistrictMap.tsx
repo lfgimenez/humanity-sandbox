@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CityState,
   DistrictId,
@@ -40,19 +40,15 @@ const COLUMNS: Array<Array<{ id: DistrictId; weight: number; h: number }>> = [
   ],
 ];
 
-/** Celular: duas colunas de altura parecida, para os cartões não encolherem a ponto de ilegíveis. */
-const COLUMNS_PHONE: typeof COLUMNS = [
-  [
-    { id: 'upscale', weight: 195, h: 195 },
-    { id: 'popular', weight: 200, h: 200 },
-    { id: 'industrial', weight: 195, h: 195 },
-  ],
-  [
-    { id: 'institutional', weight: 120, h: 120 },
-    { id: 'center', weight: 275, h: 275 },
-    { id: 'agricultural', weight: 200, h: 200 },
-  ],
-];
+/** Celular: grade de duas colunas com seis cartões iguais, na ordem de leitura do protótipo. */
+const PHONE_ORDER: DistrictId[] = ['upscale', 'institutional', 'center', 'industrial', 'popular', 'agricultural'];
+const PHONE_CARD_H = 150;
+
+/** Largura máxima do mapa de três colunas que ainda cabe em `avail` pixels de altura. */
+export function fitMapWidth(avail: number): number {
+  const colWidth = ((avail - 14) * CARD_W) / 395;
+  return Math.max(360, Math.min(920, colWidth * 3 + 28));
+}
 
 const CARD_W = 270;
 const HEADER_H = 34;
@@ -85,41 +81,64 @@ export const DistrictMap: React.FC<DistrictMapProps> = ({
 
   const total = useMemo(() => snapshots.filter((s) => s.alive).length, [snapshots]);
   const phone = useMediaQuery('(max-width: 639px)');
+  const outerRef = useRef<HTMLDivElement>(null);
+  const hasCity = city !== null;
+  const [availH, setAvailH] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setAvailH(el.clientHeight - 24));
+    ro.observe(el);
+    setAvailH(el.clientHeight - 24);
+    return () => ro.disconnect();
+  }, [hasCity]);
 
   if (!city) {
     return <div className="flex h-full items-center justify-center text-[13px] text-muted">Carregando a cidade...</div>;
   }
 
+  const card = (id: DistrictId, height: number) => {
+    const list = id === 'institutional' ? [] : (byDistrict.get(id as ResidentialDistrictId) ?? []);
+    return (
+      <DistrictCard
+        key={id}
+        id={id}
+        height={height}
+        people={list}
+        colorMode={colorMode}
+        incomeContext={incomeContext}
+        personsMetaMap={personsMetaMap}
+        selectedPersonId={selectedPersonId}
+        activeRulerPersonId={activeRulerPersonId}
+        governmentNamePt={governmentNamePt}
+        onSelectPerson={onSelectPerson}
+      />
+    );
+  };
+
+  const groupLabel = `Mapa da cidade no ano ${viewYear}: ${total} habitantes em seis distritos, coloridos pela lente escolhida`;
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto bg-bg p-3">
-      <div
-        role="group"
-        aria-label={`Mapa da cidade no ano ${viewYear}: ${total} habitantes em seis distritos, coloridos pela lente escolhida`}
-        className="mx-auto my-auto flex w-full max-w-[920px] gap-3.5"
-      >
-        {(phone ? COLUMNS_PHONE : COLUMNS).map((col, ci) => (
-          <div key={ci} className="flex min-w-0 flex-1 flex-col gap-3.5">
-            {col.map((d) => {
-              const list = d.id === 'institutional' ? [] : (byDistrict.get(d.id as ResidentialDistrictId) ?? []);
-              return (
-                <DistrictCard
-                  key={d.id}
-                  id={d.id}
-                  height={d.h}
-                  people={list}
-                  colorMode={colorMode}
-                  incomeContext={incomeContext}
-                  personsMetaMap={personsMetaMap}
-                  selectedPersonId={selectedPersonId}
-                  activeRulerPersonId={activeRulerPersonId}
-                  governmentNamePt={governmentNamePt}
-                  onSelectPerson={onSelectPerson}
-                />
-              );
-            })}
-          </div>
-        ))}
-      </div>
+    <div ref={outerRef} className="flex h-full min-h-0 flex-col overflow-auto bg-bg p-3">
+      {phone ? (
+        <div role="group" aria-label={groupLabel} className="my-auto grid w-full grid-cols-2 gap-3">
+          {PHONE_ORDER.map((id) => card(id, PHONE_CARD_H))}
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label={groupLabel}
+          className="mx-auto my-auto flex w-full gap-3.5"
+          style={{ maxWidth: availH ? fitMapWidth(availH) : 920 }}
+        >
+          {COLUMNS.map((col, ci) => (
+            <div key={ci} className="flex min-w-0 flex-1 flex-col gap-3.5">
+              {col.map((d) => card(d.id, d.h))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -154,6 +173,11 @@ const DistrictCard: React.FC<{
   const name = DISTRICT_LABELS[id];
   const institutional = id === 'institutional';
 
+  const usedW = layout.usedCols * layout.cell;
+  const usedH = layout.usedRows * layout.cell;
+  const x0 = PAD + Math.max(0, (innerW - usedW) / 2);
+  const y0 = HEADER_H + Math.max(0, (innerH - usedH) / 2);
+
   return (
     <section
       aria-label={
@@ -164,28 +188,17 @@ const DistrictCard: React.FC<{
       className="relative min-w-0 overflow-hidden rounded-card border border-border bg-surface"
       style={{ aspectRatio: `${CARD_W} / ${height}` }}
     >
+      <div className="absolute inset-x-0 top-0 flex items-baseline justify-between px-3 pt-2 text-[12px] leading-tight text-muted">
+        <span className="font-medium tracking-wide">{name}</span>
+        {!institutional && <span className="num">{people.length}</span>}
+      </div>
+      {institutional && (
+        <p className="absolute inset-x-0 top-9 m-0 px-3 text-[12px] leading-tight text-ink">{governmentNamePt}</p>
+      )}
       <svg viewBox={`0 0 ${CARD_W} ${height}`} className="absolute inset-0 h-full w-full" role="presentation">
-        <text x={PAD + 2} y={22} className="fill-muted" style={{ fontSize: 12, fontWeight: 500, letterSpacing: '0.04em' }}>
-          {name}
-        </text>
-        {!institutional && (
-          <text
-            x={CARD_W - PAD - 2}
-            y={22}
-            textAnchor="end"
-            className="fill-muted"
-            style={{ fontSize: 12, fontFamily: 'var(--font-data)' }}
-          >
-            {people.length}
-          </text>
-        )}
-        {institutional ? (
-          <text x={PAD + 2} y={52} className="fill-ink" style={{ fontSize: 12 }}>
-            {governmentNamePt.length > 34 ? `${governmentNamePt.slice(0, 33)}…` : governmentNamePt}
-          </text>
-        ) : (
+        {!institutional &&
           shown.map((s, i) => {
-            const { x, y } = dotCenter(i, layout, PAD, HEADER_H);
+            const { x, y } = dotCenter(i, layout, x0, y0);
             const selected = s.personId === selectedPersonId;
             const ruler = s.personId === activeRulerPersonId;
             return (
@@ -207,14 +220,11 @@ const DistrictCard: React.FC<{
                 </circle>
               </g>
             );
-          })
-        )}
-        {layout.perDot > 1 && (
-          <text x={CARD_W - PAD - 2} y={height - 6} textAnchor="end" className="fill-muted" style={{ fontSize: 10 }}>
-            1 ponto = {layout.perDot} habitantes
-          </text>
-        )}
+          })}
       </svg>
+      {layout.perDot > 1 && (
+        <span className="absolute bottom-1 right-3 text-[11px] text-muted">1 ponto = {layout.perDot} habitantes</span>
+      )}
     </section>
   );
 };

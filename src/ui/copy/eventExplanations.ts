@@ -19,6 +19,8 @@ export const EVENT_EXPLANATIONS_PT: Record<MarkKind, string> = {
     'Mudança de regime: a legitimidade do governo caiu abaixo do limite e a sociedade trocou de regime.',
   end: 'Fim da civilização: a população chegou a zero.',
   challenge: 'Desafio: um evento que você propôs ou que veio de um desafio em andamento.',
+  election:
+    'Eleição: os moradores escolhem quem governa. O vencedor leva a parte dos votos que aparece na linha, e perder a reeleição derruba o governo da vez sem trocar o regime.',
 };
 
 export interface EventExplanation {

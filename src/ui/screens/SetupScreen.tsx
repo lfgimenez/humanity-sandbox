@@ -34,6 +34,7 @@ import {
   paramId,
   referenceValue,
   setParam,
+  setRegimeLocked,
   withPreset,
   type ParamSpec,
 } from './setup/scenarioDraft';
@@ -67,10 +68,12 @@ const Section: React.FC<{ id: string; step: number; title: string; children: Rea
   children,
   className,
 }) => (
-  <Card as="section" aria-labelledby={id} className={`min-w-0 p-4 ${className ?? ''}`}>
+  <Card as="section" aria-labelledby={`${id}-title`} className={`min-w-0 p-4 ${className ?? ''}`}>
     <h2 id={id} className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold text-ink">
-      <span className="num text-accent">{step}</span>
-      <span>{title}</span>
+      <span aria-hidden="true" className="num text-accent">
+        {step}
+      </span>
+      <span id={`${id}-title`}>{title}</span>
     </h2>
     {children}
   </Card>
@@ -177,7 +180,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         : `${changed} controles alterados`;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1280px] space-y-4 px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -270,7 +273,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </Section>
 
           <Section id="setup-adjust" step={2} title="Ajuste o que quiser">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 md:max-xl:grid-cols-1">
               <Field label="Governo">
                 <Select
                   className="w-full min-w-0"
@@ -352,7 +355,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </Button>
             {moreOpen && (
               <div className="mt-2 space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 md:max-xl:grid-cols-1">
                   <Field label="Religião oficial">
                     <Select
                       className="w-full min-w-0"
@@ -389,9 +392,24 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         const v = Number.isFinite(n) ? Math.max(0, Math.min(50, Math.round(n))) : 0;
                         setDraft((p) => ({ ...p, immigrationPerYear: v }));
                       }}
-                      className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+                      className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
                     />
                   </Field>
+                  <label className="flex items-start gap-2 rounded-control border border-border p-3 sm:col-span-2 md:max-xl:col-span-1">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.regimeLocked)}
+                      onChange={(e) => setDraft((p) => setRegimeLocked(p, e.target.checked))}
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span className="grid gap-0.5">
+                      <span className="text-[13px] font-medium text-ink">Manter o regime fixo</span>
+                      <span className="text-[12px] text-muted">
+                        O regime não muda de forma automática, mesmo com a legitimidade em queda. Serve para medir um regime
+                        sozinho, sem a troca de regime misturada.
+                      </span>
+                    </span>
+                  </label>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">{MORE_PARAMS.map(renderParam)}</div>
                 <EventsControls draft={draft} base={base} onChange={setDraft} />
@@ -411,7 +429,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   min={1}
                   value={draft.seed}
                   onChange={(e) => setDraft((p) => ({ ...p, seed: Math.max(1, Math.floor(Number(e.target.value)) || 1) }))}
-                  className="num min-h-9 w-full min-w-0 rounded-control border border-border bg-surface px-2 text-[13px] text-ink"
+                  className="num min-h-9 w-full min-w-0 rounded-control border border-control bg-surface px-2 text-[13px] text-ink"
                 />
               </Field>
               <Field label="Horizonte">
@@ -465,6 +483,6 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         onConfirm={() => confirm && run(confirm)}
         onCancel={() => setConfirm(null)}
       />
-    </div>
+    </main>
   );
 };

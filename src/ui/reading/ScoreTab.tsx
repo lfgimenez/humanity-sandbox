@@ -14,6 +14,9 @@ interface ScoreTabProps {
 }
 
 /** Nota explicada (D-04): definição, estado final, trajetória, descontos e seis pilares com peso. */
+/** Pilar abaixo desta nota ganha a barra em âmbar, como no protótipo. */
+const WEAK_PILLAR_BELOW = 6;
+
 export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, onOpenCompare }) => {
   const band = useSeedBand(scenario);
   if (!score || viewYear === 0) {
@@ -59,7 +62,7 @@ export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, o
             </span>
             <span aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-raised">
               <span
-                className="block h-full rounded-pill bg-accent"
+                className={`block h-full rounded-pill ${p.score < WEAK_PILLAR_BELOW ? 'bg-warn' : 'bg-accent'}`}
                 style={{ width: `${Math.min(100, Math.max(0, p.score * 10))}%` }}
               />
             </span>

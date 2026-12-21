@@ -468,6 +468,15 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     immigrationPerYear = immRes.value;
   }
 
+  // Trava de regime: sem o campo vale "livre" (o regime pode mudar). Só aceita verdadeiro ou falso.
+  let regimeLocked = false;
+  if (candidate.regimeLocked !== undefined) {
+    if (typeof candidate.regimeLocked !== 'boolean') {
+      return fail('Campo "regimeLocked" inválido: esperado verdadeiro ou falso.');
+    }
+    regimeLocked = candidate.regimeLocked;
+  }
+
   let environmentId: CityEnvironmentId = 'balanced';
   if (candidate.environmentId !== undefined) {
     if (
@@ -537,6 +546,7 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     seed,
     durationYears,
     immigrationPerYear,
+    ...(regimeLocked ? { regimeLocked: true } : {}),
     government: govRes.value,
     economy: econRes.value,
     religiousPolicy: relRes.value,

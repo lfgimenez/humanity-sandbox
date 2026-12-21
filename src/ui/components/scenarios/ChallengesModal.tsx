@@ -190,7 +190,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   max={Math.min(2000, safeTarget)}
                   value={announceYear}
                   onChange={(e) => setAnnounceYear(Number(e.target.value) || minAllowedYear)}
-                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums"
+                  className="w-full rounded border border-control bg-surface px-2.5 py-1.5 tabular-nums"
                 />
               </label>
 
@@ -213,7 +213,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                     );
                     setAnnounceYear(nextAnn);
                   }}
-                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums"
+                  className="w-full rounded border border-control bg-surface px-2.5 py-1.5 tabular-nums"
                 />
               </label>
 
@@ -228,7 +228,7 @@ export const ChallengesModal: React.FC<ChallengesModalProps> = ({
                   disabled={!selectedMeta.supportsDuration}
                   value={selectedMeta.supportsDuration ? durationInput : 1}
                   onChange={(e) => setDurationInput(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full rounded border border-border bg-surface px-2.5 py-1.5 tabular-nums disabled:opacity-50"
+                  className="w-full rounded border border-control bg-surface px-2.5 py-1.5 tabular-nums disabled:opacity-50"
                 />
               </label>
 

@@ -1,10 +1,9 @@
 import { Layers, LocateFixed, MessageCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CIVIC_LANDMARKS, DISTRICT_LAYOUT } from '../../engine/cityLayout';
+import { DISTRICT_LAYOUT } from '../../engine/cityLayout';
 import type {
   ActiveChallengeState,
   CityState,
-  DistrictId,
   GlobalEventType,
   PersonStaticMeta,
   PersonYearSnapshot,
@@ -13,18 +12,18 @@ import type {
 import {
   computeIncomeColorContext,
   heatmapRgba,
-  personColor,
   HEATMAP_MODE_LABELS,
   type HeatmapMode,
   type MapColorMode,
 } from '../utils/colors';
 import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsd, roundTo } from '../utils/format';
 import { SCENE } from '../theme/scenePalette';
+import { drawAvatars } from './cityMap/drawAvatars';
+import { drawStaticLayer } from './cityMap/drawStaticLayer';
+import { useMapCamera } from './cityMap/useMapCamera';
 import {
   STANCE_BUBBLE_STYLE,
   STANCE_LABEL_PT,
-  drawExtrudedBox,
-  drawTree,
   GRID_H,
   GRID_W,
   type PositionedPerson,
@@ -82,23 +81,11 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   const [showBubbles, setShowBubbles] = useState(true);
 
   const [size, setSize] = useState({ width: 800, height: 520 });
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean }>({
-    x: 0,
-    y: 0,
-    panX: 0,
-    panY: 0,
-    moved: false,
+  const { zoom, setZoom, pan, setPan, dragging, hovered, handlers } = useMapCamera({
+    canvasRef,
+    positionedRef,
+    onSelectPerson,
   });
-
-  const [hovered, setHovered] = useState<{
-    snap: PersonYearSnapshot;
-    meta: PersonStaticMeta | undefined;
-    clientX: number;
-    clientY: number;
-  } | null>(null);
 
   const animPhaseRef = useRef(0);
   const animClockRef = useRef(0);
@@ -247,313 +234,18 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
       if (sctx) {
         sctx.save();
         sctx.scale(dpr, dpr);
-
-        sctx.fillStyle = darkTheme ? SCENE.c090f1d : SCENE.ccbd5e1;
-        sctx.fillRect(0, 0, size.width, size.height);
-
-        // City base board drop shadow
-        const boardW = GRID_W * tilePx;
-        const boardH = GRID_H * tilePx;
-        sctx.fillStyle = darkTheme ? 'rgba(2,6,23,0.65)' : 'rgba(15,23,42,0.16)';
-        sctx.fillRect(originX + 4, originY + 6, boardW, boardH);
-
-        const districtFillsDark: Record<DistrictId, string> = {
-          agricultural: hasWinter ? SCENE.c172536 : envTier === 0 ? SCENE.c242117 : SCENE.c11261b,
-          industrial: SCENE.c1c1917,
-          popular: SCENE.c162136,
-          center: SCENE.c17263f,
-          institutional: SCENE.c1e1c38,
-          upscale: SCENE.c122930,
-        };
-        const districtFillsLight: Record<DistrictId, string> = {
-          agricultural: hasWinter ? SCENE.ce0f2fe : envTier === 0 ? SCENE.cfef9c3 : SCENE.cecfdf5,
-          industrial: SCENE.cf5f5f4,
-          popular: SCENE.ce0f2fe,
-          center: SCENE.cdbeafe,
-          institutional: SCENE.cede9fe,
-          upscale: SCENE.cd1fae5,
-        };
-
-        const districtBordersDark: Record<DistrictId, string> = {
-          agricultural: SCENE.c1f4a32,
-          industrial: SCENE.c44403c,
-          popular: SCENE.c293d60,
-          center: SCENE.c2f4b7a,
-          institutional: SCENE.c3f3870,
-          upscale: SCENE.c1d4d59,
-        };
-        const districtBordersLight: Record<DistrictId, string> = {
-          agricultural: SCENE.c86efac,
-          industrial: SCENE.cd6d3d1,
-          popular: SCENE.c93c5fd,
-          center: SCENE.c60a5fa,
-          institutional: SCENE.cc4b5fd,
-          upscale: SCENE.c6ee7b7,
-        };
-
-        for (const d of Object.values(DISTRICT_LAYOUT)) {
-          const x = toScreenX(d.xMin);
-          const y = toScreenY(d.yMin);
-          const w = (d.xMax - d.xMin + 1) * tilePx;
-          const h = (d.yMax - d.yMin + 1) * tilePx;
-
-          sctx.fillStyle = darkTheme ? districtFillsDark[d.id] : districtFillsLight[d.id];
-          sctx.fillRect(x, y, w, h);
-
-          // Subtle urban block grid every 2 tiles
-          sctx.strokeStyle = darkTheme ? 'rgba(148,163,184,0.06)' : 'rgba(15,23,42,0.06)';
-          sctx.lineWidth = 1;
-          for (let gx = d.xMin + 2; gx <= d.xMax; gx += 2) {
-            const sx = toScreenX(gx);
-            sctx.beginPath();
-            sctx.moveTo(sx, y);
-            sctx.lineTo(sx, y + h);
-            sctx.stroke();
-          }
-          for (let gy = d.yMin + 2; gy <= d.yMax; gy += 2) {
-            const sy = toScreenY(gy);
-            sctx.beginPath();
-            sctx.moveTo(x, sy);
-            sctx.lineTo(x + w, sy);
-            sctx.stroke();
-          }
-
-          // 2.5D Stylized District Architecture
-          if (d.id === 'agricultural') {
-            const cropFill = hasWinter
-              ? 'rgba(186,230,253,0.28)'
-              : hasDrought || envTier === 0
-                ? 'rgba(202,138,4,0.22)'
-                : darkTheme
-                  ? 'rgba(34,197,94,0.2)'
-                  : 'rgba(22,163,74,0.22)';
-            sctx.fillStyle = cropFill;
-            for (let r = 0; r < 4; r++) {
-              for (let c = 0; c < 2; c++) {
-                const fx = toScreenX(d.xMin + 1.5 + c * 6.5);
-                const fy = toScreenY(d.yMin + 2.2 + r * 7.2);
-                const fw = tilePx * 4.4;
-                const fh = tilePx * 4.2;
-                sctx.fillRect(fx, fy, fw, fh);
-                // Crop furrows
-                sctx.strokeStyle = darkTheme ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)';
-                for (let row = 1; row <= 3; row++) {
-                  sctx.beginPath();
-                  sctx.moveTo(fx + 2, fy + (fh / 4) * row);
-                  sctx.lineTo(fx + fw - 2, fy + (fh / 4) * row);
-                  sctx.stroke();
-                }
-                if (c === 0) {
-                  drawExtrudedBox(
-                    sctx,
-                    fx + fw * 0.1,
-                    fy + fh * 0.25,
-                    Math.max(5, tilePx * 1.1),
-                    Math.max(4, tilePx * 0.85),
-                    Math.max(2, tilePx * 0.28),
-                    darkTheme ? SCENE.c78350f : SCENE.cd97706,
-                    darkTheme ? SCENE.cb45309 : SCENE.cf59e0b,
-                    darkTheme ? SCENE.cfbbf24 : SCENE.c92400e
-                  );
-                }
-              }
-            }
-          } else if (d.id === 'industrial') {
-            for (let c = 0; c < 3; c++) {
-              for (let r = 0; r < 2; r++) {
-                drawExtrudedBox(
-                  sctx,
-                  toScreenX(d.xMin + 2 + c * 4.5),
-                  toScreenY(d.yMin + 3 + r * 5.2),
-                  tilePx * 2.9,
-                  tilePx * 2.1,
-                  Math.max(3, tilePx * (0.35 + techTier * 0.12)),
-                  darkTheme ? SCENE.c57534e : SCENE.ca8a29e,
-                  darkTheme ? SCENE.c78716c : SCENE.cd6d3d1,
-                  darkTheme ? SCENE.cd97706 : SCENE.c78350f,
-                  techTier >= 1
-                );
-              }
-            }
-          } else if (d.id === 'center') {
-            const bHeight = Math.max(4, tilePx * (0.45 + techTier * 0.24));
-            for (let c = 0; c < 4; c++) {
-              drawExtrudedBox(
-                sctx,
-                toScreenX(d.xMin + 1.8 + c * 3.3),
-                toScreenY(d.yMin + 3.2),
-                tilePx * 2.05,
-                tilePx * 3.1,
-                bHeight,
-                darkTheme ? SCENE.c1e40af : SCENE.c3b82f6,
-                darkTheme ? SCENE.c3b82f6 : SCENE.c60a5fa,
-                darkTheme ? SCENE.c93c5fd : SCENE.c1d4ed8,
-                true
-              );
-              drawExtrudedBox(
-                sctx,
-                toScreenX(d.xMin + 1.8 + c * 3.3),
-                toScreenY(d.yMin + 9.4),
-                tilePx * 2.05,
-                tilePx * 2.6,
-                bHeight * 0.85,
-                darkTheme ? SCENE.c1e3a8a : SCENE.c2563eb,
-                darkTheme ? SCENE.c2563eb : SCENE.c93c5fd,
-                darkTheme ? SCENE.c60a5fa : SCENE.c1e40af,
-                true
-              );
-            }
-          } else if (d.id === 'popular') {
-            for (let c = 0; c < 4; c++) {
-              for (let r = 0; r < 2; r++) {
-                drawExtrudedBox(
-                  sctx,
-                  toScreenX(d.xMin + 1.8 + c * 3.4),
-                  toScreenY(d.yMin + 3.4 + r * 5.2),
-                  tilePx * 2.1,
-                  tilePx * 1.8,
-                  Math.max(2.5, tilePx * 0.3),
-                  darkTheme ? SCENE.c334155 : SCENE.c64748b,
-                  darkTheme ? SCENE.c475569 : SCENE.c94a3b8,
-                  darkTheme ? SCENE.c60a5fa : SCENE.c334155
-                );
-              }
-            }
-          } else if (d.id === 'upscale') {
-            for (let c = 0; c < 2; c++) {
-              for (let r = 0; r < 2; r++) {
-                const vx = toScreenX(d.xMin + 1.1 + c * 3.3);
-                const vy = toScreenY(d.yMin + 4.2 + r * 5.4);
-                drawExtrudedBox(
-                  sctx,
-                  vx,
-                  vy,
-                  tilePx * 2.15,
-                  tilePx * 1.85,
-                  Math.max(3, tilePx * 0.36),
-                  darkTheme ? SCENE.c0f766e : SCENE.c14b8a6,
-                  darkTheme ? SCENE.c2dd4bf : SCENE.c5eead4,
-                  darkTheme ? SCENE.c99f6e4 : SCENE.c0f766e,
-                  true
-                );
-                // Villa pool (cleanly inside bounds)
-                sctx.fillStyle = darkTheme ? 'rgba(56,189,248,0.45)' : 'rgba(14,165,233,0.45)';
-                sctx.fillRect(vx + tilePx * 0.25, vy + tilePx * 2.05, tilePx * 1.2, tilePx * 0.5);
-              }
-            }
-          }
-
-          // District border
-          sctx.strokeStyle = darkTheme ? districtBordersDark[d.id] : districtBordersLight[d.id];
-          sctx.lineWidth = 1.6;
-          sctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-        }
-
-        // Connecting avenues & scenic river strip
-        const roadColor = darkTheme ? SCENE.c0f172a : SCENE.c94a3b8;
-        const roadWidth = Math.max(4, tilePx * 0.65);
-        sctx.fillStyle = roadColor;
-        sctx.fillRect(toScreenX(15.65), originY, roadWidth, boardH);
-        sctx.fillRect(toScreenX(31.65), originY, roadWidth, boardH);
-        sctx.fillRect(toScreenX(16), toScreenY(13.65), tilePx * 32, roadWidth);
-
-        // Dashed road center stripes
-        sctx.save();
-        sctx.setLineDash([5, 5]);
-        sctx.strokeStyle = darkTheme ? 'rgba(250, 204, 21, 0.35)' : 'rgba(255, 255, 255, 0.65)';
-        sctx.lineWidth = 1;
-        sctx.beginPath();
-        sctx.moveTo(toScreenX(16), originY);
-        sctx.lineTo(toScreenX(16), originY + boardH);
-        sctx.moveTo(toScreenX(32), originY);
-        sctx.lineTo(toScreenX(32), originY + boardH);
-        sctx.moveTo(toScreenX(16), toScreenY(14));
-        sctx.lineTo(toScreenX(48), toScreenY(14));
-        sctx.stroke();
-        sctx.restore();
-
-        // Decorative river canal along bottom-left park edge of Center/Popular seam
-        sctx.fillStyle = hasWinter
-          ? 'rgba(186, 230, 253, 0.55)'
-          : darkTheme
-            ? 'rgba(14, 165, 233, 0.25)'
-            : 'rgba(56, 189, 248, 0.35)';
-        sctx.fillRect(toScreenX(14.9), originY, tilePx * 0.75, boardH);
-
-        // Environment-reactive trees in parks & borders
-        const foliage = hasWinter
-          ? SCENE.ccbd5e1
-          : hasDrought || envTier === 0
-            ? SCENE.ca16207
-            : envTier === 1
-              ? SCENE.c65a30d
-              : SCENE.c16a34a;
-        const foliageHi = hasWinter ? SCENE.cf1f5f9 : envTier === 0 ? SCENE.cca8a04 : SCENE.c4ade80;
-        const treeCoords: Array<[number, number]> = [
-          [14.2, 2.5], [14.2, 10.5], [14.2, 19.5], [14.2, 27.5],
-          [17.2, 15.0], [23.5, 15.0], [29.8, 15.0], [34.2, 15.0], [45.8, 15.0],
-          [33.2, 2.5], [46.2, 13.8], [33.4, 29.8], [46.4, 29.8],
-        ];
-        for (const [tx, ty] of treeCoords) {
-          drawTree(
-            sctx,
-            toScreenX(tx),
-            toScreenY(ty),
-            Math.max(2.6, tilePx * 0.36),
-            foliage,
-            foliageHi
-          );
-        }
-
-        // District labels (drawn clean with pill backing)
-        for (const d of Object.values(DISTRICT_LAYOUT)) {
-          const x = toScreenX(d.xMin);
-          const y = toScreenY(d.yMin);
-          const fontSize = Math.max(10, Math.min(12.5, tilePx * 0.68));
-          sctx.font = `700 ${fontSize}px Inter, sans-serif`;
-          const textW = sctx.measureText(DISTRICT_LABELS[d.id]).width + 10;
-          sctx.fillStyle = darkTheme ? 'rgba(15,23,42,0.78)' : 'rgba(255,255,255,0.82)';
-          sctx.beginPath();
-          sctx.roundRect(x + 5, y + 4, textW, fontSize + 6, 4);
-          sctx.fill();
-          sctx.fillStyle = darkTheme ? 'rgba(241,245,249,0.95)' : 'rgba(15,23,42,0.95)';
-          sctx.fillText(DISTRICT_LABELS[d.id], x + 10, y + fontSize + 5);
-        }
-
-        // 2.5D Civic landmarks in Institutional sector
-        for (const lm of CIVIC_LANDMARKS) {
-          const cx = toScreenX(lm.tileX + 0.5);
-          const cy = toScreenY(lm.tileY + 0.5);
-          const bw = Math.max(8, tilePx * 1.45);
-          const bh = Math.max(7, tilePx * 1.1);
-          drawExtrudedBox(
-            sctx,
-            cx - bw / 2,
-            cy - bh / 2,
-            bw,
-            bh,
-            Math.max(3, tilePx * 0.36),
-            darkTheme ? SCENE.c3730a3 : SCENE.c818cf8,
-            darkTheme ? SCENE.c6366f1 : SCENE.cc7d2fe,
-            darkTheme ? SCENE.ca5b4fc : SCENE.c3730a3,
-            true
-          );
-
-          if (tilePx >= 9) {
-            sctx.font = '600 8.5px Inter, sans-serif';
-            const lw = sctx.measureText(lm.namePt).width + 8;
-            const ly = cy + bh / 2 + 9;
-            sctx.fillStyle = darkTheme ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.88)';
-            sctx.beginPath();
-            sctx.roundRect(cx - lw / 2, ly - 8, lw, 11, 3);
-            sctx.fill();
-            sctx.fillStyle = darkTheme ? SCENE.ce0e7ff : SCENE.c1e1b4b;
-            sctx.textAlign = 'center';
-            sctx.fillText(lm.namePt, cx, ly);
-            sctx.textAlign = 'left';
-          }
-        }
-
+        drawStaticLayer(sctx, {
+          width: size.width,
+          height: size.height,
+          tilePx,
+          originX,
+          originY,
+          darkTheme,
+          hasWinter,
+          hasDrought,
+          envTier,
+          techTier,
+        });
         sctx.restore();
       }
     }
@@ -729,103 +421,16 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
 
     // 6. Expressive Mini-Citizen Avatars
     const clock = animClockRef.current;
-    for (const p of positioned) {
-      const { snap, meta, sx, sy, radius } = p;
-      const fill = personColor(snap, colorMode, meta, incomeContext);
-      const walkBob =
-        phase > 0.02 ? Math.abs(Math.sin(clock * 7.5 + snap.personId * 1.3)) * 1.9 : 0;
-      const drawY = sy - walkBob;
-
-      // Ground shadow
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.32)';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + radius * 0.78, radius * 0.85, radius * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Private shelter emerald/amber arc
-      if (snap.hasPrivateShelter) {
-        ctx.strokeStyle = SCENE.cfbbf24;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(sx, drawY, radius + 2.2, Math.PI * 0.85, Math.PI * 2.15);
-        ctx.stroke();
-      }
-
-      // Homeless dashed ring
-      if (snap.homeless) {
-        ctx.save();
-        ctx.setLineDash([2, 2]);
-        ctx.strokeStyle = SCENE.cef4444;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Pinned ring
-      if (pinnedSet.has(snap.personId)) {
-        ctx.strokeStyle = SCENE.cfacc15;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(sx, drawY, radius + 2.6, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Torso / body silhouette
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.roundRect(
-        sx - radius * 0.78,
-        drawY - radius * 0.25,
-        radius * 1.56,
-        radius * 1.15,
-        Math.max(2, radius * 0.45)
-      );
-      ctx.fill();
-      ctx.strokeStyle = darkTheme ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-
-      // Distinct head
-      const headR = Math.max(1.8, radius * 0.56);
-      ctx.fillStyle = snap.age >= 65 ? SCENE.ce2e8f0 : SCENE.cfde68a;
-      ctx.beginPath();
-      ctx.arc(sx, drawY - radius * 0.62, headR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = fill;
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-
-      // Active ruler golden crown
-      if (activeRulerPersonId !== null && snap.personId === activeRulerPersonId) {
-        const cy = drawY - radius * 1.45;
-        ctx.fillStyle = SCENE.cfacc15;
-        ctx.beginPath();
-        ctx.moveTo(sx - 4, cy);
-        ctx.lineTo(sx - 3, cy - 4);
-        ctx.lineTo(sx, cy - 2);
-        ctx.lineTo(sx + 3, cy - 4);
-        ctx.lineTo(sx + 4, cy);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Selected highlight halo
-      if (snap.personId === selectedPersonId) {
-        ctx.strokeStyle = SCENE.cffffff;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(sx, drawY, radius + 4.5, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = SCENE.c38bdf8;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(sx, drawY, radius + 6.4, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
+    drawAvatars(ctx, positioned, {
+      colorMode,
+      incomeContext,
+      phase,
+      clock,
+      darkTheme,
+      pinnedSet,
+      activeRulerPersonId,
+      selectedPersonId,
+    });
 
     // 7. Mini reaction bubbles ("Balões")
     if (showBubbles && zoom >= 0.75) {
@@ -1057,137 +662,6 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [isPlaying]);
 
-  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
-
-  const findPersonAt = (
-    clientX: number,
-    clientY: number,
-    hitRadiusPx = 12
-  ): PositionedPerson | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-
-    let best: PositionedPerson | null = null;
-    let bestDistSq = hitRadiusPx * hitRadiusPx;
-    for (const p of positionedRef.current) {
-      const dx = p.sx - x;
-      const dy = p.sy - y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestDistSq) {
-        bestDistSq = d2;
-        best = p;
-      }
-    }
-    return best;
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events where pointer capture is unavailable
-    }
-    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (activePointersRef.current.size === 1) {
-      setDragging(true);
-      pinchRef.current = null;
-      dragStartRef.current = {
-        x: e.clientX,
-        y: e.clientY,
-        panX: pan.x,
-        panY: pan.y,
-        moved: false,
-      };
-    } else if (activePointersRef.current.size === 2) {
-      const pts = Array.from(activePointersRef.current.values());
-      const dist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
-      pinchRef.current = { dist: Math.max(1, dist), zoom };
-      dragStartRef.current.moved = true;
-      setDragging(false);
-      setHovered(null);
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (activePointersRef.current.has(e.pointerId)) {
-      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-
-    if (activePointersRef.current.size >= 2 && pinchRef.current) {
-      const pts = Array.from(activePointersRef.current.values());
-      const newDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
-      const nextZoom = Math.max(
-        0.75,
-        Math.min(3.5, roundTo((pinchRef.current.zoom * (newDist / pinchRef.current.dist)), 2))
-      );
-      setZoom(nextZoom);
-      setHovered(null);
-      return;
-    }
-
-    if (dragging) {
-      const dx = e.clientX - dragStartRef.current.x;
-      const dy = e.clientY - dragStartRef.current.y;
-      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-        dragStartRef.current.moved = true;
-      }
-      setPan({ x: dragStartRef.current.panX + dx, y: dragStartRef.current.panY + dy });
-      setHovered(null);
-      return;
-    }
-
-    if (e.pointerType === 'mouse') {
-      const hit = findPersonAt(e.clientX, e.clientY);
-      if (hit) {
-        setHovered({
-          snap: hit.snap,
-          meta: hit.meta,
-          clientX: e.clientX,
-          clientY: e.clientY,
-        });
-      } else {
-        setHovered(null);
-      }
-    }
-  };
-
-  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore synthetic events
-    }
-    activePointersRef.current.delete(e.pointerId);
-    if (activePointersRef.current.size < 2) {
-      pinchRef.current = null;
-    }
-
-    if (activePointersRef.current.size === 0) {
-      const wasMoved = dragStartRef.current.moved;
-      setDragging(false);
-      if (e.type === 'pointerup' && !wasMoved) {
-        const radius = e.pointerType === 'touch' ? 18 : 12;
-        const hit = findPersonAt(e.clientX, e.clientY, radius);
-        if (hit) {
-          onSelectPerson(hit.snap.personId);
-        }
-      }
-    }
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.max(0.75, Math.min(3.5, roundTo((z * factor), 2))));
-  };
-
   return (
     <div
       className={
@@ -1207,7 +681,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               value={heatmapMode}
               aria-label="Mapa de calor"
               onChange={(e) => onChangeHeatmapMode(e.target.value as HeatmapMode)}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-ink"
+              className="rounded-md border border-control bg-surface px-2 py-1 text-[13px] text-ink"
             >
               {(Object.keys(HEATMAP_MODE_LABELS) as HeatmapMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -1296,17 +770,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               setPan({ x: 0, y: 0 });
             }
           }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUpOrCancel}
-          onPointerCancel={handlePointerUpOrCancel}
-          onPointerLeave={() => {
-            if (activePointersRef.current.size === 0) {
-              setDragging(false);
-              setHovered(null);
-            }
-          }}
-          onWheel={handleWheel}
+          {...handlers}
           className={`h-full w-full touch-none ${dragging ? 'cursor-grabbing' : 'cursor-pointer'}`}
         />
 

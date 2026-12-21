@@ -113,6 +113,7 @@ Cada divisão é um commit, sem mudança de comportamento.
 - `NarrativeSummaryModal` perdeu a cópia do painel da chave e usa `scenarios/GeminiKeyPanel` (prop `showAutoDiary` para a opção do diário). De 1109 para 940 linhas.
 - `ScenarioComparatorView` entregou `ComparatorOverlayChart` e `ComparatorDiffRow`.
 - `CityMapCanvas` entregou as funções de formas ao módulo `map/drawShapes.ts`. Chega a 1409 linhas.
+- **Atualização (pacote K):** o que está listado a seguir como "não feito" foi feito no pacote K, exceto o que a seção "Pacote K, D-16" diz que ficou. Texto original:
 - **Não feito, por escolha:** dividir o desenho estático, o de pessoas e a câmera do mapa; `diorama/render.ts`; `useStatsSeries`, `StatsTabs` e `ExpandedStatsModal` no painel de gráficos; `PersonPanel`; `useSimulation`; `SimulationScreen`, `useGlobalShortcuts` e `ModalHost` no `App`. Motivo: essas partes compartilham estado e efeitos com o componente, e a divisão pede reescrever os efeitos. Sem teste visual automático do canvas, o risco de mudar o resultado na tela é maior que o ganho. Alternativa: dividir só por arquivo, copiando o código. Não resolve o acoplamento.
 
 ### D-13. Acessibilidade
@@ -199,3 +200,60 @@ Cada decisão traz o motivo e a alternativa descartada. A conferência na tela n
 ### Fora do pacote J, anotado
 - F-03, F-04, F-05, F-07 e o interruptor `regimeLocked` não foram feitos, como pedido.
 - Pendências de interface da trilha do motor que seguem abertas: interruptor `normativeFreedomPenalty`, modo livre de pesos, razão de dependência e mortes prematuras no painel de estatísticas, traços de comportamento no editor de cenário, percentual de votos nas eleições e `privateReligion` no perfil da pessoa.
+
+## Pacote K. Segunda rodada da interface
+
+Cada decisão traz o motivo e a alternativa descartada. Conferido no navegador embutido do app (dev server e build de preview).
+
+### K1. Confronto com o protótipo
+Diferenças, o que foi corrigido e o que ficou de propósito: `CONFRONTO-PROTOTIPO.md`. Capturas regravadas em `capturas/k-*`.
+- **Mapa de distritos ajustado à altura real do palco** em vez de um tamanho fixo de ponto. Alternativa: manter o ponto fixo e rolar. Descartada: esconde distritos no 1024 px.
+
+### F-03. Aba Economia (livro-razão)
+- O livro-razão só é buscado com a aba ativa e a simulação pausada, porque `getState()` do worker copia o estado inteiro. Alternativa: buscar a cada ano. Descartada: travaria a reprodução.
+- O comparador de dois cenários não mostra a aba. Cada lado teria que carregar o seu livro-razão. Fica para depois.
+- Modelo puro e testado em `ledgerModel.ts` (`tests/uiLedgerModel.test.ts`).
+
+### F-04. Sensibilidade
+- Cinco valores igualmente espaçados na faixa do controle, cada um com uma rodada de Monte Carlo. Alternativa: varrer por passo fixo. Descartada: faixas diferentes (0 a 1 e 0 a 100) dariam números de pontos diferentes.
+- Força do efeito: forte a partir de 1 ponto de nota, moderada de 0,3 a 1, fraca abaixo. Se o efeito for menor que metade da faixa p10–p90, a leitura diz que é ruído. Limites escolhidos para casar com a leitura do ranking (empate técnico).
+
+### F-07. Modo validação
+- As cinco referências (expectativa de vida 73, filhos por mulher 2,3, Gini 0,40, mortalidade infantil 27, capital/produto 3,0) são valores redondos de memória de fontes públicas (ONU, Banco Mundial, Penn World Table), com faixa de tolerância. Alternativa: citar o ano e o país de cada uma. Não feita: o app diz "mundo real, valores de referência" e não afirma precisão. Quem quiser trocar edita `validationModel.ts`.
+- Achado que não foi escondido: no ano 0 o Gini do Baseline é 0,55, fora da faixa de 0,30 a 0,50. Nos 50 anos o Baseline fica dentro nos cinco. O teste afirma as duas coisas.
+- F-05 continua com a sessão do motor.
+
+### K3. Pendências de tela
+- **Modo livre de pesos:** seis controles que o app normaliza para somar 100%. O rótulo do perfil carrega os pesos (`Livre (25/20/…)`), para o aviso de "perfil diferente" funcionar. Pesos todos zero voltam ao equilibrado. Alternativa: campos numéricos. Descartada: o controle deslizante mostra a troca entre pilares.
+- **`normativeFreedomPenalty`: não feito.** `runScoreAcrossSeedsPool` só repassa os pesos; ligar o interruptor pede três edições no motor (`types.ts`, `workerClient.ts`, `simulation.worker.ts`), fora do escopo desta sessão. O pedido com o trecho de código está em `K-pedidos-ao-motor.md` na pasta de notas. Alternativa: um interruptor que não faz nada. Descartada.
+- **`regimeLocked`:** caixa "Manter o regime fixo" em "Mais ajustes" e leitura na importação de JSON (só booleano; outro tipo é rejeitado com mensagem). Conta no total de controles alterados.
+- **Razão de dependência e mortes prematuras:** dois gráficos em Demografia, mais as linhas na tabela de estatísticas.
+- **Eleições:** aparecem na Crônica com vencedor, percentual de votos, número de candidatos e se o governo da vez perdeu. Não entram na linha do tempo do rodapé, para não poluir. Alternativa: marca própria na linha. Descartada: já há uma marca por troca de regime.
+- **`privateReligion`:** o dado não está no retrato anual da pessoa, então o botão "Ver fé privada" lê o estado completo do motor sob demanda, só da pessoa viva, no último ano e com a simulação pausada. Alternativa: esperar o motor colocar o campo no retrato. O pedido está nas notas. Quando o campo entrar no retrato, a leitura pode passar a valer em qualquer ano e o botão deixa de ser necessário (troca ainda não feita).
+
+### K4. Divisões de arquivo (D-16)
+Cada uma num commit, sem mudar comportamento, conferida no navegador.
+- `App`: 570 para 324 linhas (`SimulationScreen`, `ModalHost`, `useGlobalShortcuts`).
+- `FullStatsPanel`: 390 para 246 (`statsSeries`, `StatsTabs`, `ExpandedStatsModal`).
+- `PersonPanel`: 821 para 162 (sete componentes em `components/person/`). O estado da fé privada foi para `PersonHeader`, que é quem o usa.
+- `CityMapCanvas`: 1409 para 873 (`drawStaticLayer`, `drawAvatars`, `useMapCamera`).
+- `IsometricDioramaView`: só a geometria (`isoGeometry`), 823 para 738. O resto é um único `useCallback` de desenho que mistura geometria e estado, e dividir pede reescrevê-lo.
+- **Teste ajustado, sem afrouxar:** `tests/errorBoundary.test.ts` lia só `App.tsx` para achar as três regiões protegidas (`palco`, `painel`, `estatísticas`). Elas foram para `SimulationScreen.tsx`, então o teste agora lê os dois arquivos. As asserções são as mesmas.
+- **`useSimulation` (575 linhas) não foi dividido.** É um hook só, com um estado grande ligado ao worker. Dividir cria dois hooks que precisam trocar referências e ordem de efeitos, sem teste que pegue uma regressão. Alternativa: extrair só funções puras. Há poucas. Fica como dívida.
+
+### K5. Acessibilidade
+Detalhes em `ACESSIBILIDADE.md`. Decisões:
+- **Novo token `--color-control-border`** para contorno de campo e botão secundário (3:1, WCAG 1.4.11). Alternativa: escurecer `--color-border` para todos. Descartada: divisórias e cartões ficariam pesados.
+- **Tons de bom, aviso e ruim do tema claro, e ruim do escuro, ajustados** para que o texto em selo translúcido passe de 4,5:1. Alternativa: texto de selo em cor de tinta. Descartada: perde a leitura por cor que o resto do app usa.
+- O que só leitor de tela real e teste com pessoa cobrem está listado no documento.
+
+### K6. CSP
+Política como `<meta http-equiv>` atrás de `VITE_CSP=1`, só no build. Teste local sem violações no console; narração do Gemini e exportação não testadas (precisam da chave do usuário). `firebase.json` intacto. Detalhes e roteiro em `CSP-PROPOSTA.md`. Alternativa descartada: ligar a política também no servidor de desenvolvimento (precisaria de `'unsafe-inline'` para o React Refresh e testaria outra política).
+
+### K7. Identificadores de modelo do Gemini
+Conferidos em 19/12/2026 nas páginas públicas de modelos e de descontinuação da API do Gemini (`ai.google.dev` redireciona para `aistudio.google.com/docs`):
+- `gemini-3.5-flash-lite`: existe, estável. É o padrão do app. Sem data de desligamento.
+- `gemini-4-hydrogen`: existe, listado na tabela de modelos Gemini 4 sem rótulo de estado. Sem data de desligamento.
+- `gemini-3.1-flash-lite`: existe, estável, **mas está descontinuado com desligamento em 7 de maio de 2027**, e a substituição indicada é `gemini-3.5-flash-lite`.
+Nenhum é obsoleto hoje, então nada foi trocado. **Pendência com prazo:** tirar `gemini-3.1-flash-lite` da lista de `geminiNarrator.ts` antes de maio de 2027. Alternativa: tirar já. Não feita: a regra era trocar só o que estivesse claramente obsoleto, e ele ainda funciona. O teste real com chave é do dono.
+

@@ -167,7 +167,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                     max={durationYears}
                     value={clampedEventYear}
                     onChange={(e) => setEventYear(Number(e.target.value) || minEventYear)}
-                    className="w-24 rounded border border-border bg-surface px-2 py-1.5 tabular-nums"
+                    className="w-24 rounded border border-control bg-surface px-2 py-1.5 tabular-nums"
                   />
                 </label>
                 <label className="flex-1">
@@ -175,7 +175,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                   <select
                     value={eventType}
                     onChange={(e) => setEventType(e.target.value as GlobalEventType)}
-                    className="w-full rounded border border-border bg-surface px-2 py-1.5"
+                    className="w-full rounded border border-control bg-surface px-2 py-1.5"
                   >
                     {INJECTABLE_EVENTS.map((ev) => (
                       <option key={ev.type} value={ev.type}>

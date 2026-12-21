@@ -9,7 +9,8 @@ export type MarkKind =
   | 'boom'
   | 'regime'
   | 'end'
-  | 'challenge';
+  | 'challenge'
+  | 'election';
 
 export interface MarkInfo {
   kind: MarkKind;
@@ -27,6 +28,7 @@ const KIND_INFO: Record<MarkKind, MarkInfo> = {
   regime: { kind: 'regime', shape: 'square', tone: 'accent', labelPt: 'Mudança de regime' },
   end: { kind: 'end', shape: 'square', tone: 'bad', labelPt: 'Fim da civilização' },
   challenge: { kind: 'challenge', shape: 'diamond', tone: 'warn', labelPt: 'Desafio' },
+  election: { kind: 'election', shape: 'circle', tone: 'accent', labelPt: 'Eleição' },
 };
 
 /** Classifica um evento para a linha do tempo. Devolve null para eventos que não viram marca. */
@@ -50,6 +52,34 @@ export function classifyEvent(e: SimulationEvent): MarkInfo | null {
     default:
       return KIND_INFO.challenge;
   }
+}
+
+/**
+ * Classifica um evento para a Crônica. Além das marcas da linha do tempo, a Crônica conta as eleições.
+ * As eleições não viram marca na linha do tempo: em democracia elas são tantas que escondem o resto.
+ */
+export function classifyChronicleEvent(e: SimulationEvent): MarkInfo | null {
+  if (e.type === 'election') return KIND_INFO.election;
+  return classifyEvent(e);
+}
+
+export interface ElectionDetail {
+  /** Parte dos votos do vencedor, em pontos percentuais inteiros. */
+  voteShare: number | null;
+  /** O governo que disputava a reeleição perdeu. */
+  incumbentLost: boolean;
+  candidates: number | null;
+}
+
+/** Lê o resultado de uma eleição dos metadados do evento. Devolve null se o evento não é eleição. */
+export function electionDetail(e: SimulationEvent): ElectionDetail | null {
+  if (e.type !== 'election') return null;
+  const meta = e.metadata ?? {};
+  return {
+    voteShare: typeof meta.voteShare === 'number' && Number.isFinite(meta.voteShare) ? meta.voteShare : null,
+    incumbentLost: meta.incumbentLost === true,
+    candidates: typeof meta.candidates === 'number' && Number.isFinite(meta.candidates) ? meta.candidates : null,
+  };
 }
 
 export interface TimelineMark {
@@ -80,6 +110,7 @@ export function buildTimelineMarks(
     drought: 2,
     challenge: 1,
     boom: 0,
+    election: 0,
   };
   const classified: Array<{ e: SimulationEvent; info: MarkInfo }> = [];
   for (const e of events) {

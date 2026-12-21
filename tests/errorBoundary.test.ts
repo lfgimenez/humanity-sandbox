@@ -60,7 +60,10 @@ describe('D-14: ErrorBoundary na raiz e por região', () => {
 
   it('protege raiz (main.tsx) e regiões palco, painel e estatísticas (App.tsx) sem cores hexadecimais ou toFixed', () => {
     const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/main.tsx'), 'utf8');
-    const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/App.tsx'), 'utf8');
+    // As regiões do palco e do painel moraram em App.tsx e hoje estão em SimulationScreen.tsx (D-16).
+    const appSrc =
+      fs.readFileSync(path.resolve(process.cwd(), 'src/ui/App.tsx'), 'utf8') +
+      fs.readFileSync(path.resolve(process.cwd(), 'src/ui/screens/SimulationScreen.tsx'), 'utf8');
     const ebSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'src/ui/components/ErrorBoundary.tsx'),
       'utf8'

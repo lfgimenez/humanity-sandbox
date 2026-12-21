@@ -320,6 +320,15 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
         >
           Relatório
         </Button>
+        <Button
+          variant="secondary"
+          iconOnly
+          onClick={onToggleTheme}
+          aria-label={darkTheme ? 'Usar tema claro' : 'Usar tema escuro'}
+          title={darkTheme ? 'Usar tema claro' : 'Usar tema escuro'}
+        >
+          {darkTheme ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+        </Button>
         <Menu
           label="Preferências"
           trigger={(tp) => (
@@ -328,12 +337,6 @@ const AppHeaderImpl: React.FC<AppHeaderProps> = ({
             </Button>
           )}
           items={[
-            {
-              key: 'theme',
-              label: darkTheme ? 'Usar tema claro' : 'Usar tema escuro',
-              icon: darkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />,
-              onSelect: onToggleTheme,
-            },
             {
               key: 'link',
               label: linkCopied ? 'Link copiado' : 'Copiar link do cenário',
