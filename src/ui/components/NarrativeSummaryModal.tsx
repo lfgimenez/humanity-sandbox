@@ -43,6 +43,7 @@ import { VerdictBlock } from './report/VerdictBlock';
 import { WinnersLosersBlock } from './report/WinnersLosersBlock';
 import { HumanCostBlock } from './report/HumanCostBlock';
 import { PoliticsBlock } from './report/PoliticsBlock';
+import { RisksBlock } from './report/RisksBlock';
 import { winnersAndLosers } from '../narrative/reportPeople';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Modal } from '../primitives';
@@ -591,6 +592,12 @@ export const NarrativeSummaryModal: React.FC<NarrativeSummaryModalProps> = ({
               {fullReport.politics && (
                 <ReportSection id="relatorio-politica" title="Política com medida">
                   <PoliticsBlock data={fullReport.politics} />
+                </ReportSection>
+              )}
+
+              {fullReport.risks && (
+                <ReportSection id="relatorio-riscos" title="Riscos à frente">
+                  <RisksBlock data={fullReport.risks} />
                 </ReportSection>
               )}
 

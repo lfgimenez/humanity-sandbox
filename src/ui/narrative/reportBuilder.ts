@@ -37,7 +37,10 @@ import {
   buildVerdict,
   politicsMarkdown,
   politicsSummary,
+  risksAhead,
+  risksMarkdown,
   type PoliticsSummary,
+  type RisksAhead,
   verdictConfidence,
   type Verdict,
   scoreWaterfall,
@@ -154,6 +157,8 @@ export interface ScenarioFullReport {
   verdict: Verdict | null;
   /** R7: alternância, margem, duração dos governos, polarização e decretos. */
   politics: PoliticsSummary | null;
+  /** R8: tendência do ambiente e do solo, fecundidade e dependência. */
+  risks: RisksAhead | null;
   /** R6: mortes por causa, mortes prematuras e anos de vida perdidos. */
   humanCost: HumanCost | null;
   /** R4: maiores subidas e quedas da nota do ano. */
@@ -748,6 +753,7 @@ export function buildScenarioFullReport(params: {
     turningPoints: turningPoints(yearScores, events),
     humanCost: humanCost(metrics, events),
     politics: politicsSummary(metrics, events),
+    risks: risksAhead(metrics),
   };
 }
 
@@ -882,6 +888,7 @@ export function formatReportAsMarkdown(
   lines.push(...winnersMarkdown(extras.winners ?? null));
   lines.push(...humanCostMarkdown(report.humanCost));
   lines.push(...politicsMarkdown(report.politics));
+  lines.push(...risksMarkdown(report.risks));
 
   if (report.topLineages.length > 0 && report.survivingLineagesCount !== null) {
     lines.push(

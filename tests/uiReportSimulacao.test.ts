@@ -20,6 +20,7 @@ import {
   bandCaveats,
   buildVerdict,
   politicsSummary,
+  risksAhead,
   verdictConfidence,
   scoreWaterfall,
   seedPlacement,
@@ -338,5 +339,31 @@ describe('Relatório da simulação: R7 política com medida', () => {
 
   it('a exportação traz o bloco', () => {
     expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Política com medida');
+  });
+});
+
+describe('Relatório da simulação: R8 riscos à frente', () => {
+  const mk = (env: number, soil: number, tfr: number, dep: number, year: number) =>
+    ({ year, population: 100, environmentHealth: env, soilFertility: soil, totalFertilityRate: tfr, dependencyRatio: dep }) as unknown as YearMetrics;
+
+  it('projeta os anos até o limite do ambiente e alerta fecundidade e dependência', () => {
+    const metrics = Array.from({ length: 21 }, (_, i) => mk(60 - i, 0.9, 1.6, 0.6 + i * 0.01, i));
+    const r = risksAhead(metrics)!;
+    expect(r.environment.slopePerYear).toBeCloseTo(-1, 5);
+    expect(r.environment.yearsToThreshold).toBe(10);
+    expect(r.soil.yearsToThreshold).toBeNull();
+    expect(r.belowReplacement).toBe(true);
+    expect(r.alertsPt.some((a) => a.includes('reposição'))).toBe(true);
+    expect(r.alertsPt.some((a) => a.includes('dependência'))).toBe(true);
+  });
+
+  it('tendência estável não gera alerta de ambiente', () => {
+    const r = risksAhead(Array.from({ length: 21 }, (_, i) => mk(80, 0.9, 2.1, 0.4, i)))!;
+    expect(r.environment.yearsToThreshold).toBeNull();
+    expect(r.alertsPt).toEqual([]);
+  });
+
+  it('a exportação traz o bloco', () => {
+    expect(formatReportAsMarkdown(fullReport(), 'Síntese.')).toContain('## Riscos à frente');
   });
 });

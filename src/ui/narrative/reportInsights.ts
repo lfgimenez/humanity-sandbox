@@ -516,3 +516,123 @@ export function politicsMarkdown(p: PoliticsSummary | null): string[] {
   lines.push('');
   return lines;
 }
+
+// ---------------------------------------------------------------------------------------------
+// R8: riscos à frente
+// ---------------------------------------------------------------------------------------------
+
+/** Janela da tendência, em anos. */
+export const RISK_TREND_YEARS = 20;
+/** Saúde ambiental (%) abaixo da qual o ambiente é crítico. */
+export const ENV_CRITICAL = 30;
+/** Fertilidade do solo abaixo da qual o pilar ambiental não ganha nada pelo solo (ver scoring). */
+export const SOIL_CRITICAL = 0.55;
+export const REPLACEMENT_TFR = 2.1;
+/** Razão de dependência acima da qual o pilar demográfico começa a perder pontos (ver scoring). */
+export const DEPENDENCY_ALERT = 0.5;
+
+export interface TrendRisk {
+  labelPt: string;
+  current: number;
+  /** Variação por ano na janela (mínimos quadrados). */
+  slopePerYear: number;
+  threshold: number;
+  /** Anos até o limite se a tendência seguir; null quando a tendência não leva ao limite. */
+  yearsToThreshold: number | null;
+  belowNow: boolean;
+}
+
+export interface RisksAhead {
+  environment: TrendRisk;
+  soil: TrendRisk;
+  /** Fecundidade média dos últimos 10 anos. */
+  fertility: number;
+  belowReplacement: boolean;
+  dependencyRatio: number | null;
+  dependencyDelta: number | null;
+  alertsPt: string[];
+}
+
+function slope(values: readonly number[]): number {
+  const n = values.length;
+  if (n < 2) return 0;
+  const xm = (n - 1) / 2;
+  const ym = values.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let den = 0;
+  values.forEach((y, x) => {
+    num += (x - xm) * (y - ym);
+    den += (x - xm) ** 2;
+  });
+  return den > 0 ? num / den : 0;
+}
+
+function trendRisk(labelPt: string, values: readonly number[], threshold: number): TrendRisk {
+  const current = values[values.length - 1] ?? 0;
+  const s = slope(values);
+  const belowNow = current < threshold;
+  const yearsToThreshold = !belowNow && s < -1e-6 ? Math.ceil((current - threshold) / -s) : null;
+  return { labelPt, current, slopePerYear: s, threshold, yearsToThreshold, belowNow };
+}
+
+/** R8: tendência do ambiente e do solo, anos até o limite crítico, fecundidade e razão de dependência. */
+export function risksAhead(metrics: readonly YearMetrics[]): RisksAhead | null {
+  if (metrics.length < 2) return null;
+  const tail = metrics.slice(Math.max(0, metrics.length - RISK_TREND_YEARS - 1));
+  const environment = trendRisk('Saúde ambiental', tail.map((m) => m.environmentHealth), ENV_CRITICAL);
+  const soil = trendRisk('Fertilidade do solo', tail.map((m) => m.soilFertility), SOIL_CRITICAL);
+  const last10 = metrics.slice(Math.max(1, metrics.length - 10));
+  const fertility = last10.reduce((a, m) => a + m.totalFertilityRate, 0) / Math.max(1, last10.length);
+  const last = metrics[metrics.length - 1]!;
+  const dep = last.dependencyRatio ?? null;
+  const depStart = tail[0]!.dependencyRatio;
+  const dependencyDelta = dep !== null && depStart !== undefined ? dep - depStart : null;
+  const extinct = last.population <= 0;
+
+  const alerts: string[] = [];
+  for (const r of [environment, soil]) {
+    const fmt = (v: number) => (r === soil ? `${formatNum(v * 100, 0)}%` : `${formatNum(v, 0)}%`);
+    if (r.belowNow) alerts.push(`${r.labelPt} já está abaixo do limite crítico (${fmt(r.current)}, limite ${fmt(r.threshold)}).`);
+    else if (r.yearsToThreshold !== null && r.yearsToThreshold <= 200) {
+      alerts.push(`${r.labelPt} cai e chega ao limite crítico (${fmt(r.threshold)}) em cerca de ${r.yearsToThreshold} anos se a tendência seguir.`);
+    }
+  }
+  if (!extinct && fertility < REPLACEMENT_TFR) {
+    alerts.push(
+      `A fecundidade (${formatNum(fertility, 2)} filhos por mulher nos últimos 10 anos) está abaixo da reposição (${formatNum(REPLACEMENT_TFR, 1)}): sem imigração, a população encolhe.`
+    );
+  }
+  if (!extinct && dep !== null && dep > DEPENDENCY_ALERT) {
+    alerts.push(
+      `A razão de dependência é ${formatNum(dep, 2)} (${dependencyDelta !== null ? `${formatSigned(dependencyDelta, 2)} em ${RISK_TREND_YEARS} anos` : 'sem tendência'}): poucos adultos em idade ativa sustentam muitos dependentes.`
+    );
+  }
+  return {
+    environment,
+    soil,
+    fertility,
+    belowReplacement: fertility < REPLACEMENT_TFR,
+    dependencyRatio: dep,
+    dependencyDelta,
+    alertsPt: alerts,
+  };
+}
+
+export function risksMarkdown(r: RisksAhead | null): string[] {
+  if (!r) return [];
+  const lines = [`## Riscos à frente (tendência dos últimos ${RISK_TREND_YEARS} anos)`];
+  lines.push(
+    `- Saúde ambiental: ${formatNum(r.environment.current, 1)}% (${formatSigned(r.environment.slopePerYear, 2)} pontos por ano).`,
+    `- Fertilidade do solo: ${formatNum(r.soil.current * 100, 1)}% (${formatSigned(r.soil.slopePerYear * 100, 2)} pontos por ano).`,
+    `- Fecundidade: ${formatNum(r.fertility, 2)} filhos por mulher (reposição: ${formatNum(REPLACEMENT_TFR, 1)}).`
+  );
+  if (r.dependencyRatio !== null) lines.push(`- Razão de dependência: ${formatNum(r.dependencyRatio, 2)}.`);
+  if (r.alertsPt.length > 0) {
+    lines.push('', '**Alertas**');
+    for (const a of r.alertsPt) lines.push(`- ${a}`);
+  } else {
+    lines.push('', 'Nenhum alerta: as tendências não levam a um limite crítico.');
+  }
+  lines.push('');
+  return lines;
+}
