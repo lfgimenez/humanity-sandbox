@@ -29,6 +29,15 @@ export interface ModalProps {
 }
 
 /**
+ * Classes de altura do card. Com `tall`, a altura é fixa (92% da tela) para o corpo rolar
+ * por dentro; sem `tall`, o card cresce até 90% da tela. As duas regras não podem conviver:
+ * `sm:h-auto` junto de `sm:h-[92vh]` deixava o card do tamanho do conteúdo, cortado e sem rolagem.
+ */
+export function modalHeightClasses(tall: boolean): string {
+  return tall ? 'h-full sm:h-[92vh]' : 'h-full sm:h-auto sm:max-h-[90vh]';
+}
+
+/**
  * Casca única dos diálogos. Cuida de fundo, foco preso, Esc e restauração do foco.
  * No celular ocupa a tela toda (D-08).
  */
@@ -47,7 +56,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-y-auto bg-black/60 backdrop-blur-xs sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
@@ -58,8 +67,8 @@ export const Modal: React.FC<ModalProps> = ({
         tabIndex={-1}
         className={cx(
           'flex w-full flex-col overflow-hidden border-border bg-surface text-ink shadow-2xl focus:outline-none',
-          'h-full sm:h-auto sm:rounded-card sm:border',
-          tall ? 'sm:h-[92vh]' : 'sm:max-h-[90vh]',
+          'sm:rounded-card sm:border',
+          modalHeightClasses(tall),
           SIZES[size],
           className
         )}

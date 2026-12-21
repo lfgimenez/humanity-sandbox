@@ -30,6 +30,6 @@ export const ExpandedStatsModal: React.FC<ExpandedStatsModalProps> = ({ viewYear
         <X className="h-4 w-4" />
       </button>
     </div>
-    {children}
+    <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
   </Modal>
 );
