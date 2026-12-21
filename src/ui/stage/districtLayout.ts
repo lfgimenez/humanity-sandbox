@@ -15,17 +15,19 @@ export interface DotLayout {
 }
 
 const MIN_CELL = 3;
-const MAX_CELL = 30;
+/** Passo padrão entre pontos, igual em todos os distritos (unidades do viewBox, 16 com raio 5 como no protótipo). */
+export const DOT_STEP = 16;
 
 /**
- * Distribui `count` pontos numa área `width` × `height`, em linhas, do maior tamanho que cabe.
- * Quando nem a célula mínima comporta todos, cada ponto passa a valer `perDot` habitantes.
+ * Distribui `count` pontos numa área `width` × `height`, em linhas, com passo fixo `DOT_STEP`.
+ * O passo só diminui quando o distrito não comporta todos. Quando nem a célula mínima comporta,
+ * cada ponto passa a valer `perDot` habitantes.
  */
 export function packDots(count: number, width: number, height: number): DotLayout {
   if (count <= 0 || width <= 0 || height <= 0) {
-    return { cell: MAX_CELL, radius: 4, cols: 0, rows: 0, perDot: 1, dots: 0, usedCols: 0, usedRows: 0 };
+    return { cell: DOT_STEP, radius: 5, cols: 0, rows: 0, perDot: 1, dots: 0, usedCols: 0, usedRows: 0 };
   }
-  let cell = Math.min(MAX_CELL, Math.max(MIN_CELL, Math.floor(Math.sqrt((width * height) / count))));
+  let cell = DOT_STEP;
   let cols = Math.max(1, Math.floor(width / cell));
   let rows = Math.max(1, Math.floor(height / cell));
   while (cols * rows < count && cell > MIN_CELL) {
@@ -38,7 +40,7 @@ export function packDots(count: number, width: number, height: number): DotLayou
   const dots = Math.ceil(count / perDot);
   const usedCols = Math.min(cols, dots);
   const usedRows = Math.ceil(dots / cols);
-  return { cell, radius: Math.min(5.5, Math.max(1.2, cell * 0.38)), cols, rows, perDot, dots, usedCols, usedRows };
+  return { cell, radius: Math.min(5, Math.max(1.2, cell * 0.32)), cols, rows, perDot, dots, usedCols, usedRows };
 }
 
 /** Centro do ponto `index` (0 a dots-1) na grade, a partir de `x0`, `y0`. */
