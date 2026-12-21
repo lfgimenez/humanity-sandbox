@@ -16,7 +16,7 @@ import {
   type HeatmapMode,
   type MapColorMode,
 } from '../utils/colors';
-import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsd, roundTo } from '../utils/format';
+import { DISTRICT_LABELS, SECTOR_LABELS, fixedKey, formatUsdText, roundTo } from '../utils/format';
 import { SCENE } from '../theme/scenePalette';
 import { drawAvatars } from './cityMap/drawAvatars';
 import { drawStaticLayer } from './cityMap/drawStaticLayer';
@@ -159,7 +159,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         if (heatmapMode === 'wealth') {
           const avgW =
             livingSnapshots.filter((s) => s.district === d).reduce((a, b) => a + b.wealth, 0) / count;
-          label = formatUsd(avgW);
+          label = formatUsdText(avgW);
         } else {
           label = `${Math.round(v * 100)}/100`;
         }
@@ -851,7 +851,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               {DISTRICT_LABELS[hovered.snap.district]} · {SECTOR_LABELS[hovered.snap.sector]}
             </div>
             <div className="mt-1 grid grid-cols-3 gap-2 tabular-nums text-[13px]">
-              <span>Renda: {formatUsd(hovered.snap.annualIncome)}</span>
+              <span>Renda: {formatUsdText(hovered.snap.annualIncome)}</span>
               <span>Saúde: {Math.round(hovered.snap.health)}</span>
               <span>Felic.: {Math.round(hovered.snap.happiness)}</span>
             </div>

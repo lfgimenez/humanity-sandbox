@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import type { PersonStaticMeta, PersonYearSnapshot } from '../../../engine/types';
 import type { SelectedPersonDetails } from '../../hooks/useSimulation';
 import { Button } from '../../primitives/Button';
-import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, formatNum, formatUsd } from '../../utils/format';
+import { DISTRICT_LABELS, EDUCATION_LABELS, MARITAL_LABELS, SECTOR_LABELS, formatNum, formatUsdText } from '../../utils/format';
 
 interface PersonHeaderProps {
   meta: PersonStaticMeta;
@@ -215,13 +215,13 @@ export const PersonHeader: React.FC<PersonHeaderProps> = ({
             <div>
               <div className="text-muted">Renda anual</div>
               <div className="font-semibold text-ink">
-                {formatUsd(currentSnap.annualIncome)}
+                {formatUsdText(currentSnap.annualIncome)}
               </div>
             </div>
             <div>
               <div className="text-muted">Patrimônio</div>
               <div className="font-semibold text-ink">
-                {formatUsd(currentSnap.wealth)}
+                {formatUsdText(currentSnap.wealth)}
               </div>
             </div>
             <div>

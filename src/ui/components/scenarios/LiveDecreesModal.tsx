@@ -4,7 +4,7 @@ import { DECREE_CATALOG } from '../../../engine/decrees';
 import type { DecreeId, GlobalEventType, ScheduledEvent, SimulationEvent } from '../../../engine/types';
 import { Modal } from '../../primitives';
 import { DECREE_COST_SHARE_OF_GDP, DECREE_MIN_INTERVAL_YEARS, decreeStatus, lastDecreeRefusal } from '../../utils/decreeStatus';
-import { formatNum, formatUsd } from '../../utils/format';
+import { formatNum, formatUsdText } from '../../utils/format';
 
 interface LiveDecreesModalProps {
   open: boolean;
@@ -89,7 +89,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
             </h3>
             <p className="mb-2 text-[13px] text-muted">
               Cada decreto custa {formatNum(DECREE_COST_SHARE_OF_GDP * 100, 0)}% do PIB do último ano (
-              {formatUsd(DECREE_COST_SHARE_OF_GDP * Math.max(0, lastGdp))}), pago pelo tesouro, e só pode
+              {formatUsdText(DECREE_COST_SHARE_OF_GDP * Math.max(0, lastGdp))}), pago pelo tesouro, e só pode
               ser repetido depois de {DECREE_MIN_INTERVAL_YEARS} anos.
             </p>
             {refusal && (

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { SimulationEvent, YearMetrics } from '../../../engine/types';
 import { RELIGION_COLORS_UI } from '../../utils/colors';
-import { fixedKey, formatNum, formatUsd } from '../../utils/format';
+import { fixedKey, formatNum, formatUsdText } from '../../utils/format';
 import { CHART } from '../../theme/chartColors';
 
 interface CivilizationRiverViewProps {
@@ -377,7 +377,7 @@ export const CivilizationRiverView: React.FC<CivilizationRiverViewProps> = ({
           ))}
           {inspectedMetric && (
             <span className="ml-auto tabular-nums font-semibold text-accent">
-              Ano {inspectedMetric.year}: {inspectedMetric.population} hab · {formatUsd(inspectedMetric.gdpPerCapita)}/hab
+              Ano {inspectedMetric.year}: {inspectedMetric.population} hab · {formatUsdText(inspectedMetric.gdpPerCapita)}/hab
             </span>
           )}
         </div>

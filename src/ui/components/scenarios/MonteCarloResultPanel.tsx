@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import type { MonteCarloBandPoint, MonteCarloResult } from '../../../engine/types';
 import { CHART } from '../../theme/chartColors';
-import { formatNum, formatUsd, roundTo } from '../../utils/format';
+import { formatNum, formatUsdText, roundTo } from '../../utils/format';
 
 /** Resumo e faixas p10–p90 ao longo do tempo de um lote de sementes de um cenário. */
 export const MonteCarloResultPanel: React.FC<{ result: MonteCarloResult }> = ({ result }) => {
@@ -66,7 +66,7 @@ export const MonteCarloResultPanel: React.FC<{ result: MonteCarloResult }> = ({ 
               <BandSummaryCard
                 title={`PIB/capita (Ano ${result.years})`}
                 pt={finalGdp}
-                fmt={formatUsd}
+                fmt={formatUsdText}
               />
             )}
             {finalGini && (

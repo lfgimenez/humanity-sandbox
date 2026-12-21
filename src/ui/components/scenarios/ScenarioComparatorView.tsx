@@ -16,7 +16,7 @@ import { ScenarioPresetOptions } from '../../primitives/ScenarioSelect';
 import type { NarrativeController } from '../../hooks/useNarrative';
 import { buildComparatorReport } from '../../narrative/advancedReports';
 import { type MapColorMode, MAP_COLOR_MODE_LABELS } from '../../utils/colors';
-import { formatNum, formatPct, formatUsd, roundTo } from '../../utils/format';
+import { formatNum, formatPct, formatUsdText, roundTo } from '../../utils/format';
 import { LruCache } from '../../utils/lruCache';
 import {
   CITY_MODES,
@@ -961,7 +961,7 @@ export const ScenarioComparatorView: React.FC<ScenarioComparatorViewProps> = ({
                   <DiffRow label="Nota no ano (0 a 10)" a={snapScoreA.overall} b={snapScoreB.overall} fmt={(v) => formatNum(v, 2)} digits={2} />
                 )}
                 <DiffRow label="População" a={mA.population} b={mB.population} fmt={(v) => `${Math.round(v)}`} />
-                <DiffRow label="Renda por pessoa" a={mA.gdpPerCapita} b={mB.gdpPerCapita} fmt={formatUsd} kind="relative" />
+                <DiffRow label="Renda por pessoa" a={mA.gdpPerCapita} b={mB.gdpPerCapita} fmt={formatUsdText} kind="relative" />
                 <DiffRow label="Desigualdade de renda (Gini)" a={mA.incomeGini} b={mB.incomeGini} fmt={(v) => formatNum(v, 3)} invertGood digits={3} />
                 <DiffRow label="Desigualdade de patrimônio (Gini)" a={mA.wealthGini} b={mB.wealthGini} fmt={(v) => formatNum(v, 3)} invertGood digits={3} />
                 <DiffRow label="Felicidade" a={mA.avgHappiness} b={mB.avgHappiness} fmt={(v) => formatNum(v, 1)} digits={1} />

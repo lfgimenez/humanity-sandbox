@@ -11,7 +11,7 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { type MapColorMode, UI_PALETTE_SAFE } from '../../utils/colors';
-import { formatNum, formatUsd } from '../../utils/format';
+import { formatNum, formatUsdText } from '../../utils/format';
 import {
   computeDistrictSummaries,
   computeIncomeColorContext,
@@ -290,7 +290,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
                 >
                   {id === 'institutional'
                     ? 'Serviços Cívicos'
-                    : `${st.pop} hab · ${formatUsd(st.medianIncome)}`}
+                    : `${st.pop} hab · ${formatUsdText(st.medianIncome)}`}
                 </text>
               </g>
             );
@@ -343,7 +343,7 @@ export const LivingHubsView: React.FC<LivingHubsViewProps> = ({
           <div className="flex flex-wrap items-center gap-3 tabular-nums">
             <span className="font-bold text-ink">{selStats.namePt}:</span>
             <span>Pop. <strong>{selStats.pop}</strong></span>
-            <span>Mediana <strong>{formatUsd(selStats.medianIncome)}</strong></span>
+            <span>Mediana <strong>{formatUsdText(selStats.medianIncome)}</strong></span>
             <span>Felicidade <strong>{formatNum(selStats.avgHappiness, 1)}</strong></span>
             <span>Desemprego <strong>{formatNum(selStats.unemploymentPct, 1)}%</strong></span>
           </div>

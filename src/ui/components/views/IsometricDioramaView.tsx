@@ -12,7 +12,7 @@ import type {
   YearMetrics,
 } from '../../../engine/types';
 import { type MapColorMode, UI_PALETTE_SAFE } from '../../utils/colors';
-import { formatNum, formatUsd } from '../../utils/format';
+import { formatNum, formatUsdText } from '../../utils/format';
 import {
   computeDistrictSummaries,
   computeIncomeColorContext,
@@ -513,7 +513,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
             pinHits.push({
               personId: ag.snap.personId,
               name,
-              detail: `${ag.snap.age}a · ${summaries[ag.snap.district].namePt} · ${formatUsd(ag.snap.annualIncome)}`,
+              detail: `${ag.snap.age}a · ${summaries[ag.snap.district].namePt} · ${formatUsdText(ag.snap.annualIncome)}`,
               x: px,
               y: py,
               r: pinR + 5,
@@ -687,7 +687,7 @@ export const IsometricDioramaView: React.FC<IsometricDioramaViewProps> = ({
           </div>
           <div className="grid grid-cols-2 gap-1.5 tabular-nums text-[13px] text-ink">
             <div>Pop.: <strong>{selSummary.pop} hab</strong></div>
-            <div>Mediana: <strong>{formatUsd(selSummary.medianIncome)}</strong></div>
+            <div>Mediana: <strong>{formatUsdText(selSummary.medianIncome)}</strong></div>
             <div>Felic.: <strong>{formatNum(selSummary.avgHappiness, 1)}</strong></div>
             <div>Desemp.: <strong>{formatNum(selSummary.unemploymentPct, 1)}%</strong></div>
           </div>

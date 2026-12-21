@@ -1,7 +1,7 @@
 import { Crown, Landmark, Search, Users } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ActiveRuler, LineageReport, YearMetrics } from '../../engine/types';
-import { DISTRICT_LABELS, INCOME_BRACKET_LABELS, formatNum, formatUsd } from '../utils/format';
+import { DISTRICT_LABELS, INCOME_BRACKET_LABELS, formatNum, formatUsdText } from '../utils/format';
 
 interface LeadersLineagesPanelProps {
   currentMetrics: YearMetrics | null;
@@ -280,7 +280,7 @@ export const LeadersLineagesPanel: React.FC<LeadersLineagesPanelProps> = ({
                           {e.extinct ? '0,0%' : `${formatNum(share, 1)}% do pool`}
                         </div>
                         <div className="text-[13px] text-muted">
-                          {formatUsd(wWealth)} pond.
+                          {formatUsdText(wWealth)} pond.
                         </div>
                       </div>
                     </div>
