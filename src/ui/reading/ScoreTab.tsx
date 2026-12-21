@@ -4,7 +4,8 @@ import type { ScenarioConfig, ScenarioScoreResult } from '../../engine/types';
 import { TOY_MODEL_NOTE_PT } from '../copy/toyModel';
 import { useSeedBand } from '../hooks/useSeedBand';
 import { Button } from '../primitives/Button';
-import { formatNum, roundTo } from '../utils/format';
+import { formatNum } from '../utils/format';
+import { scoreDecomposition } from './scoreDecomposition';
 
 interface ScoreTabProps {
   scenario: ScenarioConfig;
@@ -22,8 +23,7 @@ export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, o
   if (!score || viewYear === 0) {
     return <p className="p-[18px] text-muted">Aperte Reproduzir para gerar a primeira nota. A {SCORE_NAMES_PT.scenario.toLowerCase()} só existe depois de simular.</p>;
   }
-  const weighted = score.pillars.reduce((s, p) => s + p.score * p.weight, 0);
-  const discounts = Math.max(0, roundTo(weighted - score.overall, 2));
+  const parts = scoreDecomposition(score);
   const bad = score.overall < 4.5;
 
   return (
@@ -36,18 +36,20 @@ export const ScoreTab: React.FC<ScoreTabProps> = ({ scenario, score, viewYear, o
         <span className="text-[12px] text-muted">de 0 a 10</span>
       </div>
       <p className="m-0 text-muted">
-        Resume {viewYear} {viewYear === 1 ? 'ano' : 'anos'} em um número. Mede seis pilares, cada um com um peso fixo.
+        Resume {viewYear} {viewYear === 1 ? 'ano' : 'anos'} em um número. Cada pilar junta o estado final (média dos
+        últimos 20 anos, peso 60%) e a trajetória (média de todos os anos, peso 40%). A nota é a média ponderada dos
+        pilares, com os pesos do perfil Equilibrado, menos os descontos.
       </p>
 
-      <div className="grid grid-cols-3 gap-2">
-        <ScoreBox label="Estado final" value={score.finalSnapshotScore} note="peso 60%" />
-        <ScoreBox label="Trajetória" value={score.trajectoryAverageScore} note="peso 40%" />
+      <div className="grid grid-cols-3 gap-2" aria-label="Conta da nota">
+        <ScoreBox label="Pilares" value={parts.pillars} note="média ponderada" />
         <ScoreBox
           label="Descontos"
-          value={discounts}
-          note="regime, contração, repressão, crise"
-          title="Descontos: trocas de regime, perda de população, pouca liberdade e crise humanitária"
+          value={parts.deductions > 0 ? -parts.deductions : 0}
+          note="regime e população"
+          title="Descontos: trocas de regime por século, contração severa da população e o teto de 1,5 quando a população acaba"
         />
+        <ScoreBox label="Nota" value={parts.overall} note="pilares − descontos" />
       </div>
 
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
