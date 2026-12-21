@@ -49,7 +49,7 @@ export const AssumptionsModal: React.FC<AssumptionsModalProps> = ({
         <div className="space-y-4 overflow-y-auto p-5 text-[13px] leading-relaxed text-ink">
           <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-warn">
             <strong>Aviso metodológico:</strong> Este simulador é um <em>modelo heurístico</em>{' '}
-            com parâmetros ajustáveis pelo painel Configurar. Serve para explorar tendências
+            com parâmetros ajustáveis na tela Novo experimento. Serve para explorar tendências
             comparativas entre instituições e horizontes históricos, não como previsão científica
             exata.
           </div>

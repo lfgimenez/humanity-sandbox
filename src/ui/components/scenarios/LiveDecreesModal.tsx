@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { DECREE_CATALOG } from '../../../engine/decrees';
 import type { DecreeId, GlobalEventType, ScheduledEvent, SimulationEvent } from '../../../engine/types';
 import { Modal } from '../../primitives';
-import { DECREE_COST_SHARE_OF_GDP, DECREE_MIN_INTERVAL_YEARS, decreeStatus, lastDecreeRefusal } from '../../utils/decreeStatus';
+import { DECREE_COST_SHARE_OF_GDP, DECREE_MIN_INTERVAL_YEARS, decreeStatus, horizonReachedNotice, lastDecreeRefusal } from '../../utils/decreeStatus';
 import { formatNum, formatUsdText } from '../../utils/format';
 
 interface LiveDecreesModalProps {
@@ -68,7 +68,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
           <div className="flex items-center gap-2">
             <ScrollText className="h-4 w-4 text-good" />
             <h2 id="live-decrees-title" className="text-sm font-bold text-ink">
-              Decretos ao Vivo & Injeção de Eventos (Ano {maxYear})
+              Decretos e eventos (Ano {maxYear})
             </h2>
           </div>
           <button
@@ -92,6 +92,11 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
               {formatUsdText(DECREE_COST_SHARE_OF_GDP * Math.max(0, lastGdp))}), pago pelo tesouro, e só pode
               ser repetido depois de {DECREE_MIN_INTERVAL_YEARS} anos.
             </p>
+            {horizonReached && (
+              <p className="mb-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
+                {horizonReachedNotice(durationYears)}
+              </p>
+            )}
             {refusal && (
               <p role="alert" className="mb-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
                 {refusal.descriptionPt}
@@ -101,7 +106,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
               {Object.values(DECREE_CATALOG).map((d) => {
                 const count = appliedDecrees.filter((a) => a.decreeId === d.id).length;
                 const status = decreeStatus(appliedDecrees, maxYear, d.id, lastGdp, treasury);
-                const blocked = status.availableFromYear !== null;
+                const blocked = status.availableFromYear !== null || horizonReached;
                 return (
                   <div
                     key={d.id}
@@ -121,7 +126,11 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
                         {d.descriptionPt}
                       </p>
                     </div>
-                    {blocked ? (
+                    {horizonReached ? (
+                      <p className="mt-2.5 text-[13px] font-semibold text-warn">
+                        Indisponível: horizonte atingido
+                      </p>
+                    ) : blocked ? (
                       <p className="mt-2.5 text-[13px] font-semibold text-warn">
                         Disponível a partir do Ano {status.availableFromYear}
                       </p>
@@ -154,8 +163,7 @@ export const LiveDecreesModal: React.FC<LiveDecreesModalProps> = ({
             </div>
             {horizonReached ? (
               <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">
-                Horizonte da simulação ({durationYears} anos) já atingido. Aumente a duração em
-                Configurar ou reinicie para agendar novos eventos.
+                {horizonReachedNotice(durationYears)}
               </p>
             ) : (
               <div className="flex flex-wrap items-end gap-2">

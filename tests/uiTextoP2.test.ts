@@ -54,3 +54,15 @@ describe('P2-21: fim da linha do tempo', () => {
     expect(yearFromRatio(1, 100, 60)).toBe(60);
   });
 });
+
+import { horizonReachedNotice } from '../src/ui/utils/decreeStatus';
+
+describe('E2: aviso de horizonte atingido', () => {
+  it('cita os lugares que existem e não a tela Configurar', () => {
+    const msg = horizonReachedNotice(100);
+    expect(msg).toContain('100 anos');
+    expect(msg).toContain('Mais controles');
+    expect(msg).toContain('Novo experimento');
+    expect(msg).not.toContain('Configurar');
+  });
+});

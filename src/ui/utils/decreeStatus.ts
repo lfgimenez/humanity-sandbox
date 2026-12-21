@@ -38,3 +38,8 @@ export function lastDecreeRefusal(events: ReadonlyArray<SimulationEvent>): Simul
 }
 
 export { DECREE_COST_SHARE_OF_GDP, DECREE_MIN_INTERVAL_YEARS };
+
+/** Aviso de horizonte atingido: decretos e eventos novos não têm efeito, e diz onde estender o horizonte. */
+export function horizonReachedNotice(durationYears: number): string {
+  return `Horizonte da simulação (${durationYears} anos) já atingido, então decretos e eventos novos não têm efeito. Estenda o horizonte em "Mais controles", no controle do tempo, ou comece de novo em "Novo experimento".`;
+}
