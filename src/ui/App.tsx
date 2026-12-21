@@ -280,7 +280,17 @@ export const App: React.FC = () => {
           sim={sim}
           narrative={narrative}
           confirm={{ open: pendingConfirm !== null, kind: pendingConfirm?.kind ?? null }}
-          onCancelConfirm={() => setPendingConfirm(null)}
+          onCancelConfirm={() => {
+            // P1-9: ao recusar um link, o endereço volta ao cenário atual. Se ficasse o link recusado,
+            // colar o mesmo link de novo não disparava nada.
+            if (pendingConfirm?.kind === 'share') {
+              const hash = buildShareHash(route, sim.scenario);
+              if (window.location.hash !== hash) {
+                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+              }
+            }
+            setPendingConfirm(null);
+          }}
           onConfirm={() => {
             const action = pendingConfirm;
             setPendingConfirm(null);
