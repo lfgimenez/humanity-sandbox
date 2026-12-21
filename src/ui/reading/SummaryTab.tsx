@@ -196,6 +196,16 @@ const WhyEvent: React.FC<{ explanation: ReturnType<typeof explainEvent> }> = ({ 
         </ul>
       </div>
     )}
+    {explanation.details.length > 0 && (
+      <div>
+        <span className="text-ink">Detalhes deste caso</span>
+        <ul className="m-0 mt-0.5 list-disc pl-4">
+          {explanation.details.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      </div>
+    )}
     {explanation.transition && <p className="m-0">{explanation.transition}</p>}
     {explanation.hazard && <p className="m-0 num">{explanation.hazard}</p>}
   </div>

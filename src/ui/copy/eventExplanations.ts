@@ -1,5 +1,5 @@
 import type { SimulationEvent } from '../../engine/types';
-import { formatNum } from '../utils/format';
+import { DISTRICT_LABELS, formatNum } from '../utils/format';
 import type { MarkKind } from '../utils/eventMarks';
 
 /**
@@ -32,8 +32,33 @@ export interface EventExplanation {
   causes: string[];
   /** Como foi a transição: tipo, violenta ou pacífica, anos de conflito. */
   transition: string | null;
+  /** Dados deste evento específico (duração, tamanho do choque, distrito atingido), quando o motor os registrou. */
+  details: string[];
   /** Risco anual de ruptura que o motor calculou naquele ano. */
   hazard: string | null;
+}
+
+/** Detalhes de um evento global a partir dos metadados que o motor registrou. */
+function globalEventDetails(meta: NonNullable<SimulationEvent['metadata']>): string[] {
+  const out: string[] = [];
+  const num = (k: string): number | null => (typeof meta[k] === 'number' ? (meta[k] as number) : null);
+  const duration = num('duration');
+  if (duration !== null && duration > 0) out.push(`Duração: ${duration} ${duration === 1 ? 'ano' : 'anos'}.`);
+  const drop = num('productionDrop');
+  if (drop !== null) out.push(`Queda da produção: ${formatNum(drop * 100, 0)}%.`);
+  const mortality = num('mortalityMultiplier');
+  if (mortality !== null) out.push(`Mortalidade multiplicada por ${formatNum(mortality, 2)} enquanto durar.`);
+  const housingLoss = num('housingLoss');
+  const district = typeof meta.targetDistrict === 'string' ? meta.targetDistrict : null;
+  const districtName = district ? (DISTRICT_LABELS as Record<string, string>)[district] ?? district : null;
+  if (districtName && housingLoss !== null) {
+    out.push(`Atingiu ${districtName}: ${housingLoss} ${housingLoss === 1 ? 'moradia perdida' : 'moradias perdidas'}.`);
+  } else if (districtName) {
+    out.push(`Atingiu ${districtName}.`);
+  }
+  const technology = num('technology');
+  if (technology !== null) out.push(`Índice tecnológico depois do avanço: ${formatNum(technology, 2)}.`);
+  return out;
 }
 
 /** F-02: explicação de um evento. Troca de regime com dados no evento ganha causas e tipo de transição. */
@@ -43,10 +68,13 @@ export function explainEvent(event: SimulationEvent, kind: MarkKind): EventExpla
   // P1-5: o fim da civilização traz a causa registrada pelo motor.
   if (event.type === 'civilization_end') {
     const cause = typeof meta?.cause === 'string' ? meta.cause : null;
-    return { general, causes: cause ? [cause] : [], transition: null, hazard: null };
+    return { general, causes: cause ? [cause] : [], details: [], transition: null, hazard: null };
+  }
+  if (event.type === 'global_event' && meta) {
+    return { general, causes: [], details: globalEventDetails(meta), transition: null, hazard: null };
   }
   if (kind !== 'regime' || event.type !== 'regime_change' || !meta) {
-    return { general, causes: [], transition: null, hazard: null };
+    return { general, causes: [], details: [], transition: null, hazard: null };
   }
   const causes = typeof meta.causes === 'string' ? meta.causes.split(';').map((c) => c.trim()).filter(Boolean) : [];
   const transitionType = typeof meta.transitionType === 'string' ? meta.transitionType : null;
@@ -62,5 +90,5 @@ export function explainEvent(event: SimulationEvent, kind: MarkKind): EventExpla
     }
   }
   const hazard = typeof meta.hazard === 'number' ? `Risco de ruptura naquele ano: ${formatNum(meta.hazard * 100, 1)}%.` : null;
-  return { general, causes, transition, hazard };
+  return { general, causes, details: [], transition, hazard };
 }
