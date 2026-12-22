@@ -1,10 +1,13 @@
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import React from 'react';
+import { isStaleVersionError } from '../utils/lazyModules';
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
   regionLabel?: string;
   fullScreen?: boolean;
+  /** Mostra a falha por cima da tela, para regiões que são diálogos. */
+  overlay?: boolean;
   onReset?: () => void;
 }
 
@@ -49,13 +52,20 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     this.props.onReset?.();
   };
 
+  handleReload = (): void => {
+    window.location.reload();
+  };
+
   override render(): React.ReactNode {
     if (!this.state.hasError) {
       return <React.Fragment key={this.state.resetKey}>{this.props.children}</React.Fragment>;
     }
 
     const region = this.props.regionLabel ?? 'esta visão';
-    const wrapperClass = this.props.fullScreen
+    const stale = isStaleVersionError(this.state.errorMessage);
+    const wrapperClass = this.props.overlay
+      ? 'fixed inset-0 z-50 flex items-center justify-center bg-raised/95 p-4 text-ink'
+      : this.props.fullScreen
       ? 'flex min-h-screen w-full items-center justify-center bg-raised p-6 text-ink'
       : 'flex h-full min-h-[180px] w-full items-center justify-center p-4 text-ink';
 
@@ -66,11 +76,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
           <h2 className="text-sm font-semibold text-bad">
-            Falha ao exibir {region}
+            {stale ? 'Esta parte do app não carregou' : `Falha ao exibir ${region}`}
           </h2>
           <p className="mt-1 text-[13px] text-ink">
-            Ocorreu um erro de renderização nesta região. Você pode recarregar sem perder a
-            simulação em andamento.
+            {stale
+              ? 'O app pode ter sido atualizado depois que você abriu esta aba. Atualize a página para usar a versão nova. O cenário e a semente continuam no endereço, mas os anos já simulados recomeçam do Ano 0.'
+              : 'Ocorreu um erro de renderização nesta região. Você pode recarregar sem perder a simulação em andamento.'}
           </p>
           {this.state.errorMessage && (
             <p className="mt-2 break-words rounded border border-bad/30 bg-surface/70 px-2 py-1 font-mono text-[13px] text-bad">
@@ -79,12 +90,21 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           )}
           <button
             type="button"
-            onClick={this.handleReset}
+            onClick={stale ? this.handleReload : this.handleReset}
             className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent transition hover:bg-accent"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Recarregar visão
+            {stale ? 'Atualizar página' : 'Recarregar visão'}
           </button>
+          {stale && this.props.onReset && (
+            <button
+              type="button"
+              onClick={this.handleReset}
+              className="ml-2 mt-3 inline-flex items-center rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-ink"
+            >
+              Voltar
+            </button>
+          )}
         </div>
       </div>
     );

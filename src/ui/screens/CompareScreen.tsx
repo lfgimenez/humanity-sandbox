@@ -5,22 +5,23 @@ import type { NarrativeController } from '../hooks/useNarrative';
 import type { ForkComparatorSpec } from '../components/scenarios/ScenarioComparatorView';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { TabPanel, Tabs } from '../primitives/Tabs';
+import { LAZY_MODULES } from '../utils/lazyModules';
 import type { SeedRunRequest } from './compare/RankingScreen';
 import { useRanking } from './compare/useRanking';
 
 const ScenarioComparatorView = lazy(() =>
-  import('../components/scenarios/ScenarioComparatorView').then((m) => ({
+  LAZY_MODULES.comparator().then((m) => ({
     default: m.ScenarioComparatorView,
   }))
 );
 const RankingScreen = lazy(() =>
-  import('./compare/RankingScreen').then((m) => ({ default: m.RankingScreen }))
+  LAZY_MODULES.ranking().then((m) => ({ default: m.RankingScreen }))
 );
 const ValidationScreen = lazy(() =>
-  import('./compare/ValidationScreen').then((m) => ({ default: m.ValidationScreen }))
+  LAZY_MODULES.validation().then((m) => ({ default: m.ValidationScreen }))
 );
 const SensitivityScreen = lazy(() =>
-  import('./compare/SensitivityScreen').then((m) => ({ default: m.SensitivityScreen }))
+  LAZY_MODULES.sensitivity().then((m) => ({ default: m.SensitivityScreen }))
 );
 
 type CompareTab = 'ranking' | 'pair' | 'sensitivity' | 'validation';

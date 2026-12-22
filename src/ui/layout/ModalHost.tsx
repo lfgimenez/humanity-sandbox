@@ -1,15 +1,17 @@
 import React, { lazy, Suspense } from 'react';
 import type { ScenarioConfig } from '../../engine/types';
 import { AssumptionsModal } from '../components/AssumptionsModal';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { NarrativeSummaryModal } from '../components/NarrativeSummaryModal';
 import { ForkModal } from '../components/scenarios/ForkModal';
 import { LiveDecreesModal } from '../components/scenarios/LiveDecreesModal';
 import type { NarrativeController } from '../hooks/useNarrative';
 import type { useSimulation } from '../hooks/useSimulation';
 import { ConfirmDialog } from '../primitives/ConfirmDialog';
+import { LAZY_MODULES } from '../utils/lazyModules';
 
 const ChallengesModal = lazy(() =>
-  import('../components/scenarios/ChallengesModal').then((m) => ({
+  LAZY_MODULES.challenges().then((m) => ({
     default: m.ChallengesModal,
   }))
 );
@@ -88,18 +90,20 @@ export const ModalHost: React.FC<ModalHostProps> = ({
     />
 
     {challengesOpen && (
-      <Suspense fallback={null}>
-        <ChallengesModal
-          open={challengesOpen}
-          onClose={onCloseChallenges}
-          currentYear={sim.maxYear}
-          durationYears={sim.scenario.durationYears}
-          scheduledChallenges={sim.scheduledChallenges}
-          activeChallenges={sim.activeChallenges}
-          onAddChallenge={(c) => void sim.addChallenge(c)}
-          onRemoveChallenge={(id) => void sim.removeChallenge(id)}
-        />
-      </Suspense>
+      <ErrorBoundary regionLabel="desafios" overlay onReset={onCloseChallenges}>
+        <Suspense fallback={null}>
+          <ChallengesModal
+            open={challengesOpen}
+            onClose={onCloseChallenges}
+            currentYear={sim.maxYear}
+            durationYears={sim.scenario.durationYears}
+            scheduledChallenges={sim.scheduledChallenges}
+            activeChallenges={sim.activeChallenges}
+            onAddChallenge={(c) => void sim.addChallenge(c)}
+            onRemoveChallenge={(id) => void sim.removeChallenge(id)}
+          />
+        </Suspense>
+      </ErrorBoundary>
     )}
 
     <ForkModal
