@@ -134,6 +134,7 @@ export function countChangedControls(draft: ScenarioConfig, base: ScenarioConfig
   if ((draft.religiousPolicy.officialReligion ?? null) !== (base.religiousPolicy.officialReligion ?? null)) n += 1;
   if ((draft.environmentId ?? 'balanced') !== (base.environmentId ?? 'balanced')) n += 1;
   if ((draft.immigrationPerYear ?? 0) !== (base.immigrationPerYear ?? 0)) n += 1;
+  if (Boolean(draft.openPopulation) !== Boolean(base.openPopulation)) n += 1;
   if (Boolean(draft.regimeLocked) !== Boolean(base.regimeLocked)) n += 1;
 
   for (const spec of ALL_PARAMS) {

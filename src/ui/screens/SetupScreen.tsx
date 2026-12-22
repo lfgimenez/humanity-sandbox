@@ -398,6 +398,24 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   <label className="flex items-start gap-2 rounded-control border border-border p-3 sm:col-span-2 md:max-xl:col-span-1">
                     <input
                       type="checkbox"
+                      checked={Boolean(draft.openPopulation)}
+                      onChange={(e) => {
+                        const openPopulation = e.target.checked;
+                        setDraft((p) => ({ ...p, openPopulation }));
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span className="grid gap-0.5">
+                      <span className="text-[13px] font-medium text-ink">População aberta</span>
+                      <span className="text-[12px] text-muted">
+                        Imigrantes chegam quando a cidade perdeu habitantes e continua atraente. Desligada, a população só
+                        muda por nascimentos, mortes e pela imigração por ano.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 rounded-control border border-border p-3 sm:col-span-2 md:max-xl:col-span-1">
+                    <input
+                      type="checkbox"
                       checked={Boolean(draft.regimeLocked)}
                       onChange={(e) => setDraft((p) => setRegimeLocked(p, e.target.checked))}
                       className="mt-0.5 h-4 w-4 accent-accent"

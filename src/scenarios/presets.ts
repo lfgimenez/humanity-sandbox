@@ -202,9 +202,10 @@ export const SCENARIO_PRESETS: Record<string, ScenarioConfig> = {
   state_capitalism_tech: createScenario({
     id: 'state_capitalism_tech',
     namePt: 'Capitalismo de Estado & Metrópole Tech',
-    descriptionPt: 'Tecnocracia estratégica em metrópole envelhecida de alta tecnologia (1,55×) enfrentando baixa natalidade.',
+    descriptionPt: 'Tecnocracia estratégica em metrópole envelhecida de alta tecnologia (1,55×), com baixa natalidade e população aberta: imigrantes repõem parte das perdas.',
     categoryPt: 'Coletivismos, Utopias & Tecnocracia',
     environmentId: 'aging_tech',
+    openPopulation: true,
     government: cloneGovernment(GOVERNMENT_PRESETS.technocracy),
     economy: cloneEconomy(ECONOMY_PRESETS.state_capitalism),
     religiousPolicy: cloneReligiousPolicy(RELIGIOUS_POLICY_PRESETS.secular),

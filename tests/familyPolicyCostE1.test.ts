@@ -17,7 +17,7 @@ function runShrinkingCity(years = 300) {
   // A rich technocracy in an aging environment: the city shrinks and the family policy responds.
   return runSimulation(
     cohortData,
-    { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 1, durationYears: years },
+    { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 1, durationYears: years, openPopulation: false },
     years,
     { lightMode: true }
   );

@@ -69,7 +69,7 @@ describe('Pacote K — item 5: F-05, população aberta', () => {
   });
 
   it('a população é fechada por padrão e openPopulation: true traz colonos', () => {
-    expect(createScenario({ ...SCENARIO_PRESETS.state_capitalism_tech! }).openPopulation).toBe(false);
+    expect(createScenario({ ...SCENARIO_PRESETS.state_capitalism_tech!, openPopulation: undefined }).openPopulation).toBe(false);
     const run = (openPopulation: boolean) =>
       runSimulation(
         rawData as never,

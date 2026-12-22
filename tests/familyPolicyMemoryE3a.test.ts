@@ -14,7 +14,7 @@ describe('E3a: a política familiar não esquece um declínio lento', () => {
     // with the population, and the response faded.
     const st = createSimulation(
       cohortData,
-      { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 2, durationYears: 400 },
+      { ...SCENARIO_PRESETS.state_capitalism_tech!, seed: 2, durationYears: 400, openPopulation: false },
       { lightMode: true }
     );
     let checked = 0;

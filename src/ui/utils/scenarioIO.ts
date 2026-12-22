@@ -477,6 +477,15 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     regimeLocked = candidate.regimeLocked;
   }
 
+  // População aberta: sem o campo vale "fechada". Só aceita verdadeiro ou falso.
+  let openPopulation = false;
+  if (candidate.openPopulation !== undefined) {
+    if (typeof candidate.openPopulation !== 'boolean') {
+      return fail('Campo "openPopulation" inválido: esperado verdadeiro ou falso.');
+    }
+    openPopulation = candidate.openPopulation;
+  }
+
   let environmentId: CityEnvironmentId = 'balanced';
   if (candidate.environmentId !== undefined) {
     if (
@@ -546,6 +555,7 @@ export function parseImportedScenarioJson(rawText: string): ImportScenarioResult
     seed,
     durationYears,
     immigrationPerYear,
+    openPopulation,
     ...(regimeLocked ? { regimeLocked: true } : {}),
     government: govRes.value,
     economy: econRes.value,
