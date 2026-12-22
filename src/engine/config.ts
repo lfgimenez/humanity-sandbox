@@ -330,6 +330,12 @@ export const SIMULATION_CONFIG = {
     /** M-04: half-width of the band around the policy baseline that elections can move. */
     electionPolicyBand: 0.1,
     /**
+     * R1: yearly recovery of state capacity and corruption toward the policy baseline while the ruler
+     * is not populist. Half the yearly populist damage (0.005 and 0.004): rebuilding is slower.
+     */
+    stateCapacityRecoveryPerYear: 0.0025,
+    corruptionRecoveryPerYear: 0.002,
+    /**
      * P2-18: idiosyncratic vote noise (party loyalty, candidate image, local issues). With 0.12 the
      * vote followed value distance almost deterministically and winners took 84%–92%. At 0.295 the
      * winner's median share in the baseline sits near 50%, as in real multi-party elections.

@@ -1085,6 +1085,23 @@ export function maintainActiveRuler(
 }
 
 /**
+ * R1: under a non-populist ruler, state capacity and corruption return slowly to the policy baseline
+ * (regime preset plus decrees). It only repairs damage: a level better than the baseline is kept.
+ */
+export function recoverInstitutions(gov: GovernmentModule, baseline: GovernmentModule | undefined): void {
+  if (!baseline) return;
+  const cfg = SIMULATION_CONFIG.politics;
+  if (gov.stateCapacity < baseline.stateCapacity) {
+    gov.stateCapacity = Number(
+      Math.min(baseline.stateCapacity, gov.stateCapacity + cfg.stateCapacityRecoveryPerYear).toFixed(4)
+    );
+  }
+  if (gov.corruption > baseline.corruption) {
+    gov.corruption = Number(Math.max(baseline.corruption, gov.corruption - cfg.corruptionRecoveryPerYear).toFixed(4));
+  }
+}
+
+/**
  * M-21: breadth-first search over childrenIds; within a generation the eldest living adult wins,
  * then the eldest living minor.
  */

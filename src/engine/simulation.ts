@@ -44,6 +44,7 @@ import {
   identifyOpinionLeaders,
   initializeActiveRuler,
   maintainActiveRuler,
+  recoverInstitutions,
   runPeriodicElection,
 } from './institutions';
 import {
@@ -811,6 +812,7 @@ export function stepYear(
   const rulerIsPopulist =
     state.activeRuler?.style === 'populist_left' || state.activeRuler?.style === 'populist_right';
   state.populistYearsInPower = rulerIsPopulist ? (state.populistYearsInPower ?? 0) + 1 : 0;
+  if (state.activeRuler && !rulerIsPopulist) recoverInstitutions(state.activeGovernment, state.policyBaseline);
   if (rulerUpdate.event) yearLogs.push(rulerUpdate.event);
 
   // P1-6: sem um mínimo de adultos, a cidade não tem vida política.
