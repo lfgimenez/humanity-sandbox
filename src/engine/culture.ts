@@ -630,6 +630,20 @@ export function runHappinessStep(
     } else if (relPolicy.stateAtheism && p.religion !== 'sem religião') {
       religiousFit = clamp(0.2 + 0.7 * relPolicy.tolerance, 0.15, 1);
     }
+    // E2: funded temples serve the believers of the faith the state funds (every faith in a state with
+    // no official religion).
+    const fundedFaith =
+      p.religion !== 'sem religião' &&
+      !relPolicy.stateAtheism &&
+      (relPolicy.officialReligion === null || p.religion === relPolicy.officialReligion);
+    if (fundedFaith) {
+      religiousFit = clamp(
+        religiousFit +
+          SIMULATION_CONFIG.culture.templeFundingFitBonus * clamp(relPolicy.templeFunding, 0, 1) * p.religiosity,
+        0.15,
+        1
+      );
+    }
 
     const inequalitySensitivity = 0.5 + 0.5 * Math.max(0, p.values.collectivism);
     const corruptionFairnessPenalty = gov.corruption > 0.25 ? (gov.corruption - 0.25) * 0.65 : 0;

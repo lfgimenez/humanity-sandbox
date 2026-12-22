@@ -1,3 +1,4 @@
+import { SIMULATION_CONFIG } from './config';
 import type {
   ScorePillarBreakdown,
   ScorePillarKey,
@@ -36,7 +37,7 @@ export const SCORE_PILLAR_META: Record<
   institutions: {
     labelPt: 'Instituições & Liberdade',
     weight: 0.15,
-    descriptionPt: 'Legitimidade cívica do regime (sem a parcela da liberdade), liberdade percebida e moderação da polarização política.',
+    descriptionPt: 'Legitimidade cívica do regime (sem as parcelas da liberdade e da igualdade de renda), liberdade percebida e moderação da polarização política.',
   },
   environment: {
     labelPt: 'Sustentabilidade Ambiental',
@@ -181,13 +182,22 @@ export function computeSnapshotScore(
   const equityRaw = distributionScore * computeIncomeSufficiency(m);
 
   // 4. Institutions & Freedom (15%): legitimacy net of its freedom share, so freedom counts once.
+  // E3b: also net of its income-equality share. The income Gini already scores in equity (S-01); counting
+  // it again here doubled the reward for a flat income distribution.
   const freedomContrib = m.causalBreakdown.legitimacy.freedomContrib;
+  const equalityContrib = m.causalBreakdown.legitimacy.equalityContrib ?? 0;
   const meanFreedom = clamp(freedomContrib / 0.2, 0, 1);
-  const legitimacyNetOfFreedom = clamp(m.legitimacy - Math.max(0, freedomContrib), 0, 1);
+  const legitimacyWeights = SIMULATION_CONFIG.politics.legitimacyWeights;
+  const legitimacyNetMax = Math.max(0.1, 1 - legitimacyWeights.perceivedFreedom - legitimacyWeights.equality);
+  const legitimacyNetOfFreedom = clamp(
+    m.legitimacy - Math.max(0, freedomContrib) - Math.max(0, equalityContrib),
+    0,
+    1
+  );
   const polarizationMod = clamp(1 - m.politicalSpectrum.polarizationIndex * 0.9, 0, 1);
   const effectivePolarizationMod = polarizationMod * (0.25 + 0.75 * meanFreedom);
   const institutionsRaw =
-    0.45 * clamp(legitimacyNetOfFreedom / 0.8, 0, 1) * 10 +
+    0.45 * clamp(legitimacyNetOfFreedom / legitimacyNetMax, 0, 1) * 10 +
     0.35 * meanFreedom * 10 +
     0.2 * effectivePolarizationMod * 10;
 

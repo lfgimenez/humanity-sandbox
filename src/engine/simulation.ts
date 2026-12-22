@@ -552,7 +552,8 @@ export function stepYear(
     state.activeGovernment,
     state.activeEconomy,
     gdp,
-    eventEffects
+    eventEffects,
+    state.activeReligionPolicy
   );
   const { healthBudgetPerCapita, educationBudgetPerStudent } = fiscalRes;
 
@@ -590,13 +591,18 @@ export function stepYear(
   }
 
   // 6. Education
+  // E2b: religious instruction takes part of the school budget away from secular schooling.
+  const religiousSchoolShare = state.activeReligionPolicy.stateAtheism
+    ? 0
+    : SIMULATION_CONFIG.culture.religiousEducationSchoolShare *
+      Math.max(0, Math.min(1, state.activeReligionPolicy.religiousEducation));
   runEducationStep(
     nextYear,
     state.persons,
     state.city,
     state.activeGovernment,
     state.activeEconomy,
-    educationBudgetPerStudent,
+    educationBudgetPerStudent * (1 - religiousSchoolShare),
     prngEconomy
   );
 
@@ -643,18 +649,25 @@ export function stepYear(
     state.city
   );
 
-  // 10. Reproduction (P2-18b: the family policy responds to decline against the recent peak)
+  // 10. Reproduction (P2-18b: the family policy responds to decline against the population peak;
+  // E3a: the peak decays slowly, so a slow decline keeps the response alive)
   {
     const livingNow = state.persons.filter((p) => p.alive).length;
-    const window = SIMULATION_CONFIG.fertility.familyPolicyPeakWindowYears;
-    const recentPeakPopulation = state.metrics
-      .slice(-window)
-      .reduce((mx, m) => Math.max(mx, m.population), livingNow);
-    state.city.familyPolicyFertilityMultiplier = computeFamilyPolicyFertilityMultiplier({
+    const decay = SIMULATION_CONFIG.fertility.familyPolicyReferenceDecayPerYear;
+    const previousReference =
+      state.city.familyPolicyReferencePopulation ??
+      state.metrics.reduce((mx, m) => Math.max(mx, m.population), livingNow);
+    const lastYearPopulation = state.metrics[state.metrics.length - 1]?.population ?? livingNow;
+    const recentPeakPopulation = Math.max(livingNow, lastYearPopulation, previousReference * (1 - decay));
+    state.city.familyPolicyReferencePopulation = recentPeakPopulation;
+    const desired = computeFamilyPolicyFertilityMultiplier({
       population: livingNow,
       recentPeakPopulation,
       gov: state.activeGovernment,
     });
+    // E1: the next budget pays for what is asked now; the boost applied now is what this year's budget funded.
+    state.city.familyPolicyDesiredMultiplier = desired;
+    state.city.familyPolicyFertilityMultiplier = 1 + (desired - 1) * (state.city.familyPolicyFundedShare ?? 1);
   }
   const nextIdRef = { value: state.nextPersonId };
   const {
@@ -951,6 +964,8 @@ export function stepYear(
     securityBudget: fiscalRes.securityBudget,
     infraBudget: fiscalRes.infraBudget,
     transferBudget: fiscalRes.transferBudget,
+    familyPolicyBudget: fiscalRes.familyPolicyBudget,
+    templeBudget: fiscalRes.templeBudget,
     pensionContributions: fiscalRes.pensionContributions,
     pensionBenefitsPaid: fiscalRes.pensionBenefitsPaid,
     pensionRefunds: fiscalRes.pensionRefunds,

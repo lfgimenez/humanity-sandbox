@@ -21,6 +21,10 @@ export interface YearLedger {
   securityBudget: number;
   infraBudget: number;
   transferBudget: number;
+  /** E1: family policy benefits, already counted inside `transferBudget`. Absent in old ledgers. */
+  familyPolicyBudget?: number;
+  /** E2: temple funding, already counted inside `transferBudget`. Absent in old ledgers. */
+  templeBudget?: number;
   effectivePublicBudget: number;
 
   // 3. Previdência e transferências
