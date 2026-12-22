@@ -10,6 +10,7 @@ import {
   type RankingSeedLink,
   formatRankingReportAsMarkdown,
   rankingReportCsv,
+  survivalCells,
 } from './rankingReport';
 
 const PROFILE_IDS = Object.keys(SCORE_WEIGHT_PROFILES) as ScoreWeightProfileId[];
@@ -104,6 +105,44 @@ export const RankingReportModal: React.FC<{
 
         <ReportSection title="Empates técnicos">
           <p className="m-0 text-ink">{report.tiesText}</p>
+        </ReportSection>
+
+        <ReportSection
+          title="Sobrevivência e permanência do regime"
+          subtitle="Quantas sementes se extinguem e quanto tempo o cenário passa no regime em que começou."
+        >
+          <p className="m-0 text-ink">{report.survivalText}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left tabular-nums text-[13px]">
+              <thead>
+                <tr className="border-b border-border text-muted">
+                  <th className="py-1.5 font-medium">Cenário</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Mediana</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Extintas</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Mediana das sobreviventes</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Tempo no regime inicial</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Terminam no regime inicial</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.survival.map((s) => (
+                  <tr key={s.key} className="border-b border-border last:border-0">
+                    <td className="py-1.5 font-medium text-ink">
+                      {s.rank}º · {s.namePt}
+                    </td>
+                    {survivalCells(s).map((cell, i) => (
+                      <td
+                        key={i}
+                        className={`whitespace-nowrap py-1.5 pl-3 text-right ${i === 1 && s.extinctRuns > 0 ? 'font-semibold text-bad' : 'text-ink'}`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </ReportSection>
 
         <ReportSection

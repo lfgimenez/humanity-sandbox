@@ -13,6 +13,10 @@ export interface SeedScore {
   pillars?: Record<ScorePillarKey, number>;
   /** P1-10: descontos (trocas de regime e contração severa). */
   deductions?: number;
+  /** Q2: parte dos anos vividos sob o regime do início do cenário, de 0 a 1. */
+  initialRegimeShare?: number;
+  /** Q2: o último ano registrado ainda está sob o regime do início? */
+  endsInInitialRegime?: boolean;
 }
 
 /** P1-10: a nota da semente com outros pesos. Sem os pilares guardados, devolve a nota original. */
@@ -100,6 +104,8 @@ export function scoreSeed(
   const rawData = options.rawData ?? (rawCohortData as RawHumanityData);
   const st = runSimulation(rawData, { ...scenario, seed, durationYears: years }, years, { lightMode: true });
   const last = st.metrics[st.metrics.length - 1];
+  const initialRegime = st.metrics[0]?.governmentId;
+  const yearsInInitialRegime = st.metrics.filter((m) => m.governmentId === initialRegime).length;
   const result = computeScenarioScore(st.metrics, st.events, options.scoreOptions);
   const pillars = Object.fromEntries(result.pillars.map((p) => [p.key, p.score])) as Record<ScorePillarKey, number>;
   return {
@@ -108,6 +114,12 @@ export function scoreSeed(
     extinct: !last || last.population <= 0,
     pillars,
     deductions: Number((result.regimePenalty + (result.contractionPenalty ?? 0)).toFixed(2)),
+    ...(last
+      ? {
+          initialRegimeShare: yearsInInitialRegime / st.metrics.length,
+          endsInInitialRegime: last.governmentId === initialRegime,
+        }
+      : {}),
   };
 }
 

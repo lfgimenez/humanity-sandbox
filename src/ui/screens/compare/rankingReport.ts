@@ -9,7 +9,7 @@ import type { ScorePillarKey } from '../../../engine/types';
 import { SCENARIO_PRESETS } from '../../../scenarios/presets';
 import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
 import { type CsvTable, tablesToCsv } from '../../narrative/reportExport';
-import { formatNum, formatSigned } from '../../utils/format';
+import { formatNum, formatPct, formatSigned } from '../../utils/format';
 import { buildShareHash } from '../../utils/shareLink';
 import { buildRanking, tieRanges, type RankEntry, type RankRow } from './rankingModel';
 
@@ -63,6 +63,23 @@ export interface RankingExtremeRow {
   worst: RankingSeedLink;
 }
 
+/** Q2: quantas sementes sobrevivem e quanto do regime inicial resta. */
+export interface RankingSurvivalRow {
+  key: string;
+  namePt: string;
+  rank: number;
+  median: number;
+  runs: number;
+  extinctRuns: number;
+  survivors: number;
+  /** Mediana só das sementes sobreviventes. Nulo quando todas se extinguiram. */
+  survivorMedian: number | null;
+  /** Mediana da parte dos anos no regime inicial, de 0 a 1. Nulo quando o lote não guardou o dado. */
+  initialShare: number | null;
+  /** Sobreviventes que terminam no regime inicial. */
+  endsInInitial: number | null;
+}
+
 export interface RankingReport {
   profileLabel: string;
   runs: number;
@@ -77,6 +94,8 @@ export interface RankingReport {
   pillars: RankingPillarRow[];
   ties: RankingTieGroup[];
   tiesText: string;
+  survival: RankingSurvivalRow[];
+  survivalText: string;
   profiles: RankingProfileRow[];
   /** O 1º lugar é o mesmo nos quatro perfis? */
   leaderHolds: boolean;
@@ -118,6 +137,42 @@ export function tieGroups(rows: readonly RankRow[]): RankingTieGroup[] {
     toRank: rows[to]!.rank,
     names: rows.slice(from, to + 1).map((r) => r.namePt),
   }));
+}
+
+/** Q2: extinção e permanência do regime em cada cenário, na ordem do ranking. */
+export function survivalRows(rows: readonly RankRow[]): RankingSurvivalRow[] {
+  return rows.map((row) => {
+    const scores = row.entry.summary.scores;
+    const alive = scores.filter((s) => !s.extinct);
+    const tracked = scores.length > 0 && scores.every((s) => s.initialRegimeShare !== undefined);
+    const survivorMedian = alive.length > 0 ? summarizeSeedScores(alive).median : null;
+    return {
+      key: row.key,
+      namePt: row.namePt,
+      rank: row.rank,
+      median: row.median,
+      runs: row.runs,
+      extinctRuns: row.extinctRuns,
+      survivors: alive.length,
+      survivorMedian,
+      initialShare: tracked ? median(scores.map((s) => s.initialRegimeShare!)) : null,
+      endsInInitial: tracked ? alive.filter((s) => s.endsInInitialRegime).length : null,
+    };
+  });
+}
+
+function survivalSentence(survival: readonly RankingSurvivalRow[]): string {
+  const extinctions = survival.reduce((n, s) => n + s.extinctRuns, 0);
+  const affected = survival.filter((s) => s.extinctRuns > 0).length;
+  const extinctPart =
+    extinctions === 0
+      ? 'Nenhuma semente terminou em extinção.'
+      : `${extinctions} ${extinctions === 1 ? 'semente terminou' : 'sementes terminaram'} em extinção, em ${affected} de ${survival.length} cenários.`;
+  const tracked = survival.filter((s) => s.endsInInitial !== null && s.survivors > 0);
+  if (tracked.length === 0) return extinctPart;
+  const lost = tracked.filter((s) => s.endsInInitial === 0).length;
+  if (lost === 0) return `${extinctPart} Todo cenário tem ao menos uma semente que termina no regime inicial.`;
+  return `${extinctPart} Em ${lost} de ${tracked.length} cenários, nenhuma sobrevivente termina no regime inicial: a nota mede a trajetória que parte dele, não o regime em si.`;
 }
 
 /** Link para abrir a história de uma semente em Simular. Só cenário pronto cabe num link. */
@@ -223,6 +278,9 @@ export function buildRankingReport(input: {
           .map((t) => `${t.fromRank}º ao ${t.toRank}º, ${listPt(t.names)}`)
           .join('; ')}. Em cada grupo, a diferença para o primeiro cabe na incerteza das medianas. Mais sementes podem separar os cenários.`;
 
+  const survival = survivalRows(rows);
+  const survivalText = survival.length > 0 ? survivalSentence(survival) : '';
+
   const byProfile = PROFILE_IDS.map((id) => {
     const r = buildRanking(rescoreEntries(entries, SCORE_WEIGHT_PROFILES[id].weights));
     return { id, ranks: Object.fromEntries(r.map((x) => [x.key, x.rank])) as Record<string, number>, first: r[0] };
@@ -262,15 +320,19 @@ export function buildRankingReport(input: {
 
   const summary: string[] = [];
   if (first) {
+    const tieCount =
+      ties.length === 0
+        ? 'Não há empate técnico no ranking.'
+        : `O ranking tem ${ties.length} ${ties.length === 1 ? 'grupo' : 'grupos'} em empate técnico.`;
     summary.push(
       `${first.namePt} fica em 1º entre ${rows.length} cenários, com nota mediana ${formatNum(first.median, 2)} (faixa ${formatNum(first.p10, 2)} a ${formatNum(first.p90, 2)}).`
     );
     summary.push(
       runnerUp
-        ? `O 2º é ${runnerUp.namePt}, com ${formatNum(runnerUp.median, 2)}; ${isTechnicalTie(first.entry.summary, runnerUp.entry.summary) ? 'os dois estão em empate técnico' : 'a diferença supera a incerteza das medianas'}.`
+        ? `O 2º é ${runnerUp.namePt}, com ${formatNum(runnerUp.median, 2)}; ${isTechnicalTie(first.entry.summary, runnerUp.entry.summary) ? 'os dois estão em empate técnico' : 'a diferença supera a incerteza das medianas'}. ${tieCount}`
         : 'Não há 2º colocado para comparar.'
     );
-    summary.push(ties.length === 0 ? 'Não há empate técnico entre vizinhos.' : `${ties.length} ${ties.length === 1 ? 'grupo' : 'grupos'} em empate técnico.`);
+    summary.push(survivalText);
     summary.push(
       orderHolds
         ? 'A ordem resiste aos quatro perfis de peso.'
@@ -296,6 +358,8 @@ export function buildRankingReport(input: {
     pillars,
     ties,
     tiesText,
+    survival,
+    survivalText,
     profiles,
     leaderHolds,
     orderHolds,
@@ -309,6 +373,26 @@ const PROFILE_LABELS = PROFILE_IDS.map((id) => SCORE_WEIGHT_PROFILES[id].labelPt
 function fmtOpt(v: number | null, signed = false): string {
   if (v === null) return '—';
   return signed ? formatSigned(v, 2) : formatNum(v, 2);
+}
+
+const SURVIVAL_HEADER = [
+  'Cenário',
+  'Mediana',
+  'Extintas',
+  'Mediana das sobreviventes',
+  'Tempo no regime inicial',
+  'Terminam no regime inicial',
+];
+
+/** Q2: textos das colunas de `SURVIVAL_HEADER`, sem o nome do cenário. */
+export function survivalCells(s: RankingSurvivalRow): string[] {
+  return [
+    formatNum(s.median, 2),
+    `${s.extinctRuns} de ${s.runs}`,
+    fmtOpt(s.survivorMedian),
+    s.initialShare === null ? '—' : formatPct(s.initialShare, 0),
+    s.endsInInitial === null || s.survivors === 0 ? '—' : `${s.endsInInitial} de ${s.survivors}`,
+  ];
 }
 
 /** R14: as tabelas do relatório do ranking, para CSV. */
@@ -326,6 +410,11 @@ export function rankingReportTables(report: RankingReport): CsvTable[] {
         fmtOpt(p.othersMedian),
         fmtOpt(p.deltaOthers, true),
       ]),
+    },
+    {
+      title: 'Sobrevivência e permanência do regime',
+      header: SURVIVAL_HEADER,
+      rows: report.survival.map((s) => [s.namePt, ...survivalCells(s)]),
     },
     {
       title: 'Posição por perfil de peso',
@@ -379,6 +468,13 @@ export function formatRankingReportAsMarkdown(report: RankingReport, origin = ''
   lines.push('');
   lines.push('## Empates técnicos');
   lines.push(report.tiesText);
+  lines.push('');
+  lines.push('## Sobrevivência e permanência do regime');
+  lines.push(report.survivalText);
+  lines.push('');
+  lines.push(`| ${SURVIVAL_HEADER.join(' | ')} |`);
+  lines.push('|---|---:|---:|---:|---:|---:|');
+  for (const s of report.survival) lines.push(`| ${[s.namePt, ...survivalCells(s)].join(' | ')} |`);
   lines.push('');
   lines.push('## A ordem resiste aos perfis de peso?');
   lines.push(report.profilesText);

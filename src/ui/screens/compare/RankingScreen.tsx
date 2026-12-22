@@ -511,6 +511,10 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
               Empate técnico: a diferença para o primeiro do grupo cabe na incerteza das medianas. Mais sementes podem separar os cenários.
             </p>
             <p className="mt-2">Barra longa quer dizer que o resultado depende da sorte, não só do regime.</p>
+            <p className="mt-2">
+              O regime pode mudar no caminho. A nota mede a trajetória que parte do cenário. O relatório mostra quanto tempo ele
+              passa no regime inicial.
+            </p>
           </Card>
 
           {rows.length > 0 && (
