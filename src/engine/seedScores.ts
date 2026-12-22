@@ -65,13 +65,29 @@ export function summarizeSeedScores(scores: readonly SeedScore[]): SeedScoreSumm
   };
 }
 
+/** Q1: width of the p10–p90 band of a normal distribution, in standard deviations. */
+const P10_P90_WIDTH_IN_SD = 2.563;
+/** Q1: standard error of the median relative to the standard error of the mean, √(π/2). */
+const MEDIAN_SE_FACTOR = 1.2533;
+/** Q1: 95% interval. */
+const TIE_Z = 1.96;
+
 /**
- * S-07: "empate técnico" when the gap between two medians is smaller than the seed-to-seed
- * standard deviation (root mean square of the two).
+ * Q1: approximate standard error of the median. The spread comes from the p10–p90 band, so a few
+ * extinct seeds (score 1.5) do not inflate it, and it shrinks as seeds are added.
+ */
+export function medianStandardError(s: SeedScoreSummary): number {
+  if (s.n === 0) return 0;
+  return (MEDIAN_SE_FACTOR * ((s.p90 - s.p10) / P10_P90_WIDTH_IN_SD)) / Math.sqrt(s.n);
+}
+
+/**
+ * S-07, Q1: "empate técnico" when the gap between two medians fits inside the 95% uncertainty of
+ * that gap. More seeds narrow the uncertainty and separate scenarios.
  */
 export function isTechnicalTie(a: SeedScoreSummary, b: SeedScoreSummary): boolean {
-  const pooled = Math.sqrt((a.stdDev ** 2 + b.stdDev ** 2) / 2);
-  return Math.abs(a.median - b.median) < pooled;
+  const gapError = Math.hypot(medianStandardError(a), medianStandardError(b));
+  return Math.abs(a.median - b.median) < TIE_Z * gapError;
 }
 
 /** S-07: runs one seed of a scenario and scores it. */

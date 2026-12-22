@@ -508,7 +508,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
             <span className="label">Como ler</span>
             <p className="mt-2">O ponto é a nota mediana. A barra vai do percentil 10 ao 90 entre as sementes.</p>
             <p className="mt-2">
-              Empate técnico: a diferença entre as medianas é menor que a variação entre sementes. A ordem entre eles muda com a semente.
+              Empate técnico: a diferença para o primeiro do grupo cabe na incerteza das medianas. Mais sementes podem separar os cenários.
             </p>
             <p className="mt-2">Barra longa quer dizer que o resultado depende da sorte, não só do regime.</p>
           </Card>

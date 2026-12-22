@@ -11,7 +11,7 @@ import { TOY_MODEL_NOTE_PT } from '../../copy/toyModel';
 import { type CsvTable, tablesToCsv } from '../../narrative/reportExport';
 import { formatNum, formatSigned } from '../../utils/format';
 import { buildShareHash } from '../../utils/shareLink';
-import { buildRanking, type RankEntry, type RankRow } from './rankingModel';
+import { buildRanking, tieRanges, type RankEntry, type RankRow } from './rankingModel';
 
 const PILLAR_KEYS = Object.keys(SCORE_PILLAR_META) as ScorePillarKey[];
 const PROFILE_IDS = Object.keys(SCORE_WEIGHT_PROFILES) as ScoreWeightProfileId[];
@@ -111,23 +111,13 @@ export function rescoreEntries(entries: readonly RankEntry[], weights?: ScoreWei
   }));
 }
 
-/** Grupos de cenários vizinhos em empate técnico, na ordem do ranking. */
+/** Grupos em empate técnico com o primeiro do grupo, na ordem do ranking. */
 export function tieGroups(rows: readonly RankRow[]): RankingTieGroup[] {
-  const groups: RankingTieGroup[] = [];
-  let start = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const last = i === rows.length - 1;
-    if (!last && isTechnicalTie(rows[i]!.entry.summary, rows[i + 1]!.entry.summary)) continue;
-    if (i > start) {
-      groups.push({
-        fromRank: rows[start]!.rank,
-        toRank: rows[i]!.rank,
-        names: rows.slice(start, i + 1).map((r) => r.namePt),
-      });
-    }
-    start = i + 1;
-  }
-  return groups;
+  return tieRanges(rows.map((r) => r.entry)).map(({ from, to }) => ({
+    fromRank: rows[from]!.rank,
+    toRank: rows[to]!.rank,
+    names: rows.slice(from, to + 1).map((r) => r.namePt),
+  }));
 }
 
 /** Link para abrir a história de uma semente em Simular. Só cenário pronto cabe num link. */
@@ -228,10 +218,10 @@ export function buildRankingReport(input: {
   const ties = tieGroups(rows);
   const tiesText =
     ties.length === 0
-      ? 'Nenhum empate técnico: cada diferença entre vizinhos é maior que a variação entre sementes.'
+      ? 'Nenhum empate técnico: cada diferença entre vizinhos é maior que a incerteza das medianas.'
       : `Empate técnico: ${ties
           .map((t) => `${t.fromRank}º ao ${t.toRank}º, ${listPt(t.names)}`)
-          .join('; ')}. Nesses grupos, a ordem muda com a semente.`;
+          .join('; ')}. Em cada grupo, a diferença para o primeiro cabe na incerteza das medianas. Mais sementes podem separar os cenários.`;
 
   const byProfile = PROFILE_IDS.map((id) => {
     const r = buildRanking(rescoreEntries(entries, SCORE_WEIGHT_PROFILES[id].weights));
@@ -277,7 +267,7 @@ export function buildRankingReport(input: {
     );
     summary.push(
       runnerUp
-        ? `O 2º é ${runnerUp.namePt}, com ${formatNum(runnerUp.median, 2)}; ${isTechnicalTie(first.entry.summary, runnerUp.entry.summary) ? 'os dois estão em empate técnico' : 'a diferença supera a variação entre sementes'}.`
+        ? `O 2º é ${runnerUp.namePt}, com ${formatNum(runnerUp.median, 2)}; ${isTechnicalTie(first.entry.summary, runnerUp.entry.summary) ? 'os dois estão em empate técnico' : 'a diferença supera a incerteza das medianas'}.`
         : 'Não há 2º colocado para comparar.'
     );
     summary.push(ties.length === 0 ? 'Não há empate técnico entre vizinhos.' : `${ties.length} ${ties.length === 1 ? 'grupo' : 'grupos'} em empate técnico.`);

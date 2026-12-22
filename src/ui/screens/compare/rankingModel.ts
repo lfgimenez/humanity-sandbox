@@ -41,6 +41,21 @@ export function tieNote(index: number, from: number, to: number): string {
   return `Empate técnico do ${from + 1}º ao ${to + 1}º`;
 }
 
+/**
+ * Q1: faixas de posições em empate técnico, em índices. Cada membro empata com o primeiro da faixa:
+ * o empate não passa de vizinho em vizinho, senão o 1º acabaria empatado com o último.
+ */
+export function tieRanges(entries: readonly RankEntry[]): Array<{ from: number; to: number }> {
+  const ranges: Array<{ from: number; to: number }> = [];
+  let from = 0;
+  for (let i = 1; i <= entries.length; i += 1) {
+    if (i < entries.length && isTechnicalTie(entries[from]!.summary, entries[i]!.summary)) continue;
+    if (i - 1 > from) ranges.push({ from, to: i - 1 });
+    from = i;
+  }
+  return ranges;
+}
+
 /** Ordena por mediana e marca empates (`isTechnicalTie` do motor) e dependência da semente. */
 export function buildRanking(entries: RankEntry[]): RankRow[] {
   const rows: RankRow[] = entries
@@ -67,14 +82,8 @@ export function buildRanking(entries: RankEntry[]): RankRow[] {
     r.rank = i + 1;
   });
 
-  let start = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const last = i === rows.length - 1;
-    if (!last && isTechnicalTie(rows[i]!.entry.summary, rows[i + 1]!.entry.summary)) continue;
-    if (i > start) {
-      for (let j = start; j <= i; j += 1) rows[j]!.tieNote = tieNote(j, start, i);
-    }
-    start = i + 1;
+  for (const { from, to } of tieRanges(rows.map((r) => r.entry))) {
+    for (let j = from; j <= to; j += 1) rows[j]!.tieNote = tieNote(j, from, to);
   }
   return rows;
 }
