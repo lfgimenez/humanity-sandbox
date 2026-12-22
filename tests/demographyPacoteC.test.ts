@@ -27,6 +27,7 @@ import {
   stepYear,
 } from '../src/engine/simulation';
 import type { RawHumanityData } from '../src/data/rawTypes';
+import { LONG_CALIBRATION_SEEDS, median } from './helpers/seedMedian';
 import { ECONOMY_PRESETS, RELIGIOUS_POLICY_PRESETS } from '../src/engine/institutions';
 import { SCENARIO_PRESETS, createScenario } from '../src/scenarios/presets';
 import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
@@ -312,9 +313,8 @@ describe('Pacote C — Demografia sem termostato', () => {
       }
       expect(extinctCount).toBeGreaterThan(10);
 
-      // Pacote K, item 2 (D-27): mediana de 5 sementes, mesmo limite.
-      const techTfr = [42, 1, 2, 3, 4]
-        .map((seed) => {
+      // Rodada P: mediana de 20 sementes, mesmo limite.
+      const techTfr = LONG_CALIBRATION_SEEDS.map((seed) => {
           const tech500 = runSimulation(
             cohortData,
             createScenario({ ...SCENARIO_PRESETS.technocracy!, seed, durationYears: 500 }),
@@ -322,10 +322,9 @@ describe('Pacote C — Demografia sem termostato', () => {
             { lightMode: true }
           );
           return tech500.metrics[tech500.metrics.length - 1]!.totalFertilityRate;
-        })
-        .sort((a, b) => a - b);
-      expect(techTfr[2]!).toBeLessThan(2.2);
-    }, 120_000);
+        });
+      expect(median(techTfr)).toBeLessThan(2.2);
+    }, 600_000);
 
     it('suporta immigrationPerYear opcional no cenário (padrão 0) com round-trip e efeito determinístico', () => {
       const baseScen = createScenario({ ...SCENARIO_PRESETS.baseline! });
@@ -576,9 +575,22 @@ describe('Pacote C — Demografia sem termostato', () => {
       expect(richTail.totalFertilityRate).toBeGreaterThanOrEqual(1.3);
       expect(richTail.totalFertilityRate).toBeLessThanOrEqual(2.3);
 
-      const popRatio = theoLast.population / Math.max(1, socLast.population);
-      expect(popRatio).toBeLessThan(5);
-    });
+      // Rodada P: a razão usa a mediana de 20 sementes, com o mesmo limite. A semente 42 já rodou acima.
+      const popRatios = LONG_CALIBRATION_SEEDS.map((seed) => {
+        const popEnd = (id: 'theocracy' | 'social_democracy') => {
+          if (seed === 42) return (id === 'theocracy' ? theoLast : socLast).population;
+          const st = runSimulation(
+            cohortData,
+            createScenario({ ...SCENARIO_PRESETS[id]!, seed, durationYears: 500 }),
+            500,
+            { lightMode: true }
+          );
+          return st.metrics[st.metrics.length - 1]!.population;
+        };
+        return popEnd('theocracy') / Math.max(1, popEnd('social_democracy'));
+      });
+      expect(median(popRatios)).toBeLessThan(5);
+    }, 900_000);
   });
 
   describe('M-08: expectativa de vida por faixa etária de 5 anos, suavização e idade média ao morrer', () => {

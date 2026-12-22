@@ -24,7 +24,7 @@ import { createScenario, SCENARIO_PRESETS } from '../src/scenarios/presets';
 import { extractScenarioSummaryFacts } from '../src/ui/narrative/factExtractor';
 import { buildScenarioFullReport } from '../src/ui/narrative/reportBuilder';
 import { generateTemplateScenarioSummary } from '../src/ui/narrative/templateNarrator';
-import { CALIBRATION_SEEDS, median, medianOf, RANKING_SEEDS, runAcrossSeeds } from './helpers/seedMedian';
+import { CALIBRATION_SEEDS, LONG_CALIBRATION_SEEDS, median, medianOf, RANKING_SEEDS, runAcrossSeeds } from './helpers/seedMedian';
 
 const cohortData = rawData as RawHumanityData;
 
@@ -44,8 +44,8 @@ function buildStateCapitalismTechScenario(environmentId: 'balanced' | 'aging_tec
 
 describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
   it('bounds tech/GDP, avoids ecological pinning, preserves income Gini & religious diversity over 1,000y (balanced)', () => {
-    // Pacote K, item 2: mediana de 5 sementes (CALIBRATION_SEEDS), mesmos limites de antes.
-    const runs = runAcrossSeeds(buildStateCapitalismTechScenario('balanced'), 1000).map((state) => {
+    // Rodada P: mediana de 20 sementes (LONG_CALIBRATION_SEEDS), mesmos limites de antes.
+    const runs = runAcrossSeeds(buildStateCapitalismTechScenario('balanced'), 1000, LONG_CALIBRATION_SEEDS).map((state) => {
       const last = state.metrics[state.metrics.length - 1]!;
       const living = state.persons.filter((p) => p.alive);
       const secularPop = living.filter((p) => p.religion === 'sem religião');
@@ -82,7 +82,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     if (withSecular.length > 0) {
       expect(medianOf(withSecular, (r) => r.secularAvgReligiosity)).toBeLessThan(0.12);
     }
-  }, 180_000);
+  }, 900_000);
 
   it('simulates aging_tech over 1,000 years without premature collapse and with clean extinction handling (Seed 42)', () => {
     // Pacote K, item 2: a população no Ano 100 usa a mediana de 5 sementes; o tratamento da extinção
@@ -482,8 +482,8 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
         durationYears: 1000,
         seed: 42,
       });
-      // Pacote K, item 2: uma linha por semente; as asserções usam a mediana de 5 sementes.
-      return runAcrossSeeds(scenario, 1000).map((state) => compactRow(presetId, state));
+      // Rodada P: uma linha por semente; as asserções usam a mediana de 20 sementes, mesmos limites.
+      return runAcrossSeeds(scenario, 1000, LONG_CALIBRATION_SEEDS).map((state) => compactRow(presetId, state));
     };
     const compactRow = (
       presetId: 'utopian_communism' | 'totalitarian_dictatorship' | 'right_populism',
@@ -529,7 +529,7 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     type CRow = (typeof comm)[number];
     const med = (rows: CRow[], f: (r: CRow) => number) => medianOf(rows, f);
 
-    console.info('[MiniPacote2.1 1000y, 5 sementes]', [comm, tot, popR].map((rows) => rows.map((r) => ({ id: r.id, pop: r.pop, score: r.overallScore }))));
+    console.info('[MiniPacote2.1 1000y, 20 sementes]', [comm, tot, popR].map((rows) => rows.map((r) => ({ id: r.id, pop: r.pop, score: r.overallScore }))));
 
     // 1. Utopian Communism should NOT drift into +0.93 authoritarianism / 87% religiosity
     expect(med(comm, (r) => r.authority)).toBeLessThan(0.25);
@@ -1031,7 +1031,8 @@ describe('Long-Horizon Calibration & Narrative/Name Fixes', () => {
     }
 
     // 2) Carry-over fractional reserves allow zero-tax communal reserves to educate citizens realistically under M-13
-    const utopia = runPreset500('utopian_communism');
+    // Rodada P: 20 sementes, mesmos limites; a escolaridade é bimodal (armadilha fiscal da educação).
+    const utopia = runPreset500('utopian_communism', undefined, LONG_CALIBRATION_SEEDS);
     expect(md(utopia, (st) => at(st, horizon).avgEducation)).toBeGreaterThanOrEqual(2.65);
     expect(md(utopia, (st) => at(st, horizon).avgEducation)).toBeLessThanOrEqual(4.8);
 

@@ -12,6 +12,10 @@ export const CALIBRATION_SEEDS: readonly number[] = [42, 1, 2, 3, 4];
  * whose distribution is bimodal and where 5 seeds do not represent it. */
 export const RANKING_SEEDS: readonly number[] = Array.from({ length: 20 }, (_, i) => i + 1);
 
+/** Rodada P: as 5 sementes de calibração mais as 15 seguintes. Contém CALIBRATION_SEEDS inteira, para que a troca de 5
+ * para 20 não tire nenhuma semente que já falhava. Usada nas comparações que viravam por acaso com 5 sementes. */
+export const LONG_CALIBRATION_SEEDS: readonly number[] = [42, ...Array.from({ length: 19 }, (_, i) => i + 1)];
+
 export function median(values: readonly number[]): number {
   if (values.length === 0) return NaN;
   const s = [...values].sort((a, b) => a - b);
